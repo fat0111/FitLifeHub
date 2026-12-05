@@ -1,5 +1,10 @@
 USE FitLifeHub;
 GO
+-- Bắt buộc cho Filtered Index: ghi vào bảng có Filtered Index và tạo thủ tục
+-- gọi các bảng đó đều cần hai tùy chọn này bật (SSMS mặc định đã bật).
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 /* ============================================================================
    FILE        : 06_VanDe4_HangHoiVien.sql
@@ -13,8 +18,8 @@ GO
      [a] Function + sp_TaoHoaDon / sp_ThemChiTietHoaDon / sp_ThanhToanHoaDon /
          sp_DoiDiemThuong ............................ XONG (file này)
      [b] Trigger trg_CapNhatThanhToan_Va_Loyalty .... XONG
-     [c] Partition + Index 1-3 ....................... CHƯA
-     [d] KB08: sp_BaoCaoDoanhThu, sp_TopGoiDichVuBanChay ... CHƯA
+     [c] Partition + Index 1-3 ....................... XONG
+     [d] KB08: sp_BaoCaoDoanhThu, sp_TopGoiDichVuBanChay ... XONG
 
    Chạy SAU 01_Create_Schema.sql. Có thể chạy lại nhiều lần (CREATE OR ALTER).
 
@@ -26,12 +31,98 @@ GO
 -- ============================================================================
 -- PHẦN 1: PARTITION & INDEX
 -- ============================================================================
--- Partition Function/Scheme pf_HoaDon_TheoQuy, ps_HoaDon_TheoQuy, Clustered Index
--- phân vùng trên HOA_DON(NgayLap), IX_HOA_DON_BaoCaoDoanhThu,
--- IX_CHI_TIET_HOA_DON_TopBanChay, IX_THANH_TOAN_KiemTraTongTien
--- (kèm index hỗ trợ CHI_TIET_HOA_DON(MaHD) cho khóa ngoại).
+-- Chạy sau khi đã nạp dữ liệu (02_Seed_Data.sql). Mọi lệnh có IF NOT EXISTS nên
+-- chạy lại được. Muốn đo "trước tối ưu" thì chạy khối GỠ ở cuối phần này.
 
--- [LÁT C - CHƯA VIẾT]
+/* --- 1.1. PARTITION FUNCTION & SCHEME ---------------------------------------
+   RANGE RIGHT theo đầu mỗi quý: mỗi phân vùng là [đầu quý, đầu quý kế tiếp).
+     - Phân vùng 1       : trước 2024-01-01 (lịch sử, hiện rỗng)
+     - Phân vùng 2 .. 16 : 2024 Q1 .. 2027 Q3 (mỗi quý một phân vùng)
+     - Phân vùng 17      : từ 2027-10-01 trở về sau (hứng dữ liệu tương lai)
+   Dữ liệu mẫu trải từ 2024-01-01 đến 2026-10-26 nên chiếm phân vùng 2 .. 13
+   (2024 Q1 .. 2026 Q4), khoảng 7.000 dòng mỗi quý.
+   Thêm quý mới về sau bằng SPLIT RANGE (xem ghi chú cuối phần 1). */
+IF NOT EXISTS (SELECT 1 FROM sys.partition_functions WHERE name = N'pf_HoaDon_TheoQuy')
+    CREATE PARTITION FUNCTION pf_HoaDon_TheoQuy (DATETIME2)
+    AS RANGE RIGHT FOR VALUES (
+        '2024-01-01', '2024-04-01', '2024-07-01', '2024-10-01',
+        '2025-01-01', '2025-04-01', '2025-07-01', '2025-10-01',
+        '2026-01-01', '2026-04-01', '2026-07-01', '2026-10-01',
+        '2027-01-01', '2027-04-01', '2027-07-01', '2027-10-01');
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.partition_schemes WHERE name = N'ps_HoaDon_TheoQuy')
+    CREATE PARTITION SCHEME ps_HoaDon_TheoQuy
+    AS PARTITION pf_HoaDon_TheoQuy ALL TO ([PRIMARY]);
+GO
+
+/* --- 1.2. CLUSTERED INDEX PHÂN VÙNG TRÊN HOA_DON ----------------------------
+   Khóa (NgayLap, MaHD), UNIQUE:
+   - NgayLap đứng đầu để báo cáo theo khoảng ngày chỉ đọc đúng các phân vùng cần
+     thiết (partition elimination).
+   - Thêm MaHD để chỉ mục duy nhất, không phát sinh cột uniquifier, và MaHD tự động
+     có mặt trong mọi nonclustered index của HOA_DON (có lợi khi nối sang
+     CHI_TIET_HOA_DON).
+   Bảng đang là heap với PK NONCLUSTERED(MaHD) nên không phải đụng tới khóa ngoại.
+   PK_HOA_DON vẫn không phân vùng (non-aligned): chấp nhận được vì ta không dùng
+   SWITCH PARTITION; tra cứu theo MaHD đi qua PK rồi nhảy thẳng vào đúng phân vùng. */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes
+               WHERE object_id = OBJECT_ID(N'dbo.HOA_DON') AND name = N'CIX_HOA_DON_NgayLap')
+    CREATE UNIQUE CLUSTERED INDEX CIX_HOA_DON_NgayLap
+    ON dbo.HOA_DON (NgayLap, MaHD)
+    ON ps_HoaDon_TheoQuy (NgayLap);
+GO
+
+/* --- 1.3. INDEX 1: BÁO CÁO DOANH THU THEO CHI NHÁNH & THỜI GIAN -------------
+   Filtered Covering Index, phân vùng cùng scheme (aligned) với bảng.
+   TongTien = ThanhTien + GiamGia (RBTV51) nên báo cáo không cần cột TongTien.
+   Lưu ý: câu truy vấn phải viết TrangThai = N'Đã thanh toán' bằng HẰNG SỐ (không
+   dùng biến/tham số) thì optimizer mới chọn được filtered index này. */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes
+               WHERE object_id = OBJECT_ID(N'dbo.HOA_DON') AND name = N'IX_HOA_DON_BaoCaoDoanhThu')
+    CREATE NONCLUSTERED INDEX IX_HOA_DON_BaoCaoDoanhThu
+    ON dbo.HOA_DON (MaCN, NgayLap)
+    INCLUDE (ThanhTien, GiamGia)
+    WHERE TrangThai = N'Đã thanh toán'
+    ON ps_HoaDon_TheoQuy (NgayLap);
+GO
+
+/* --- 1.4. INDEX 2: TOP GÓI DỊCH VỤ / SẢN PHẨM BÁN CHẠY ----------------------
+   Covering: đủ cột để gom nhóm theo (MaGoi, MaSP) và cộng SoLuong, ThanhTien
+   mà không đụng tới bảng gốc; MaHD dùng để nối với HOA_DON lọc theo thời gian. */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes
+               WHERE object_id = OBJECT_ID(N'dbo.CHI_TIET_HOA_DON') AND name = N'IX_CHI_TIET_HOA_DON_TopBanChay')
+    CREATE NONCLUSTERED INDEX IX_CHI_TIET_HOA_DON_TopBanChay
+    ON dbo.CHI_TIET_HOA_DON (MaGoi, MaSP)
+    INCLUDE (MaHD, SoLuong, ThanhTien);
+GO
+
+/* --- 1.5. INDEX 3: TỔNG TIỀN ĐÃ THANH TOÁN CỦA HÓA ĐƠN ----------------------
+   Filtered Index chỉ chứa giao dịch 'Thành công', nên rất nhỏ. Phục vụ phép
+   SUM(SoTien) trong sp_ThanhToanHoaDon và trong Trigger (lát b). */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes
+               WHERE object_id = OBJECT_ID(N'dbo.THANH_TOAN') AND name = N'IX_THANH_TOAN_KiemTraTongTien')
+    CREATE NONCLUSTERED INDEX IX_THANH_TOAN_KiemTraTongTien
+    ON dbo.THANH_TOAN (MaHD, TrangThaiTT)
+    INCLUDE (SoTien)
+    WHERE TrangThaiTT = N'Thành công';
+GO
+
+/* --- 1.6. GHI CHÚ VẬN HÀNH -----------------------------------------------------
+   Thêm quý mới (làm trước khi dữ liệu của quý đó xuất hiện):
+     ALTER PARTITION SCHEME ps_HoaDon_TheoQuy NEXT USED [PRIMARY];
+     ALTER PARTITION FUNCTION pf_HoaDon_TheoQuy() SPLIT RANGE ('2028-01-01');
+
+   GỠ thiết kế để đo "TRƯỚC tối ưu" (bỏ dấu chú thích rồi chạy; chạy lại các khối
+   1.1-1.5 để áp dụng lại):
+
+   DROP INDEX IF EXISTS IX_CHI_TIET_HOA_DON_TopBanChay ON dbo.CHI_TIET_HOA_DON;
+   DROP INDEX IF EXISTS IX_THANH_TOAN_KiemTraTongTien  ON dbo.THANH_TOAN;
+   DROP INDEX IF EXISTS IX_HOA_DON_BaoCaoDoanhThu      ON dbo.HOA_DON;
+   DROP INDEX IF EXISTS CIX_HOA_DON_NgayLap            ON dbo.HOA_DON WITH (MOVE TO [PRIMARY]);
+   DROP PARTITION SCHEME   ps_HoaDon_TheoQuy;
+   DROP PARTITION FUNCTION pf_HoaDon_TheoQuy;
+*/
 
 
 -- ============================================================================
@@ -352,7 +443,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_TaoHoaDon
     @MaHV    BIGINT         = NULL,      -- NULL = khách vãng lai (chỉ mua sản phẩm)
     @GioHang NVARCHAR(MAX),
     @GiamGia DECIMAL(18, 2) = 0,
-    @MaHD    BIGINT         = NULL OUTPUT
+    @MaHD    BIGINT         = NULL OUTPUT,
+    @TraKetQua BIT          = 1          -- 0 = không trả bảng kết quả (dùng khi chạy hàng loạt)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -403,10 +495,13 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        SELECT MaHD, NgayLap, TongTien, GiamGia, ThanhTien, TrangThai,
-               DiemDuKien = dbo.fn_TinhDiemLoyalty(ThanhTien)
-        FROM dbo.HOA_DON
-        WHERE MaHD = @MaHD;
+        IF @TraKetQua = 1
+        BEGIN
+            SELECT MaHD, NgayLap, TongTien, GiamGia, ThanhTien, TrangThai,
+                   DiemDuKien = dbo.fn_TinhDiemLoyalty(ThanhTien)
+            FROM dbo.HOA_DON
+            WHERE MaHD = @MaHD;
+        END;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -432,7 +527,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_ThanhToanHoaDon
     @SoTien          DECIMAL(18, 2) = NULL,
     @MaGiaoDichNgoai VARCHAR(100)   = NULL,
     @TrangThaiTT     NVARCHAR(20)   = N'Thành công',
-    @MaTT            BIGINT         = NULL OUTPUT
+    @MaTT            BIGINT         = NULL OUTPUT,
+    @TraKetQua       BIT            = 1   -- 0 = không trả bảng kết quả (dùng khi chạy hàng loạt)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -487,18 +583,21 @@ BEGIN
         COMMIT TRANSACTION;
 
         -- Kết quả sau khi Trigger chạy (nếu chưa có Trigger, hóa đơn vẫn 'Chờ thanh toán')
-        SELECT h.MaHD,
-               h.TrangThai,
-               h.ThanhTien,
-               DiemCong    = ISNULL((SELECT d.SoDiem FROM dbo.LICH_SU_DIEM d
-                                     WHERE d.MaHD = h.MaHD AND d.LoaiGiaoDich = N'Cộng'), 0),
-               hv.DiemTichLuy,
-               hv.TongChiTieuNam,
-               HangHienTai = hang.TenHang
-        FROM dbo.HOA_DON h
-        LEFT JOIN dbo.HOI_VIEN      hv   ON hv.MaHV    = h.MaHV
-        LEFT JOIN dbo.HANG_HOI_VIEN hang ON hang.MaHang = hv.MaHang
-        WHERE h.MaHD = @MaHD;
+        IF @TraKetQua = 1
+        BEGIN
+            SELECT h.MaHD,
+                   h.TrangThai,
+                   h.ThanhTien,
+                   DiemCong    = ISNULL((SELECT d.SoDiem FROM dbo.LICH_SU_DIEM d
+                                         WHERE d.MaHD = h.MaHD AND d.LoaiGiaoDich = N'Cộng'), 0),
+                   hv.DiemTichLuy,
+                   hv.TongChiTieuNam,
+                   HangHienTai = hang.TenHang
+            FROM dbo.HOA_DON h
+            LEFT JOIN dbo.HOI_VIEN      hv   ON hv.MaHV    = h.MaHV
+            LEFT JOIN dbo.HANG_HOI_VIEN hang ON hang.MaHang = hv.MaHang
+            WHERE h.MaHD = @MaHD;
+        END;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -560,7 +659,186 @@ GO
    sp_BaoCaoDoanhThu     (@MaCN, @TuNgay DATE, @DenNgay DATE, @TheoLoai VARCHAR(10))
    sp_TopGoiDichVuBanChay (@MaCN, @TopN INT, @SoThang INT) */
 
--- [LÁT D - CHƯA VIẾT]
+/* Cả hai thủ tục chỉ ĐỌC. Cách viết truy vấn phía client (Phần D của đề):
+   - Lọc ngày dạng nửa mở NgayLap >= @Tu AND NgayLap < @Den, không bọc YEAR()/
+     MONTH() quanh cột, để dùng được index và loại bỏ phân vùng.
+   - TrangThai = N'Đã thanh toán' viết bằng hằng số để khớp Filtered Index 1.
+   - OPTION (RECOMPILE): tham số @MaCN tùy chọn (NULL = toàn hệ thống) biến thành
+     hằng số khi biên dịch, nên không phải viết điều kiện (@MaCN IS NULL OR ...)
+     chạy chậm vì plan dùng chung.
+   - Gom nhóm trước, nối bảng tên sau (không nối bảng danh mục trên từng dòng). */
+
+/* --- 3.5.1. sp_BaoCaoDoanhThu ------------------------------------------------
+   @MaCN     : NULL = toàn hệ thống (12 chi nhánh), hoặc mã một chi nhánh
+   @TuNgay, @DenNgay : khoảng ngày, gồm cả hai đầu
+   @TheoLoai : 'NGAY' | 'THANG' | 'QUY' | 'NAM' (mặc định 'THANG')
+   Kết quả 1: mỗi dòng là (chi nhánh, kỳ): số hóa đơn, TongTien, GiamGia,
+              DoanhThuThucTe (= ThanhTien). TongTien = ThanhTien + GiamGia (RBTV51).
+   Kết quả 2 (chỉ khi @MaCN = NULL): so sánh các chi nhánh trong cả khoảng, có xếp hạng
+              và tỷ trọng. Hiện đủ 12 chi nhánh, kể cả chi nhánh chưa có doanh thu.
+   Chỉ tính hóa đơn 'Đã thanh toán'. Mọi số liệu lấy từ một lần quét index. */
+CREATE OR ALTER PROCEDURE dbo.sp_BaoCaoDoanhThu
+    @MaCN     VARCHAR(10) = NULL,
+    @TuNgay   DATE,
+    @DenNgay  DATE,
+    @TheoLoai VARCHAR(10) = 'THANG'
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @TheoLoai = UPPER(LTRIM(RTRIM(ISNULL(@TheoLoai, ''))));
+
+    IF @TheoLoai NOT IN ('NGAY', 'THANG', 'QUY', 'NAM')
+    BEGIN
+        THROW 50050, N'@TheoLoai phải là NGAY, THANG, QUY hoặc NAM.', 1;
+    END;
+
+    IF @TuNgay IS NULL OR @DenNgay IS NULL OR @TuNgay > @DenNgay
+    BEGIN
+        THROW 50051, N'Khoảng ngày không hợp lệ (@TuNgay phải nhỏ hơn hoặc bằng @DenNgay).', 1;
+    END;
+
+    IF @MaCN IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CHI_NHANH WHERE MaCN = @MaCN)
+    BEGIN
+        THROW 50052, N'Chi nhánh không tồn tại.', 1;
+    END;
+
+    DECLARE @Tu  DATETIME2 = CAST(@TuNgay AS DATETIME2);
+    DECLARE @Den DATETIME2 = DATEADD(DAY, 1, CAST(@DenNgay AS DATETIME2));
+
+    CREATE TABLE #KetQua (
+        MaCN     VARCHAR(10)    NOT NULL,
+        KyBatDau DATE           NOT NULL,
+        SoHoaDon INT            NOT NULL,
+        TongTien DECIMAL(18, 2) NOT NULL,
+        GiamGia  DECIMAL(18, 2) NOT NULL,
+        DoanhThu DECIMAL(18, 2) NOT NULL,
+        PRIMARY KEY (MaCN, KyBatDau)
+    );
+
+    INSERT INTO #KetQua (MaCN, KyBatDau, SoHoaDon, TongTien, GiamGia, DoanhThu)
+    SELECT h.MaCN,
+           k.KyBatDau,
+           COUNT(*),
+           SUM(h.ThanhTien + h.GiamGia),
+           SUM(h.GiamGia),
+           SUM(h.ThanhTien)
+    FROM dbo.HOA_DON h
+    CROSS APPLY (SELECT KyBatDau = CASE @TheoLoai
+                     WHEN 'NGAY'  THEN CAST(h.NgayLap AS DATE)
+                     WHEN 'THANG' THEN DATEFROMPARTS(YEAR(h.NgayLap), MONTH(h.NgayLap), 1)
+                     WHEN 'QUY'   THEN DATEFROMPARTS(YEAR(h.NgayLap), (DATEPART(QUARTER, h.NgayLap) - 1) * 3 + 1, 1)
+                     ELSE              DATEFROMPARTS(YEAR(h.NgayLap), 1, 1)
+                 END) k
+    WHERE h.TrangThai = N'Đã thanh toán'
+      AND h.NgayLap >= @Tu
+      AND h.NgayLap <  @Den
+      AND (@MaCN IS NULL OR h.MaCN = @MaCN)
+    GROUP BY h.MaCN, k.KyBatDau
+    OPTION (RECOMPILE);
+
+    -- Kết quả 1: theo chi nhánh và kỳ
+    SELECT k.MaCN,
+           cn.TenCN,
+           Ky = CASE @TheoLoai
+                    WHEN 'NGAY'  THEN CONVERT(VARCHAR(10), k.KyBatDau, 23)
+                    WHEN 'THANG' THEN CONVERT(VARCHAR(7),  k.KyBatDau, 23)
+                    WHEN 'QUY'   THEN CONCAT(YEAR(k.KyBatDau), '-Q', DATEPART(QUARTER, k.KyBatDau))
+                    ELSE              CAST(YEAR(k.KyBatDau) AS VARCHAR(4))
+                END,
+           k.SoHoaDon,
+           k.TongTien,
+           k.GiamGia,
+           DoanhThuThucTe = k.DoanhThu
+    FROM #KetQua k
+    JOIN dbo.CHI_NHANH cn ON cn.MaCN = k.MaCN
+    ORDER BY k.KyBatDau, k.MaCN;
+
+    -- Kết quả 2: so sánh các chi nhánh (toàn hệ thống)
+    IF @MaCN IS NULL
+    BEGIN
+        SELECT XepHang = RANK() OVER (ORDER BY ISNULL(SUM(k.DoanhThu), 0) DESC),
+               cn.MaCN,
+               cn.TenCN,
+               SoHoaDon       = ISNULL(SUM(k.SoHoaDon), 0),
+               TongTien       = ISNULL(SUM(k.TongTien), 0),
+               GiamGia        = ISNULL(SUM(k.GiamGia), 0),
+               DoanhThuThucTe = ISNULL(SUM(k.DoanhThu), 0),
+               TyTrongPhanTram = CAST(100.0 * ISNULL(SUM(k.DoanhThu), 0)
+                                      / NULLIF(SUM(SUM(k.DoanhThu)) OVER (), 0) AS DECIMAL(5, 2))
+        FROM dbo.CHI_NHANH cn
+        LEFT JOIN #KetQua k ON k.MaCN = cn.MaCN
+        GROUP BY cn.MaCN, cn.TenCN
+        ORDER BY XepHang, cn.MaCN;
+    END;
+END;
+GO
+
+/* --- 3.5.2. sp_TopGoiDichVuBanChay -------------------------------------------
+   @MaCN    : NULL = toàn hệ thống, hoặc mã một chi nhánh
+   @TopN    : số dòng lấy (mặc định 10)
+   @SoThang : cửa sổ thời gian tính lùi, mặc định 6 tháng
+   @DenNgay : ngày kết thúc của cửa sổ, mặc định hôm nay. Tham số này thêm ngoài đề
+              để đo hiệu năng lặp lại được trên cùng một cửa sổ cố định.
+   Cửa sổ là [@DenNgay + 1 ngày - @SoThang tháng, @DenNgay + 1 ngày).
+   Gói và sản phẩm xếp chung một bảng. DoanhThu = tổng ThanhTien của dòng chi tiết
+   (chưa trừ giảm giá cấp hóa đơn, vì giảm giá không được phân bổ xuống từng dòng).
+   SoLuotMua = số dòng hóa đơn; SoLuongBan = tổng SoLuong. */
+CREATE OR ALTER PROCEDURE dbo.sp_TopGoiDichVuBanChay
+    @MaCN    VARCHAR(10) = NULL,
+    @TopN    INT         = 10,
+    @SoThang INT         = 6,
+    @DenNgay DATE        = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @TopN IS NULL OR @TopN <= 0
+    BEGIN
+        THROW 50053, N'@TopN phải lớn hơn 0.', 1;
+    END;
+
+    IF @SoThang IS NULL OR @SoThang <= 0
+    BEGIN
+        THROW 50054, N'@SoThang phải lớn hơn 0.', 1;
+    END;
+
+    IF @MaCN IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CHI_NHANH WHERE MaCN = @MaCN)
+    BEGIN
+        THROW 50052, N'Chi nhánh không tồn tại.', 1;
+    END;
+
+    DECLARE @Den DATETIME2 = DATEADD(DAY, 1, CAST(ISNULL(@DenNgay, CAST(SYSDATETIME() AS DATE)) AS DATETIME2));
+    DECLARE @Tu  DATETIME2 = DATEADD(MONTH, -@SoThang, @Den);
+
+    WITH Ban AS (
+        SELECT c.MaGoi,
+               c.MaSP,
+               SoLuotMua  = COUNT(*),
+               SoLuongBan = SUM(c.SoLuong),
+               DoanhThu   = SUM(c.ThanhTien)
+        FROM dbo.CHI_TIET_HOA_DON c
+        JOIN dbo.HOA_DON h ON h.MaHD = c.MaHD
+        WHERE h.TrangThai = N'Đã thanh toán'
+          AND h.NgayLap >= @Tu
+          AND h.NgayLap <  @Den
+          AND (@MaCN IS NULL OR h.MaCN = @MaCN)
+        GROUP BY c.MaGoi, c.MaSP
+    )
+    SELECT TOP (@TopN)
+           XepHang = ROW_NUMBER() OVER (ORDER BY b.DoanhThu DESC, b.SoLuongBan DESC, b.MaGoi, b.MaSP),
+           Loai    = CASE WHEN b.MaGoi IS NOT NULL THEN N'Gói dịch vụ' ELSE N'Sản phẩm' END,
+           Ma      = COALESCE(b.MaGoi, b.MaSP),
+           Ten     = COALESCE(g.TenGoi, s.TenSP),
+           b.SoLuotMua,
+           b.SoLuongBan,
+           b.DoanhThu
+    FROM Ban b
+    LEFT JOIN dbo.GOI_DICH_VU g ON g.MaGoi = b.MaGoi
+    LEFT JOIN dbo.SAN_PHAM    s ON s.MaSP  = b.MaSP
+    ORDER BY b.DoanhThu DESC, b.SoLuongBan DESC, b.MaGoi, b.MaSP
+    OPTION (RECOMPILE);
+END;
 GO
 
 
@@ -648,4 +926,163 @@ IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
 SET STATISTICS TIME OFF;
 SET STATISTICS IO OFF;
 GO
+*/
+
+-- Kiểm tra lát (c): phân vùng, index và partition elimination.
+/*
+-- Số dòng mỗi phân vùng của HOA_DON (cột "Từ ngày" là cận dưới của phân vùng)
+SELECT p.partition_number AS [Phân vùng],
+       CAST(prv.value AS DATETIME2(0)) AS [Từ ngày],
+       p.rows AS [Số dòng]
+FROM sys.partitions p
+JOIN sys.indexes i ON i.object_id = p.object_id AND i.index_id = p.index_id
+JOIN sys.partition_schemes ps ON ps.data_space_id = i.data_space_id
+LEFT JOIN sys.partition_range_values prv
+       ON prv.function_id = ps.function_id AND prv.boundary_id = p.partition_number - 1
+WHERE p.object_id = OBJECT_ID(N'dbo.HOA_DON') AND p.index_id = 1
+ORDER BY p.partition_number;
+
+-- Danh sách index của 3 bảng và loại/điều kiện lọc
+SELECT OBJECT_NAME(i.object_id) AS [Bảng], i.name AS [Index], i.type_desc AS [Loại],
+       i.is_unique, i.has_filter, i.filter_definition, ds.name AS [Lưu tại]
+FROM sys.indexes i
+JOIN sys.data_spaces ds ON ds.data_space_id = i.data_space_id
+WHERE i.object_id IN (OBJECT_ID(N'dbo.HOA_DON'), OBJECT_ID(N'dbo.CHI_TIET_HOA_DON'), OBJECT_ID(N'dbo.THANH_TOAN'))
+  AND i.type > 0
+ORDER BY OBJECT_NAME(i.object_id), i.index_id;
+
+-- Bật Actual Execution Plan rồi chạy: kỳ vọng Index Seek/Scan trên
+-- IX_HOA_DON_BaoCaoDoanhThu và "Actual Partition Count" = 1 (chỉ đọc 2025 Q3)
+SET STATISTICS IO ON;
+SELECT MaCN, SUM(ThanhTien) AS DoanhThu, SUM(GiamGia) AS GiamGia, SUM(ThanhTien + GiamGia) AS TongTien
+FROM dbo.HOA_DON
+WHERE TrangThai = N'Đã thanh toán'
+  AND NgayLap >= '2025-07-01' AND NgayLap < '2025-10-01'
+GROUP BY MaCN;
+SET STATISTICS IO OFF;
+*/
+
+-- ============================================================================
+-- ĐO HIỆU NĂNG (lát d). Chạy từng khối một, chỉ trên máy phát triển.
+-- THỨ TỰ: (1) chưa chạy Phần 1 -> đo "TRƯỚC"; (2) chạy Phần 1 -> đo "SAU".
+-- Bật Actual Execution Plan (Ctrl+M) trước khi chạy để chụp hình kế hoạch.
+-- ============================================================================
+
+-- Vấn đề 3 - KB08: lặp lại đúng các lệnh này ở trạng thái trước và sau.
+-- Cửa sổ ngày cố định để hai lần đo so sánh được với nhau.
+/*
+SET STATISTICS IO ON;
+SET STATISTICS TIME ON;
+GO
+CHECKPOINT;
+DBCC DROPCLEANBUFFERS;   -- đo "cold cache"; bỏ dòng này nếu không có quyền
+GO
+EXEC dbo.sp_BaoCaoDoanhThu @MaCN = NULL,    @TuNgay = '2025-01-01', @DenNgay = '2025-12-31', @TheoLoai = 'THANG';
+EXEC dbo.sp_BaoCaoDoanhThu @MaCN = 'CN001', @TuNgay = '2025-07-01', @DenNgay = '2025-09-30', @TheoLoai = 'NGAY';
+EXEC dbo.sp_BaoCaoDoanhThu @MaCN = NULL,    @TuNgay = '2024-01-01', @DenNgay = '2026-10-31', @TheoLoai = 'QUY';
+EXEC dbo.sp_TopGoiDichVuBanChay @MaCN = NULL,    @TopN = 10, @SoThang = 6, @DenNgay = '2026-10-31';
+EXEC dbo.sp_TopGoiDichVuBanChay @MaCN = 'CN001', @TopN = 5,  @SoThang = 6, @DenNgay = '2026-10-31';
+GO
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+GO
+*/
+
+-- Vấn đề 4 - Khối A: một lần "cách cũ" (tính lại 12 tháng hóa đơn của một hội viên).
+-- Chụp STATISTICS IO / TIME của lệnh SELECT này.
+/*
+SET STATISTICS IO ON;
+SET STATISTICS TIME ON;
+SELECT TongChiTieuNam = ISNULL(SUM(ThanhTien), 0),
+       DiemTichLuy    = ISNULL(SUM(dbo.fn_TinhDiemLoyalty(ThanhTien)), 0)
+FROM dbo.HOA_DON
+WHERE MaHV = 12345
+  AND TrangThai = N'Đã thanh toán'
+  AND NgayLap >= DATEADD(MONTH, -12, SYSDATETIME());
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+*/
+
+-- Vấn đề 4 - Khối B: một lần "cách mới" (thanh toán, Trigger cộng dồn O(1)).
+-- Chụp STATISTICS IO / TIME của lệnh sp_ThanhToanHoaDon. Có ROLLBACK nên không để lại dữ liệu.
+/*
+BEGIN TRANSACTION;
+DECLARE @nv BIGINT, @cn VARCHAR(10), @hd BIGINT;
+SELECT TOP (1) @nv = MaNV, @cn = MaCNHienTai
+FROM dbo.NHAN_VIEN WHERE ChucVu = N'Nhân viên bán hàng' ORDER BY MaNV;
+
+EXEC dbo.sp_TaoHoaDon @MaCN = @cn, @MaNV = @nv, @MaHV = 12345,
+     @GioHang = N'[{"MaGoi":"GOI02","SoLuong":1}]', @MaHD = @hd OUTPUT, @TraKetQua = 0;
+
+SET STATISTICS IO ON;
+SET STATISTICS TIME ON;
+EXEC dbo.sp_ThanhToanHoaDon @MaHD = @hd, @HinhThucTT = N'Tiền mặt', @TraKetQua = 0;
+SET STATISTICS IO OFF;
+SET STATISTICS TIME OFF;
+
+SELECT DiemTichLuy, TongChiTieuNam, MaHang FROM dbo.HOI_VIEN WHERE MaHV = 12345;
+ROLLBACK TRANSACTION;
+*/
+
+-- Vấn đề 4 - Khối C: 1.000 lần mỗi cách, đo tổng thời gian.
+-- Cách cũ chỉ đo phần "tính lại"; cách mới đo TRỌN gói thanh toán (ghi THANH_TOAN +
+-- Trigger + cộng điểm + nâng hạng). Nếu cách mới vẫn nhanh hơn thì kết luận càng chắc.
+-- Lưu ý: chi phí cách cũ phụ thuộc trạng thái vật lý của HOA_DON (chưa/đã phân vùng).
+-- Toàn bộ nằm trong một giao dịch và ROLLBACK ở cuối.
+/*
+SET NOCOUNT ON;
+BEGIN TRANSACTION;
+
+DECLARE @nv BIGINT, @cn VARCHAR(10);
+SELECT TOP (1) @nv = MaNV, @cn = MaCNHienTai
+FROM dbo.NHAN_VIEN WHERE ChucVu = N'Nhân viên bán hàng' ORDER BY MaNV;
+
+CREATE TABLE #HV (STT INT IDENTITY(1,1) PRIMARY KEY, MaHV BIGINT NOT NULL, MaHD BIGINT NULL);
+INSERT INTO #HV (MaHV)
+SELECT TOP (1000) MaHV FROM dbo.HOI_VIEN WHERE TrangThai = N'Hoạt động' ORDER BY MaHV;
+
+DECLARE @i INT = 1, @n INT = (SELECT COUNT(*) FROM #HV), @hv BIGINT, @hd BIGINT;
+DECLARE @t0 DATETIME2, @x DECIMAL(18, 2);
+
+-- Chuẩn bị (không tính giờ): mỗi hội viên một hóa đơn chờ thanh toán, gói GOI02 (1.500.000 đ)
+WHILE @i <= @n
+BEGIN
+    SELECT @hv = MaHV FROM #HV WHERE STT = @i;
+    EXEC dbo.sp_TaoHoaDon @MaCN = @cn, @MaNV = @nv, @MaHV = @hv,
+         @GioHang = N'[{"MaGoi":"GOI02","SoLuong":1}]', @MaHD = @hd OUTPUT, @TraKetQua = 0;
+    UPDATE #HV SET MaHD = @hd WHERE STT = @i;
+    SET @i += 1;
+END;
+
+-- Cách cũ: tính lại 12 tháng hóa đơn cho từng hội viên
+SET @t0 = SYSDATETIME();
+SET @i = 1;
+WHILE @i <= @n
+BEGIN
+    SELECT @hv = MaHV FROM #HV WHERE STT = @i;
+    SELECT @x = SUM(ThanhTien)
+    FROM dbo.HOA_DON
+    WHERE MaHV = @hv AND TrangThai = N'Đã thanh toán' AND NgayLap >= DATEADD(MONTH, -12, SYSDATETIME());
+    SET @i += 1;
+END;
+PRINT CONCAT(N'Cách cũ - tính lại 12 tháng x ', @n, N' lần: ', DATEDIFF(MILLISECOND, @t0, SYSDATETIME()), N' ms');
+
+-- Cách mới: thanh toán qua Trigger
+SET @t0 = SYSDATETIME();
+SET @i = 1;
+WHILE @i <= @n
+BEGIN
+    SELECT @hd = MaHD FROM #HV WHERE STT = @i;
+    EXEC dbo.sp_ThanhToanHoaDon @MaHD = @hd, @HinhThucTT = N'Tiền mặt', @TraKetQua = 0;
+    SET @i += 1;
+END;
+PRINT CONCAT(N'Cách mới - thanh toán + Trigger x ', @n, N' lần: ', DATEDIFF(MILLISECOND, @t0, SYSDATETIME()), N' ms');
+
+-- Kiểm tra: kỳ vọng 1000 hóa đơn đã thanh toán và 1000 dòng cộng điểm mới
+SELECT DaThanhToan = COUNT(*)
+FROM dbo.HOA_DON h JOIN #HV v ON v.MaHD = h.MaHD
+WHERE h.TrangThai = N'Đã thanh toán';
+
+IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+DROP TABLE IF EXISTS #HV;
 */
