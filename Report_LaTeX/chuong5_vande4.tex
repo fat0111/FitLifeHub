@@ -1,11 +1,593 @@
+% ============================================================================
+% BÁO CÁO GIAI ĐOẠN 2 - THÀNH VIÊN 3 (FitLife Hub, 2627.ADB.01)
+% Phân hệ: Hóa đơn, Thanh toán, Loyalty O(1) và Báo cáo doanh thu
+%
+% File này là mục \subsection cho Chương 5 (Vấn đề 4), khớp khung chuong5_vande4.tex.
+% Cần các gói: booktabs, tabularx, array, listings, graphicx, amsmath, xcolor.
+% Nên biên dịch bằng XeLaTeX hoặc LuaLaTeX (có tiếng Việt trong lstlisting).
+% Chỗ cần điền số đo thực nghiệm hoặc hình chụp được đánh dấu \todo{...}.
+% ============================================================================
+
+\providecommand{\todo}[1]{\textbf{\textcolor{red}{[#1]}}}
+\newcolumntype{Z}{>{\raggedright\arraybackslash}X}
+\lstdefinestyle{tv3sql}{language=SQL, basicstyle=\ttfamily\footnotesize,
+  breaklines=true, frame=single, columns=fullflexible, keepspaces=true}
+
+
 \subsection{Vấn đề 4: Tích điểm Loyalty, Xét hạng hội viên O(1) và Phân vùng bảng HOA\_DON}
 
 \subsubsection{Mô tả kịch bản sử dụng (KB07, KB08) và bài toán chi phí tính toán hạng hội viên}
 
+Phân hệ này xử lý toàn bộ đường đi của tiền trong hệ thống: lập hóa đơn tại quầy,
+ghi nhận thanh toán, kích hoạt gói đăng ký, tích điểm, xét hạng hội viên và lập báo
+cáo doanh thu. Phân hệ giải quyết hai vấn đề hiệu năng của đề bài:
+\begin{itemize}
+  \item \textbf{Vấn đề 4:} chi phí tính lại điểm và hạng hội viên mỗi lần thanh toán;
+  \item \textbf{Vấn đề 3 (nhánh doanh thu):} báo cáo doanh thu chậm khi bảng
+        \texttt{HOA\_DON} lớn dần theo thời gian.
+\end{itemize}
+
+Các bảng tham gia và quy mô dữ liệu mẫu dùng để đo (do Thành viên 4 phát sinh):
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{l r Z}
+\toprule
+Bảng & Số dòng & Vai trò trong phân hệ \\
+\midrule
+\texttt{HOA\_DON}          & 80.000  & Hóa đơn; bảng được phân vùng theo \texttt{NgayLap} \\
+\texttt{CHI\_TIET\_HOA\_DON} & 120.000 & Dòng gói dịch vụ hoặc sản phẩm của hóa đơn \\
+\texttt{THANH\_TOAN}       & 80.000  & Giao dịch thanh toán, nguồn kích hoạt Trigger \\
+\texttt{DANG\_KY\_GOI}     & 75.000  & Gói đăng ký của hội viên, được kích hoạt sau thanh toán \\
+\texttt{HOI\_VIEN}         & 70.000  & Lưu sẵn \texttt{DiemTichLuy}, \texttt{TongChiTieuNam}, \texttt{MaHang} \\
+\texttt{LICH\_SU\_DIEM}    & 70.000  & Sổ cái cộng/trừ điểm \\
+\texttt{LICH\_SU\_HANG}    & 70.000  & Kết quả hạng theo năm xét hạng \\
+\bottomrule
+\end{tabularx}
+\caption{Các bảng của phân hệ và số dòng dữ liệu mẫu}
+\end{table}
+
+Ngoài ra phân hệ còn đọc \texttt{HANG\_HOI\_VIEN}, \texttt{GOI\_DICH\_VU},
+\texttt{SAN\_PHAM}, \texttt{NHAN\_VIEN} và \texttt{CHI\_NHANH}.
+
+\paragraph{KB07: lập hóa đơn, thanh toán và đồng bộ Loyalty.}
+\paragraph{Mục đích.} Lập hóa đơn gồm nhiều gói dịch vụ hoặc sản phẩm, ghi nhận thanh
+toán bằng tiền mặt, VNPay hoặc thẻ; khi hóa đơn được trả đủ thì hệ thống tự chốt hóa
+đơn, kích hoạt gói đăng ký, cộng điểm và nâng hạng hội viên ngay trong cùng giao dịch.
+Hội viên cũng có thể đổi điểm lấy ưu đãi.
+
+\paragraph{Tần suất.} Cao: mỗi lượt bán hàng hoặc đăng ký gói tại quầy của 12 chi
+nhánh đều đi qua kịch bản này.
+
+\paragraph{Bảng tham chiếu.}
+\begin{itemize}
+  \item \textit{Đọc:} \texttt{NHAN\_VIEN}, \texttt{HOI\_VIEN}, \texttt{GOI\_DICH\_VU},
+        \texttt{SAN\_PHAM}, \texttt{HOA\_DON}, \texttt{THANH\_TOAN},
+        \texttt{HANG\_HOI\_VIEN}.
+  \item \textit{Ghi:} \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON},
+        \texttt{DANG\_KY\_GOI}, \texttt{THANH\_TOAN}, \texttt{LICH\_SU\_DIEM},
+        \texttt{HOI\_VIEN}, \texttt{LICH\_SU\_HANG}.
+\end{itemize}
+
+\paragraph{KB08: báo cáo doanh thu và dịch vụ bán chạy.}
+\paragraph{Mục đích.} (1) Thống kê doanh thu theo ngày, tháng, quý hoặc năm của từng
+chi nhánh và so sánh 12 chi nhánh trên toàn hệ thống; (2) liệt kê các gói dịch vụ và
+sản phẩm mang lại doanh thu cao nhất trong 6 tháng gần nhất, tại một chi nhánh hoặc
+toàn hệ thống.
+
+\paragraph{Tần suất.} Trung bình đến thấp (quản lý chi nhánh và ban điều hành xem theo
+nhu cầu), nhưng mỗi lần chạy phải đọc khối lượng dữ liệu lớn.
+
+\paragraph{Bảng tham chiếu.} Chỉ đọc: \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON},
+\texttt{CHI\_NHANH}, \texttt{GOI\_DICH\_VU}, \texttt{SAN\_PHAM}.
+
+\paragraph{Vấn đề.} Trong thiết kế chuẩn hóa, điểm và hạng của hội viên là thuộc tính
+dẫn xuất từ hóa đơn. Mỗi lần thanh toán, hệ thống phải tổng hợp lại hóa đơn 12 tháng
+gần nhất (truy vấn Q1) để xét hạng và tính điểm. Chi phí này lặp lại ở đường nóng của
+quầy thu ngân và tăng theo lượng dữ liệu: $O(N)$ với $N$ là số hóa đơn phải quét.
+
+
 \subsubsection{Mẫu phân tích truy vấn và nhận xét điểm nghẽn trước tối ưu}
+
+
+Phân tích dưới đây áp dụng cho trạng thái \textbf{trước tối ưu}: \texttt{HOA\_DON} là
+heap có khóa chính không cụm trên \texttt{MaHD}; \texttt{THANH\_TOAN} và
+\texttt{CHI\_TIET\_HOA\_DON} chỉ có khóa chính trên cột định danh của chính bảng; các khóa
+ngoại chưa có chỉ mục. Ước lượng chi phí tính theo số dòng phải đọc; số trang đọc thực
+tế được đo ở mục thực nghiệm.
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{l Z Z Z Z}
+\toprule
+Truy vấn & \texttt{WHERE} & \texttt{JOIN} / \texttt{GROUP BY} & Ước lượng chi phí trước tối ưu & Điểm nghẽn \\
+\midrule
+Q1. Tính lại điểm và hạng từ hóa đơn 12 tháng (cách cũ, mỗi lần thanh toán)
+  & \texttt{MaHV = ?}, \texttt{TrangThai = 'Đã thanh toán'}, \texttt{NgayLap >= 12 tháng trước}
+  & Không nối; \texttt{SUM(ThanhTien)}
+  & Quét cả \texttt{HOA\_DON} ($N = 80.000$ dòng) cho mỗi lần thanh toán: $O(N)$
+  & Không có chỉ mục theo \texttt{MaHV}; chi phí tăng theo tổng số hóa đơn \\
+Q2. Tổng tiền đã thanh toán của một hóa đơn
+  & \texttt{MaHD = ?}, \texttt{TrangThaiTT = 'Thành công'}
+  & \texttt{SUM(SoTien)}
+  & Quét \texttt{THANH\_TOAN} (80.000 dòng) cho mỗi lần thanh toán
+  & Khóa ngoại \texttt{MaHD} chưa có chỉ mục \\
+Q3. Báo cáo doanh thu theo chi nhánh và kỳ
+  & \texttt{TrangThai = 'Đã thanh toán'}, \texttt{NgayLap} trong khoảng, \texttt{MaCN} (tùy chọn)
+  & \texttt{GROUP BY MaCN, kỳ}; \texttt{SUM(ThanhTien, GiamGia)}
+  & Quét cả \texttt{HOA\_DON} (80.000 dòng) rồi gom nhóm băm
+  & Không loại được dữ liệu ngoài khoảng ngày; đọc cả cột không cần \\
+Q4. Top gói/sản phẩm bán chạy
+  & \texttt{TrangThai}, \texttt{NgayLap} trong 6 tháng, \texttt{MaCN} (tùy chọn)
+  & \texttt{CHI\_TIET\_HOA\_DON} nối \texttt{HOA\_DON} theo \texttt{MaHD}; \texttt{GROUP BY MaGoi, MaSP}
+  & Quét \texttt{CHI\_TIET\_HOA\_DON} (120.000) và \texttt{HOA\_DON} (80.000), nối băm
+  & Nối bảng lớn với bảng lớn, không có chỉ mục phủ \\
+Q5. Lấy các dòng của một hóa đơn
+  & \texttt{MaHD = ?}
+  & Không nối
+  & Quét \texttt{CHI\_TIET\_HOA\_DON} (120.000 dòng) cho mỗi lần xem hóa đơn
+  & Khóa ngoại \texttt{MaHD} chưa có chỉ mục \\
+\bottomrule
+\end{tabularx}
+\caption{Mẫu phân tích các truy vấn chính của KB07 và KB08 trước tối ưu}
+\end{table}
+
+\paragraph{Nhận xét.}
+\begin{itemize}
+  \item Q1 là điểm nghẽn của Vấn đề 4: mỗi lần thanh toán đều phải tổng hợp lại lịch sử
+        hóa đơn của hội viên. Dù thêm chỉ mục theo \texttt{MaHV}, chi phí vẫn tăng theo số
+        hóa đơn của hội viên trong 12 tháng. Hướng giải quyết là không tính lại nữa.
+  \item Q3 và Q4 là điểm nghẽn của Vấn đề 3: bảng \texttt{HOA\_DON} tăng liên tục theo
+        thời gian nhưng báo cáo chỉ cần một khoảng ngày; thiết kế cần cho phép đọc đúng
+        khoảng đó.
+  \item Q2 và Q5 nhỏ nhưng được gọi ở đường nóng của KB07, nên tuy mỗi lần chỉ tốn một
+        lượt quét, tổng chi phí vẫn đáng kể khi lượng giao dịch lớn.
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\paragraph{Ma trận tham chiếu}
+
+Ký hiệu: \textbf{W} điều kiện \texttt{WHERE}; \textbf{J} nối bảng; \textbf{G} gom
+nhóm; \textbf{S} lấy ra/tính toán; \textbf{U} cập nhật. Q1--Q5 như bảng phân tích ở
+trên; Q6 là Trigger chốt hóa đơn và cộng dồn Loyalty (đường ghi của KB07), gồm Q2
+(kiểm tra đã trả đủ) và các lệnh cập nhật.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{l c c c c c c}
+\toprule
+Thuộc tính & Q1 & Q2 & Q3 & Q4 & Q5 & Q6 \\
+\midrule
+\texttt{HOA\_DON.MaHD}            & --  & --  & --   & J   & --  & W, J \\
+\texttt{HOA\_DON.MaCN}            & --  & --  & W, G & W   & --  & --   \\
+\texttt{HOA\_DON.NgayLap}         & W   & --  & W, G & W   & --  & --   \\
+\texttt{HOA\_DON.TrangThai}       & W   & --  & W    & W   & --  & W, U \\
+\texttt{HOA\_DON.ThanhTien}       & S   & --  & S    & --  & --  & W, S \\
+\texttt{HOA\_DON.GiamGia}         & --  & --  & S    & --  & --  & --   \\
+\texttt{HOA\_DON.MaHV}            & W   & --  & --   & --  & --  & S    \\
+\texttt{CHI\_TIET\_HOA\_DON.MaHD}   & --  & --  & --   & J   & W   & --   \\
+\texttt{CHI\_TIET\_HOA\_DON.MaGoi}  & --  & --  & --   & G, S & S  & --   \\
+\texttt{CHI\_TIET\_HOA\_DON.MaSP}   & --  & --  & --   & G, S & S  & --   \\
+\texttt{CHI\_TIET\_HOA\_DON.SoLuong} & --  & --  & --   & S   & S   & --   \\
+\texttt{CHI\_TIET\_HOA\_DON.ThanhTien} & -- & -- & --  & S   & S   & --   \\
+\texttt{THANH\_TOAN.MaHD}         & --  & W   & --   & --  & --  & W    \\
+\texttt{THANH\_TOAN.TrangThaiTT}  & --  & W   & --   & --  & --  & W    \\
+\texttt{THANH\_TOAN.SoTien}       & --  & S   & --   & --  & --  & S    \\
+\texttt{HOI\_VIEN.MaHV}           & --  & --  & --   & --  & --  & W, U \\
+\bottomrule
+\end{tabular}
+\caption{Ma trận tham chiếu: truy vấn và thuộc tính}
+\end{table}
+
+Ghi chú: ở Q6, các cột \texttt{HOI\_VIEN.DiemTichLuy}, \texttt{TongChiTieuNam} và
+\texttt{MaHang} cũng được cập nhật (U) theo khóa chính \texttt{MaHV}, nên không cần
+chỉ mục bổ sung.
+
+% ----------------------------------------------------------------------------
+\paragraph{Chỉ mục cần cài đặt}
+
+Từ ma trận tham chiếu, các thuộc tính được chọn làm chỉ mục như sau.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{l Z Z}
+\toprule
+Truy vấn & Chỉ mục phục vụ & Lý do \\
+\midrule
+Q1 (cách cũ) & Không tạo chỉ mục theo \texttt{MaHV} & Q1 bị thay bằng cộng dồn $O(1)$ nên không cần \\
+Q2           & Index 3 (lọc, \texttt{MaHD}, \texttt{TrangThaiTT}, bao gồm \texttt{SoTien}) & Chỉ chứa giao dịch ``Thành công''; phép \texttt{SUM} đọc đúng chỉ mục này \\
+Q3           & Chỉ mục cụm phân vùng \texttt{(NgayLap, MaHD)} và Index 1 & Loại bỏ phân vùng ngoài khoảng ngày; Index 1 bao phủ toàn bộ cột cần đọc \\
+Q4           & Index 2 cho \texttt{CHI\_TIET\_HOA\_DON}; chỉ mục cụm và Index 1 cho phía \texttt{HOA\_DON} & Gom theo \texttt{(MaGoi, MaSP)} mà không đụng bảng gốc; lọc ngày theo phân vùng \\
+Q5           & Không tạo chỉ mục mới; dùng chỉ mục cụm và khóa chính sẵn có & Một hóa đơn có ít dòng chi tiết; chi phí quét còn lại nhỏ so với các truy vấn Q3, Q4 \\
+Q6           & Khóa chính sẵn có của \texttt{HOA\_DON}, \texttt{HOI\_VIEN}, và Index 3 & Truy cập theo khóa; không thêm chỉ mục \\
+\bottomrule
+\end{tabularx}
+\caption{Chỉ mục cần cài đặt cho từng truy vấn}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{l l l Z Z Z}
+\toprule
+Bảng & Chỉ mục & Loại & Khóa / \texttt{INCLUDE} & Điều kiện lọc & Phân vùng \\
+\midrule
+\texttt{HOA\_DON} & \texttt{CIX\_HOA\_DON\_NgayLap} & Cụm, \texttt{UNIQUE} & Khóa \texttt{(NgayLap, MaHD)} & -- & Có, \texttt{ps\_HoaDon\_TheoQuy(NgayLap)} \\
+\texttt{HOA\_DON} & \texttt{IX\_HOA\_DON\_BaoCaoDoanhThu} (Index 1) & Không cụm, phủ, lọc & Khóa \texttt{(MaCN, NgayLap)}; \texttt{INCLUDE (ThanhTien, GiamGia)} & \texttt{TrangThai = N'Đã thanh toán'} & Có (cùng sơ đồ với bảng) \\
+\texttt{CHI\_TIET\_HOA\_DON} & \texttt{IX\_CHI\_TIET\_HOA\_DON\_TopBanChay} (Index 2) & Không cụm, phủ & Khóa \texttt{(MaGoi, MaSP)}; \texttt{INCLUDE (MaHD, SoLuong, ThanhTien)} & -- & Không \\
+\texttt{THANH\_TOAN} & \texttt{IX\_THANH\_TOAN\_KiemTraTongTien} (Index 3) & Không cụm, lọc & Khóa \texttt{(MaHD, TrangThaiTT)}; \texttt{INCLUDE (SoTien)} & \texttt{TrangThaiTT = N'Thành công'} & Không \\
+\texttt{HOA\_DON} & \texttt{PK\_HOA\_DON} (sẵn có) & Khóa chính không cụm & Khóa \texttt{(MaHD)} & -- & Không (non-aligned) \\
+\bottomrule
+\end{tabularx}
+\caption{Bảng chỉ mục tổng hợp của phân hệ}
+\end{table}
+
 
 \subsubsection{Đề xuất giải pháp phi chuẩn hóa có kiểm soát O(1), Trigger và Partitioning}
 
+\paragraph{Giải pháp phi chuẩn hóa có kiểm soát cho Loyalty (Vấn đề 4)}
+
+\paragraph{Giải pháp.} Lưu sẵn hai thuộc tính dẫn xuất ngay trên \texttt{HOI\_VIEN}
+(phi chuẩn hóa có kiểm soát): \texttt{DiemTichLuy} và \texttt{TongChiTieuNam}, kèm
+\texttt{MaHang}. Khi một hóa đơn được trả đủ, hệ thống chỉ \emph{cộng thêm} phần của
+hóa đơn đó vào dòng hội viên tương ứng. Việc truy cập dòng hội viên theo khóa chính nên
+chi phí không phụ thuộc số hóa đơn trong quá khứ: $O(1)$.
+
+\paragraph{Cơ chế duy trì nhất quán.} Một Trigger duy nhất
+\texttt{trg\_CapNhatThanhToan\_Va\_Loyalty} trên \texttt{THANH\_TOAN}
+(\texttt{AFTER INSERT, UPDATE}) gom sáu ràng buộc vào một luồng, thay vì rải nhiều
+Trigger gọi lẫn nhau:
+\begin{enumerate}
+  \item Chọn các hóa đơn có giao dịch ``Thành công'' trong lần ghi này.
+  \item Chuyển hóa đơn sang ``Đã thanh toán'' nếu tổng thanh toán thành công đủ
+        \texttt{ThanhTien} (RBTV81); chỉ những hóa đơn \emph{vừa chuyển trạng thái} mới
+        đi tiếp.
+  \item Kích hoạt gói đăng ký của hóa đơn, tính lại ngày theo ngày thanh toán (RBTV64).
+  \item Ghi dòng cộng điểm vào \texttt{LICH\_SU\_DIEM} bằng \texttt{fn\_TinhDiemLoyalty}
+        (RBTV90).
+  \item Gom theo hội viên rồi cộng dồn \texttt{DiemTichLuy} và \texttt{TongChiTieuNam}
+        bằng một lệnh \texttt{UPDATE} (RBTV92, RBTV93).
+  \item Nâng \texttt{MaHang} lên hạng cao nhất có ngưỡng không vượt tổng chi tiêu
+        (RBTV94), rồi ghi hoặc cập nhật \texttt{LICH\_SU\_HANG} của năm hiện tại
+        (RBTV95).
+\end{enumerate}
+
+\paragraph{Các biện pháp kiểm soát rủi ro của dữ liệu dư thừa.}
+\begin{itemize}
+  \item \textbf{Một nơi ghi duy nhất:} chỉ Trigger này cộng dồn điểm và chi tiêu.
+        \texttt{sp\_DoiDiemThuong} chỉ trừ điểm và không đụng tới chi tiêu hay hạng.
+  \item \textbf{Chống cộng trùng (idempotent):} bước chốt hóa đơn là cổng duy nhất; chạy
+        lại Trigger trên cùng giao dịch, hoặc hai giao dịch cùng thanh toán một hóa đơn,
+        không cộng điểm hai lần. Chỉ mục \texttt{UNIQUE} lọc của RBTV06 là chốt chặn cuối.
+  \item \textbf{Xử lý nhiều dòng:} mọi bước viết theo tập hợp nên đúng khi một lệnh
+        chèn hoặc cập nhật chạm nhiều hóa đơn, nhiều hội viên.
+  \item \textbf{Tuần tự hóa theo hội viên:} lệnh cập nhật \texttt{HOI\_VIEN} giữ khóa dòng
+        đến hết giao dịch, nên hai thanh toán của cùng một hội viên không xung đột khi
+        ghi \texttt{LICH\_SU\_HANG}.
+  \item \textbf{Ràng buộc miền giá trị} \texttt{CK\_HOIVIEN\_ChiTieu\_Diem} giữ cho điểm
+        và chi tiêu không âm.
+\end{itemize}
+
+\paragraph{Đánh đổi.} Chi phí ghi mỗi lần thanh toán tăng một chút (thêm một số lệnh
+cập nhật cố định) và dữ liệu có thể lệch nếu có thao tác bỏ qua Trigger (ví dụ nạp dữ
+liệu hàng loạt khi đã tắt Trigger). Bù lại, thao tác đắt nhất là tính lại lịch sử
+không còn nữa. Khi cần, có thể chạy truy vấn đối chiếu giữa giá trị lưu sẵn và giá trị
+tính lại từ hóa đơn để kiểm tra lệch.
+
+% ----------------------------------------------------------------------------
+\paragraph{Phân vùng và chỉ mục phủ cho báo cáo doanh thu (Vấn đề 3)}
+
+\paragraph{Phân vùng theo quý.} Hàm \texttt{pf\_HoaDon\_TheoQuy} (kiểu
+\texttt{DATETIME2}, \texttt{RANGE RIGHT}) có 16 mốc, mỗi mốc là ngày đầu một quý từ
+01/01/2024 đến 01/10/2027, tạo 17 phân vùng:
+\begin{itemize}
+  \item phân vùng 1: trước 01/01/2024 (lịch sử);
+  \item phân vùng 2 đến 16: lần lượt từ quý 1/2024 đến quý 3/2027;
+  \item phân vùng 17: từ 01/10/2027 trở đi (hứng dữ liệu tương lai).
+\end{itemize}
+Sơ đồ \texttt{ps\_HoaDon\_TheoQuy} đặt tất cả vào \texttt{[PRIMARY]}. Dữ liệu mẫu trải
+từ 01/01/2024 đến 26/10/2026 nên chiếm 12 phân vùng, mỗi phân vùng khoảng 7.000 dòng.
+Khi cần thêm quý mới, dùng \texttt{ALTER PARTITION FUNCTION ... SPLIT RANGE} trước khi
+dữ liệu của quý đó xuất hiện.
+
+\paragraph{Chỉ mục cụm phân vùng.} \texttt{HOA\_DON} chuyển từ heap sang chỉ mục cụm
+\texttt{UNIQUE} trên \texttt{(NgayLap, MaHD)} đặt trên sơ đồ phân vùng.
+\texttt{NgayLap} đứng đầu để truy vấn theo khoảng ngày chỉ đọc các phân vùng cần thiết
+(\emph{partition elimination}); thêm \texttt{MaHD} để khóa là duy nhất mà không cần
+cột phụ, đồng thời \texttt{MaHD} có mặt trong mọi chỉ mục không cụm của bảng, giúp nối
+với \texttt{CHI\_TIET\_HOA\_DON}. Khóa chính \texttt{PK\_HOA\_DON} giữ nguyên là chỉ mục
+không cụm không phân vùng nên các khóa ngoại hiện có không bị ảnh hưởng; đánh đổi là
+không dùng được \texttt{SWITCH PARTITION}, điều mà bài toán không cần.
+
+\paragraph{Index 1 (báo cáo doanh thu).} Chỉ mục phủ có điều kiện lọc trên
+\texttt{HOA\_DON(MaCN, NgayLap)} \texttt{INCLUDE (ThanhTien, GiamGia)} với điều kiện
+\texttt{TrangThai = N'Đã thanh toán'}, phân vùng cùng sơ đồ với bảng. Chỉ mục chỉ chứa
+hóa đơn đã thanh toán và đủ mọi cột mà báo cáo cần nên không phải đọc bảng gốc.
+
+\paragraph{Index 2 (bán chạy).} Chỉ mục phủ trên
+\texttt{CHI\_TIET\_HOA\_DON(MaGoi, MaSP)} \texttt{INCLUDE (MaHD, SoLuong, ThanhTien)}.
+Thứ tự khóa trùng với \texttt{GROUP BY} nên gom nhóm không cần sắp xếp thêm; \texttt{MaHD}
+dùng để nối sang \texttt{HOA\_DON} lọc theo thời gian.
+
+\paragraph{Index 3 (kiểm tra thanh toán).} Chỉ mục lọc trên
+\texttt{THANH\_TOAN(MaHD, TrangThaiTT)} \texttt{INCLUDE (SoTien)} với điều kiện
+\texttt{TrangThaiTT = N'Thành công'}. Chỉ mục nhỏ vì loại các giao dịch thất bại, đang
+xử lý và đã hủy; phục vụ phép \texttt{SUM(SoTien)} của \texttt{sp\_ThanhToanHoaDon} và Trigger.
+
+% ----------------------------------------------------------------------------
+\paragraph{Kỹ thuật phía Client (cách viết truy vấn)}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{Z Z}
+\toprule
+Kỹ thuật & Áp dụng trong phân hệ \\
+\midrule
+Lọc ngày dạng nửa mở \texttt{NgayLap >= @Tu AND NgayLap < @Den}, không bọc \texttt{YEAR()}/\texttt{MONTH()} quanh cột
+  & Cả hai thủ tục báo cáo; giữ cho truy vấn dùng được chỉ mục và loại bỏ phân vùng \\
+Viết điều kiện chỉ mục lọc bằng hằng số \texttt{TrangThai = N'Đã thanh toán'}
+  & Báo cáo doanh thu, top bán chạy; filtered index chỉ được chọn khi điều kiện khớp hằng số \\
+\texttt{OPTION (RECOMPILE)} với tham số tùy chọn \texttt{@MaCN}
+  & Tránh điều kiện \texttt{(@MaCN IS NULL OR MaCN = @MaCN)} chạy chậm do kế hoạch dùng chung \\
+Gom nhóm trước, nối bảng danh mục sau
+  & \texttt{sp\_TopGoiDichVuBanChay} gom \texttt{(MaGoi, MaSP)} rồi mới nối \texttt{GOI\_DICH\_VU}, \texttt{SAN\_PHAM} \\
+Một lần quét phục vụ nhiều kết quả
+  & \texttt{sp\_BaoCaoDoanhThu} ghi vào bảng tạm một lần rồi sinh cả bảng theo kỳ lẫn bảng xếp hạng chi nhánh \\
+Xử lý theo tập hợp, không con trỏ
+  & Trigger và \texttt{sp\_ThemChiTietHoaDon} (chèn nhiều dòng giỏ hàng bằng một câu lệnh) \\
+Truyền giỏ hàng bằng một chuỗi JSON và \texttt{OPENJSON}
+  & Một lần gọi thủ tục cho cả giỏ hàng, không phụ thuộc ngôn ngữ ứng dụng \\
+Cập nhật có điều kiện thay cho đọc rồi ghi
+  & \texttt{sp\_DoiDiemThuong} trừ điểm bằng \texttt{UPDATE ... WHERE DiemTichLuy >= @SoDiemDoi}, kiểm tra và trừ là một thao tác nguyên tử \\
+\bottomrule
+\end{tabularx}
+\caption{Kỹ thuật viết truy vấn phía client được áp dụng}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\paragraph{Lựa chọn kiểu dữ liệu}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{l l Z}
+\toprule
+Thuộc tính & Kiểu & Lý do \\
+\midrule
+Các khoản tiền (\texttt{TongTien}, \texttt{GiamGia}, \texttt{ThanhTien}, \texttt{DonGia}, \texttt{SoTien}) & \texttt{DECIMAL(18,2)} & Số chính xác, không sai số làm tròn như \texttt{FLOAT}; đủ lớn cho cộng dồn \texttt{TongChiTieuNam} \\
+\texttt{NgayLap}, \texttt{ThoiGianTT} & \texttt{DATETIME2} & Độ chính xác cao, là cột phân vùng; khớp kiểu của hàm phân vùng \\
+Ngày bắt đầu/kết thúc gói & \texttt{DATE} & Chỉ cần ngày \\
+Mã hóa đơn, hội viên, nhân viên & \texttt{BIGINT IDENTITY} & Bảng giao dịch lớn, tránh tràn số \\
+\texttt{DiemTichLuy}, \texttt{SoDiem} & \texttt{INT} & Điểm là số nguyên (\texttt{FLOOR}); \texttt{SoDiem} âm khi trừ điểm \\
+Trạng thái, hình thức thanh toán & \texttt{NVARCHAR} có \texttt{CHECK} & Giá trị tiếng Việt, miền giá trị cố định \\
+Mã chi nhánh, gói, sản phẩm, hạng & \texttt{VARCHAR(10)} & Mã ngắn, không dấu \\
+Giỏ hàng truyền vào thủ tục & \texttt{NVARCHAR(MAX)} (JSON) & Độ dài giỏ hàng không cố định \\
+\bottomrule
+\end{tabularx}
+\caption{Kiểu dữ liệu các thuộc tính chính}
+\end{table}
+
+% ----------------------------------------------------------------------------
+
 \subsubsection{Cài đặt hàm, Trigger tổng hợp trên THANH\_TOAN và các thủ tục lưu trữ}
 
+\paragraph{Thành phần cài đặt.}
+\begin{itemize}
+  \item \texttt{sp\_TaoHoaDon}: kiểm tra nhân viên và hội viên, tạo hóa đơn rỗng rồi gọi
+        \texttt{sp\_ThemChiTietHoaDon} với giỏ hàng; áp dụng giảm giá.
+  \item \texttt{sp\_ThemChiTietHoaDon}: nhận giỏ hàng dạng JSON, lấy đơn giá hiện hành,
+        ghi dòng chi tiết, cộng dồn tổng tiền và sinh gói đăng ký chờ kích hoạt.
+  \item \texttt{sp\_ThanhToanHoaDon}: ghi một giao dịch vào \texttt{THANH\_TOAN}
+        (mặc định thanh toán phần còn thiếu, cho phép trả nhiều lần).
+  \item \texttt{trg\_CapNhatThanhToan\_Va\_Loyalty}: Trigger duy nhất trên
+        \texttt{THANH\_TOAN}, thực hiện chốt hóa đơn và đồng bộ Loyalty.
+  \item \texttt{sp\_DoiDiemThuong}: trừ điểm của hội viên và ghi sổ điểm.
+  \item \texttt{fn\_TinhDiemLoyalty}: quy đổi tiền ra điểm.
+\end{itemize}
+
+\paragraph{Luồng xử lý.}
+\begin{enumerate}
+  \item Quầy gửi mã chi nhánh, mã nhân viên, mã hội viên (có thể rỗng với khách vãng
+        lai) và giỏ hàng JSON cho \texttt{sp\_TaoHoaDon}. Toàn bộ việc tạo hóa đơn nằm
+        trong một giao dịch: lỗi ở bất kỳ dòng nào thì hủy cả hóa đơn.
+  \item \texttt{sp\_ThanhToanHoaDon} khóa dòng hóa đơn, tính số tiền còn thiếu, từ chối
+        số tiền vượt quá phần còn thiếu, rồi chèn một dòng vào \texttt{THANH\_TOAN}.
+  \item Trigger chạy ngay sau khi chèn. Nếu tổng các giao dịch ``Thành công'' đạt
+        \texttt{ThanhTien}, Trigger: (a) chuyển hóa đơn sang ``Đã thanh toán'';
+        (b) kích hoạt các gói đăng ký của hóa đơn; (c) chèn một dòng cộng điểm vào
+        \texttt{LICH\_SU\_DIEM}; (d) cộng dồn \texttt{DiemTichLuy} và
+        \texttt{TongChiTieuNam}; (e) nâng \texttt{MaHang} nếu đạt ngưỡng; (f) ghi
+        hoặc cập nhật \texttt{LICH\_SU\_HANG} của năm hiện tại.
+  \item Khi hội viên đổi điểm, \texttt{sp\_DoiDiemThuong} trừ điểm bằng một lệnh
+        \texttt{UPDATE} có điều kiện (số dư đủ) rồi ghi một dòng ``Trừ'' với số điểm
+        âm vào \texttt{LICH\_SU\_DIEM}.
+\end{enumerate}
+
+\paragraph{Quy tắc quy đổi điểm.} Hàm \texttt{fn\_TinhDiemLoyalty} trả về
+\[
+  \text{Điểm} = \left\lfloor \frac{\text{ThanhTien}}{100.000} \right\rfloor,
+\]
+tức 1 điểm cho mỗi 100.000 đồng. Hóa đơn dưới 100.000 đồng được 0 điểm và không ghi
+dòng cộng điểm (ràng buộc RBTV58 yêu cầu điểm cộng phải dương). Hàm cũng được dùng để
+hiển thị điểm dự kiến ngay sau khi lập hóa đơn.
+
+\paragraph{Ngưỡng hạng} (bảng \texttt{HANG\_HOI\_VIEN}): Silver từ 0 đồng, Gold từ
+15.000.000 đồng, Platinum từ 40.000.000 đồng tổng chi tiêu trong năm.
+
+\paragraph{Ràng buộc toàn vẹn động.} Các ràng buộc tĩnh (miền giá trị, \texttt{UNIQUE})
+đã có trong khung \texttt{01\_Create\_Schema.sql}. Các ràng buộc liên bảng được cài
+đặt như sau; không dùng Trigger trên \texttt{CHI\_TIET\_HOA\_DON} để tránh kích hoạt
+dây chuyền.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{l l Z}
+\toprule
+RBTV & Nơi cài đặt & Nội dung \\
+\midrule
+80, 82     & \texttt{sp\_ThemChiTietHoaDon} & Lấy đúng đơn giá hiện hành của gói/sản phẩm, cộng dồn \texttt{TongTien} và \texttt{ThanhTien} \\
+83         & \texttt{sp\_ThemChiTietHoaDon} & Chỉ bán gói/sản phẩm ``Đang kinh doanh'' \\
+84         & \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon} & Không thêm chi tiết hoặc thanh toán khi hóa đơn đã ``Đã thanh toán'' hoặc ``Đã hủy''; dùng khóa \texttt{UPDLOCK} trên dòng hóa đơn \\
+85         & \texttt{sp\_TaoHoaDon} & Nhân viên lập hóa đơn phải đang làm việc tại chi nhánh lập hóa đơn \\
+60--63     & \texttt{sp\_ThemChiTietHoaDon} & Mỗi dòng gói sinh một \texttt{DANG\_KY\_GOI} ở trạng thái ``Tạm dừng'' (chờ kích hoạt), \texttt{NgayKetThuc = DATEADD(MONTH, ThoiHanThang, NgayBatDau)}, \texttt{SoBuoiConLai = SoBuoiPT} \\
+64         & Trigger & Chuyển gói sang ``Đang hiệu lực'' sau khi thanh toán đủ, tính lại ngày theo ngày thanh toán \\
+81         & Trigger & Chuyển hóa đơn sang ``Đã thanh toán'' khi tổng thanh toán thành công đủ \texttt{ThanhTien} \\
+90         & Trigger & Ghi dòng cộng điểm vào \texttt{LICH\_SU\_DIEM} \\
+92, 93     & Trigger & Cộng dồn \texttt{DiemTichLuy} và \texttt{TongChiTieuNam} trên \texttt{HOI\_VIEN} \\
+94         & Trigger & Nâng hạng theo ngưỡng chi tiêu (chỉ nâng, không hạ) \\
+95         & Trigger & Ghi hoặc cập nhật \texttt{LICH\_SU\_HANG} của năm hiện tại \\
+13, 91     & \texttt{sp\_DoiDiemThuong} & Số điểm đổi phải dương và không vượt số dư hiện có \\
+\bottomrule
+\end{tabularx}
+\caption{Phân bổ các ràng buộc toàn vẹn động của phân hệ}
+\end{table}
+
+\paragraph{Câu lệnh minh họa.}
+\begin{lstlisting}[style=tv3sql]
+-- Lập hóa đơn: 1 gói GOI02 và 3 sản phẩm SP001, giảm giá 100.000
+DECLARE @hd BIGINT;
+EXEC dbo.sp_TaoHoaDon
+     @MaCN = 'CN001', @MaNV = 181, @MaHV = 12345,
+     @GioHang = N'[{"MaGoi":"GOI02","SoLuong":1},{"MaSP":"SP001","SoLuong":3}]',
+     @GiamGia = 100000, @MaHD = @hd OUTPUT;
+
+-- Thanh toán toàn bộ số còn thiếu bằng tiền mặt (Trigger chốt hóa đơn và cộng điểm)
+EXEC dbo.sp_ThanhToanHoaDon @MaHD = @hd, @HinhThucTT = N'Tiền mặt';
+
+-- Hội viên đổi 50 điểm
+EXEC dbo.sp_DoiDiemThuong @MaHV = 12345, @SoDiemDoi = 50;
+\end{lstlisting}
+
+\paragraph{Thành phần KB08.}
+\begin{itemize}
+  \item \texttt{sp\_BaoCaoDoanhThu(@MaCN, @TuNgay, @DenNgay, @TheoLoai)}: \texttt{@MaCN}
+        rỗng nghĩa là toàn hệ thống; \texttt{@TheoLoai} nhận \texttt{NGAY},
+        \texttt{THANG}, \texttt{QUY} hoặc \texttt{NAM}. Kết quả thứ nhất liệt kê số hóa
+        đơn, \texttt{TongTien}, \texttt{GiamGia} và doanh thu thực tế theo từng cặp
+        (chi nhánh, kỳ). Kết quả thứ hai (khi lấy toàn hệ thống) xếp hạng 12 chi nhánh và
+        cho biết tỷ trọng doanh thu.
+  \item \texttt{sp\_TopGoiDichVuBanChay(@MaCN, @TopN, @SoThang, @DenNgay)}: xếp gói dịch
+        vụ và sản phẩm chung một bảng theo doanh thu, kèm số lượt mua và số lượng bán;
+        \texttt{@DenNgay} (mặc định hôm nay) cho phép cố định cửa sổ thời gian khi đo.
+\end{itemize}
+
+Chỉ hóa đơn ``Đã thanh toán'' được tính. Do \texttt{TongTien = ThanhTien + GiamGia}
+(RBTV51), báo cáo suy ra \texttt{TongTien} mà không cần lưu thêm cột. Doanh thu của gói
+và sản phẩm là tổng \texttt{ThanhTien} của dòng chi tiết, chưa trừ giảm giá cấp hóa
+đơn vì giảm giá không được phân bổ xuống từng dòng.
+
+\begin{lstlisting}[style=tv3sql]
+-- Doanh thu theo tháng của toàn hệ thống trong năm 2025
+EXEC dbo.sp_BaoCaoDoanhThu @MaCN = NULL, @TuNgay = '2025-01-01',
+                           @DenNgay = '2025-12-31', @TheoLoai = 'THANG';
+
+-- 10 gói/sản phẩm bán chạy nhất trong 6 tháng gần nhất, toàn hệ thống
+EXEC dbo.sp_TopGoiDichVuBanChay @MaCN = NULL, @TopN = 10, @SoThang = 6;
+\end{lstlisting}
+
 \subsubsection{Phân tích kết quả thực nghiệm: So sánh chi phí cập nhật O(1) và hiệu năng báo cáo}
+
+\paragraph{Môi trường và phương pháp.} \todo{Điền: phiên bản SQL Server, CPU, RAM, ổ đĩa, công cụ}.
+Dữ liệu mẫu: 80.000 dòng \texttt{HOA\_DON}, 120.000 dòng \texttt{CHI\_TIET\_HOA\_DON},
+80.000 dòng \texttt{THANH\_TOAN}, 70.000 dòng \texttt{HOI\_VIEN}. Mỗi phép đo chạy ở
+hai trạng thái: \emph{trước} (chưa phân vùng, chưa tạo Index 1--3)
+và \emph{sau} (đã áp dụng đầy đủ). Dùng \texttt{SET STATISTICS IO, TIME ON}, xóa
+bộ đệm trước mỗi lần đo lạnh, và cố định cửa sổ ngày để hai lần đo so sánh được.
+
+\paragraph{Minh chứng Vấn đề 4: tính lại 12 tháng so với cộng dồn $O(1)$}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{l r r r}
+\toprule
+Phương pháp & Logical reads & CPU (ms) & Elapsed (ms) \\
+\midrule
+Cách cũ: tính lại hóa đơn 12 tháng (1 hội viên)   & \todo{...} & \todo{...} & \todo{...} \\
+Cách mới: thanh toán qua Trigger (1 hóa đơn)       & \todo{...} & \todo{...} & \todo{...} \\
+\bottomrule
+\end{tabular}
+\caption{So sánh một lần xử lý}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{l r}
+\toprule
+Phương pháp (1.000 hội viên) & Tổng thời gian (ms) \\
+\midrule
+Cách cũ: chỉ phần tính lại 12 tháng                         & \todo{...} \\
+Cách mới: toàn bộ thanh toán, gồm Trigger và nâng hạng      & \todo{...} \\
+\bottomrule
+\end{tabular}
+\caption{So sánh 1.000 lần thực hiện}
+\end{table}
+
+% \begin{figure}[htbp]\centering
+%   \includegraphics[width=\textwidth]{hinh/vd4_cach_cu_io.png}
+%   \caption{STATISTICS IO, TIME của cách cũ}
+% \end{figure}
+% \begin{figure}[htbp]\centering
+%   \includegraphics[width=\textwidth]{hinh/vd4_cach_moi_io.png}
+%   \caption{STATISTICS IO, TIME của cách mới (Trigger)}
+% \end{figure}
+\todo{Chèn hình chụp STATISTICS IO/TIME của cách cũ và cách mới}
+
+Cách mới được đo trọn gói (ghi thanh toán, Trigger, cộng điểm, nâng hạng), còn cách cũ
+chỉ đo phần tính lại; vì vậy nếu cách mới vẫn nhanh hơn thì kết luận càng chắc chắn.
+Chi phí cách cũ còn phụ thuộc trạng thái vật lý của \texttt{HOA\_DON}, nên cần ghi rõ
+đo ở trạng thái nào. \todo{Nhận xét theo số đo}
+
+\paragraph{Minh chứng Vấn đề 3: báo cáo doanh thu trước và sau Partition và Covering Index}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{Z r r r r r r}
+\toprule
+ & \multicolumn{3}{c}{Trước} & \multicolumn{3}{c}{Sau} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Lệnh gọi & Reads & CPU & Elapsed & Reads & CPU & Elapsed \\
+\midrule
+\texttt{sp\_BaoCaoDoanhThu}, toàn hệ thống, năm 2025, theo tháng & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+\texttt{sp\_BaoCaoDoanhThu}, \texttt{CN001}, quý 3/2025, theo ngày & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+\texttt{sp\_BaoCaoDoanhThu}, toàn hệ thống, 2024--10/2026, theo quý & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+\texttt{sp\_TopGoiDichVuBanChay}, toàn hệ thống, 6 tháng & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+\texttt{sp\_TopGoiDichVuBanChay}, \texttt{CN001}, 6 tháng & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabularx}
+\caption{Kết quả đo KB08 (số trang logic, CPU và thời gian chạy tính bằng ms)}
+\end{table}
+
+\todo{Chèn Actual Execution Plan của sp\_BaoCaoDoanhThu và sp\_TopGoiDichVuBanChay, trước và sau}
+
+Những điểm cần chỉ ra trên kế hoạch thực thi: (1) toán tử đọc bảng \texttt{HOA\_DON}
+trước (quét heap hoặc quét toàn bộ) và sau (tìm kiếm/quét trên
+\texttt{IX\_HOA\_DON\_BaoCaoDoanhThu}); (2) thuộc tính \emph{Actual Partition Count}
+bằng số phân vùng thật sự được đọc (ví dụ 1 với báo cáo một quý); (3) việc không còn
+\emph{Key Lookup} vì chỉ mục đã phủ đủ cột. \todo{Nhận xét theo số đo}
+
+% ----------------------------------------------------------------------------
+\paragraph{Nhận xét tổng hợp, hạn chế và cải tiến}
+
+\paragraph{Hạn chế đã biết.}
+\begin{itemize}
+  \item Chưa có cơ chế đặt lại \texttt{TongChiTieuNam} khi sang năm mới; hiện cột này
+        chỉ được cộng dồn, nên xét hạng theo năm cần một tác vụ định kỳ.
+  \item Hoàn tiền hoặc hủy một thanh toán đã thành công chưa được xử lý: Trigger không
+        hoàn lại điểm hay hạ hạng.
+  \item Dữ liệu mẫu có giá trị điểm và chi tiêu của hội viên được gán theo quy luật,
+        không bằng tổng hóa đơn của họ; vì vậy đối chiếu giá trị lưu sẵn với giá trị
+        tính lại trên dữ liệu mẫu sẽ cho kết quả lệch và không phản ánh lỗi của Trigger.
+  \item Doanh thu của gói và sản phẩm trong KB08 chưa phân bổ giảm giá cấp hóa đơn.
+  \item Việc trừ tồn kho khi bán sản phẩm không thuộc phạm vi của phân hệ này.
+\end{itemize}
+
+\paragraph{Hướng cải tiến.}
+\begin{itemize}
+  \item Chạy định kỳ tác vụ đối chiếu điểm và chi tiêu lưu sẵn với tổng hóa đơn để
+        phát hiện lệch.
+  \item Nén dữ liệu (\texttt{DATA\_COMPRESSION}) cho các phân vùng cũ và chuyển chúng
+        sang nhóm tệp riêng.
+  \item Với báo cáo theo tháng được gọi rất thường xuyên, cân nhắc bảng tổng hợp theo
+        tháng hoặc chỉ mục trên view có sẵn tổng, đánh đổi bằng chi phí ghi.
+  \item Gắn thao tác thanh toán qua cổng VNPay với trạng thái ``Đang xử lý'' rồi cập
+        nhật sang ``Thành công'' khi nhận phản hồi; Trigger đã xử lý cả hai trường hợp
+        chèn và cập nhật.
+\end{itemize}
