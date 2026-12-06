@@ -1,11 +1,97 @@
 \subsection{Vấn đề 5: Quy trình điều chuyển nhân sự và Tính hoa hồng PT theo lịch sử công tác}
 
 \subsubsection{Mô tả kịch bản sử dụng (KB05, KB06) và bài toán điều chuyển chi nhánh}
+Vấn đề 5 giải quyết bài toán vận hành nhân sự và hạch toán tài chính giữa các chi nhánh thông qua hai kịch bản nghiệp vụ trọng tâm:
+\begin{itemize}
+    \item \textbf{Kịch bản KB05 -- Xác nhận hoàn thành buổi tập PT:} Sau khi buổi tập diễn ra thực tế, nhân viên hoặc HLV xác nhận hoàn thành lịch hẹn. Hệ thống phải kiểm tra lịch hẹn đang ở trạng thái \textit{Đã đặt} (\textbf{RBTV76}), thời điểm xác nhận không sớm hơn thời gian bắt đầu buổi tập (\textbf{RBTV77}), số buổi sử dụng dương (\textbf{RBTV28}), sau đó chuyển trạng thái lịch hẹn sang \textit{Đã hoàn thành} và tự động trừ \texttt{SoBuoiConLai} trên gói đăng ký tương ứng (\textbf{RBTV65}).
+    \item \textbf{Kịch bản KB06 -- Điều chuyển nhân sự và Tính lương, hoa hồng PT:} Khi điều chuyển nhân viên sang chi nhánh mới (kèm chức vụ và mức lương cơ bản mới), hệ thống phải đảm bảo ngày chuyển không sớm hơn ngày vào làm (\textbf{RBTV79}), đóng đợt công tác cũ và mở đợt mới mà không vi phạm tính duy nhất của đợt công tác hiện hành (\textbf{RBTV09, RBTV10}), kiểm soát mỗi chi nhánh chỉ có tối đa 1 Quản lý chi nhánh (\textbf{RBTV11}) và tự động đồng bộ thông tin mới nhất về bảng \texttt{NHAN\_VIEN} (\textbf{RBTV78}).
+\end{itemize}
+
+\textbf{Bài toán cốt lõi cần giải quyết:} Trong mô hình chuỗi 12 chi nhánh, một Huấn luyện viên có thể công tác tại chi nhánh cũ (ví dụ \texttt{CN001}) trong nửa đầu tháng và được điều chuyển sang chi nhánh mới (\texttt{CN002}) vào nửa cuối tháng (hoặc giữa các năm). Nếu truy vấn tính hoa hồng kết nối thẳng với cột \texttt{NHAN\_VIEN.MaCNHienTai}, toàn bộ doanh thu và chi phí hoa hồng của các buổi tập trong quá khứ sẽ bị gán nhầm về chi nhánh mới hiện tại. Điều này làm sai lệch báo cáo kết quả kinh doanh (P\&L) của từng chi nhánh và sai lệch mức lương cơ bản áp dụng cho từng giai đoạn.
 
 \subsubsection{Mẫu phân tích truy vấn và nhận xét điểm nghẽn trước tối ưu}
+Để phân bổ chính xác từng buổi dạy về đúng chi nhánh nơi HLV thực tế công tác tại thời điểm diễn ra buổi tập, truy vấn tổng hợp phải thực hiện phép nối theo dải thời gian (\textit{Temporal Range Join}) giữa \texttt{LICH\_HEN\_PT} và \texttt{LICH\_SU\_CONG\_TAC}:
+\begin{quote}
+\texttt{JOIN LICH\_SU\_CONG\_TAC lsct ON lh.MaNV = lsct.MaNV AND CAST(lh.ThoiGianBatDau AS DATE) >= lsct.NgayBatDau AND (lsct.NgayKetThuc IS NULL OR CAST(lh.ThoiGianBatDau AS DATE) <= lsct.NgayKetThuc)}
+\end{quote}
+
+Trên tập dữ liệu lớn gồm \textbf{75.000 dòng} \texttt{LICH\_HEN\_PT} và \textbf{70.000 dòng} \texttt{LICH\_SU\_SU\_DUNG\_PT}, cách viết truy vấn chưa tối ưu gây ra hai điểm nghẽn rõ rệt:
+\begin{enumerate}
+    \item \textbf{Biểu thức Non-SARGable khi lọc khoảng thời gian tháng:} Nếu viết điều kiện lọc ở mệnh đề \texttt{WHERE} dưới dạng \texttt{CAST(lh.ThoiGianBatDau AS DATE) >= @NgayDauThang}, hàm ép kiểu bọc quanh cột dữ liệu khiến SQL Server không thể dùng tìm kiếm theo khoảng (\textit{Range Seek}), buộc phải quét toàn bộ \textbf{868 trang} dữ liệu của bảng \texttt{LICH\_HEN\_PT}.
+    \item \textbf{Thiếu chỉ mục bao phủ cho phép nối lịch sử công tác:} Nếu bảng \texttt{LICH\_SU\_CONG\_TAC} chưa có chỉ mục tổng hợp theo \texttt{(MaNV, NgayBatDau, NgayKetThuc)} bao phủ các cột \texttt{MaCN, ChucVu, LuongCoBan}, phép nối dải ngày sẽ phải thực hiện đọc nhiều lần vào bảng gốc (\textit{Key Lookup}) khi tính toán cho hàng trăm HLV cùng lúc.
+\end{enumerate}
 
 \subsubsection{Đề xuất giải pháp quản lý lịch sử công tác, Trigger đồng bộ và chỉ mục}
+Giải pháp cho Vấn đề 5 được cài đặt hoàn chỉnh trong tệp \texttt{07\_VanDe5\_DieuChuyenNS.sql} với ba lớp phối hợp:
+
+\textbf{1. Tối ưu tầng vật lý bằng 2 Non-Clustered Covering Index:}
+\begin{itemize}
+    \item \texttt{IX\_LICH\_SU\_CONG\_TAC\_DieuChuyenNS} trên \texttt{(MaNV, NgayBatDau, NgayKetThuc) INCLUDE (MaCN, ChucVu, LuongCoBan)}: Chứa sẵn toàn bộ thông tin chi nhánh, chức vụ và lương cơ bản ngay tại nút lá của chỉ mục, giúp phép nối dải thời gian thực hiện \textit{Index Seek} mà không cần quay lại bảng gốc.
+    \item \texttt{IX\_LICH\_SU\_SU\_DUNG\_PT\_TraCuuBuoiTap} trên \texttt{(MaDK, ThoiDiemXacNhan) INCLUDE (SoBuoiSuDung, MaLich)}: Tối ưu việc tra cứu nhật ký trừ buổi tập theo từng gói đăng ký.
+\end{itemize}
+
+\textbf{2. Tự động hóa tính toàn vẹn dữ liệu bằng 2 Trigger xử lý tập hợp (Set-based):}
+\begin{itemize}
+    \item \textbf{Trigger \texttt{trg\_SauKhiSuDungPT} (\texttt{AFTER INSERT} trên \texttt{LICH\_SU\_SU\_DUNG\_PT}):} Giải quyết \textbf{RBTV65}. Trigger gom nhóm bảng \texttt{inserted} theo \texttt{MaDK}, kiểm tra điều kiện \texttt{dk.SoBuoiConLai IS NULL OR (dk.SoBuoiConLai - i.TongBuoiDung) < 0} để chặn cả trường hợp trừ vượt số buổi lẫn trường hợp truyền nhầm gói không phải PT (có \texttt{SoBuoiConLai = NULL}). Nếu hợp lệ, Trigger tự động trừ số buổi và chuyển trạng thái gói sang \textit{Hết hạn} khi số buổi còn lại về 0.
+    \item \textbf{Trigger \texttt{trg\_DongBoCongTac} (\texttt{AFTER INSERT, UPDATE} trên \texttt{LICH\_SU\_CONG\_TAC}):} Giải quyết \textbf{RBTV78}. Khi có bản ghi công tác mới còn hiệu lực (\texttt{NgayKetThuc IS NULL}), Trigger sử dụng CTE kết hợp hàm cửa sổ \texttt{ROW\_NUMBER() OVER(PARTITION BY MaNV ORDER BY NgayBatDau DESC, MaLSCT DESC)} để lấy đợt công tác mới nhất và tự động đồng bộ \texttt{MaCNHienTai, ChucVu, LuongCoBan} sang bảng \texttt{NHAN\_VIEN}.
+\end{itemize}
 
 \subsubsection{Cài đặt Trigger và thủ tục lưu trữ sp\_HoanThanhBuoiPT, sp\_DieuChuyenNhanSu, sp\_TinhLuongHoaHongPT}
+\textbf{1. Thủ tục \texttt{dbo.sp\_HoanThanhBuoiPT} (KB05):}
+Hoạt động ở mức cô lập \texttt{READ COMMITTED}. Thủ tục kiểm tra tham số không rỗng (\texttt{@MaLich}, \texttt{@SoBuoiSuDung > 0}), khóa dòng lịch hẹn bằng \texttt{WITH (UPDLOCK, ROWLOCK)} để kiểm tra trạng thái \textit{Đã đặt} (\textbf{RBTV76}) và thời điểm xác nhận $\ge \text{ThoiGianBatDau}$ (\textbf{RBTV77}). Sau đó thủ tục cập nhật \texttt{LICH\_HEN\_PT} sang \textit{Đã hoàn thành} và chèn bản ghi vào \texttt{LICH\_SU\_SU\_DUNG\_PT}, kích hoạt dây chuyền Trigger \texttt{trg\_SauKhiSuDungPT} trừ buổi tự động.
+
+\textbf{2. Thủ tục \texttt{dbo.sp\_DieuChuyenNhanSu} (KB06 -- Nhánh điều chuyển):}
+Hoạt động ở mức cô lập \texttt{SERIALIZABLE} để chống tranh chấp khi phân công vị trí quản lý. Quy trình gồm:
+\begin{enumerate}
+    \item Kiểm tra đầu vào không \texttt{NULL}, nhân viên đang ở trạng thái \textit{Đang làm}, chi nhánh mới đang \textit{Hoạt động}, chức vụ hợp lệ, lương cơ bản $> 0$ (\textbf{RBTV29}) và \texttt{@NgayChuyen >= NgayVaoLam} (\textbf{RBTV79}).
+    \item Khóa đợt công tác hiện hành (\texttt{NgayKetThuc IS NULL}) bằng \texttt{WITH (UPDLOCK, HOLDLOCK)}, kiểm tra ngày chuyển phải sau ngày bắt đầu đợt hiện tại (\textbf{RBTV09}) và có sự thay đổi thông tin.
+    \item Nếu chức vụ mới là \textit{Quản lý chi nhánh}, kiểm tra chi nhánh mới chưa có quản lý khác đang công tác (\textbf{RBTV11}).
+    \item Đóng đợt công tác cũ bằng \texttt{NgayKetThuc = DATEADD(DAY, -1, @NgayChuyen)} trước khi chèn đợt công tác mới (\texttt{NgayKetThuc = NULL}) để tuân thủ chỉ mục duy nhất \texttt{UQ\_LSCT\_DangHieuLuc\_RBTV10} và kích hoạt \texttt{trg\_DongBoCongTac}.
+\end{enumerate}
+
+\textbf{3. Thủ tục \texttt{dbo.sp\_TinhLuongHoaHongPT} (KB06 -- Nhánh tính hoa hồng):}
+Kiểm tra tham số \texttt{@Thang}, \texttt{@Nam} và tỷ lệ hoa hồng \texttt{@TyLeHoaHong} hợp lệ trong đoạn $[0, 1]$. Thủ tục chuyển đổi mốc đầu tháng và đầu tháng kế tiếp sang kiểu \texttt{DATETIME2} (\texttt{@BatDauThang}, \texttt{@KetThucThang}) để lọc SARGable trên \texttt{lh.ThoiGianBatDau}, kết nối với \texttt{LICH\_SU\_CONG\_TAC} theo dải ngày công tác và tổng hợp số buổi dạy, doanh thu buổi dạy, tiền hoa hồng và tổng thu nhập theo từng cặp \texttt{(MaCN, MaNV)}. Toàn bộ các thủ tục đều dùng chuẩn \texttt{RAISERROR} và kiểm tra \texttt{@ErrState = 0} trong khối \texttt{BEGIN CATCH} để đồng nhất với hệ thống.
 
 \subsubsection{Phân tích kết quả thực nghiệm tính hoa hồng chính xác theo từng chi nhánh}
+Nhóm thực hiện kiểm chứng trên bộ dữ liệu Big Data từ \texttt{02\_Seed\_Data.sql} (với 75.000 lịch hẹn PT, 70.000 dòng nhật ký sử dụng PT và 240 nhân viên đã từng luân chuyển chi nhánh giữa giai đoạn 2022--2023 và 2024--nay):
+
+\textbf{1. Kết quả đo hiệu năng I/O và thời gian thực thi (\texttt{MaNV = 13}, tháng 07/2023):}
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{| Y | C{3.6cm} | C{2.6cm} | C{2.1cm} | C{2.2cm} |}
+\hline
+\textbf{Phương án truy vấn tính hoa hồng (MaNV = 13)} & \textbf{Toán tử thực thi} & \textbf{Logical Reads} & \textbf{CPU Time} & \textbf{Elapsed Time} \\
+\hline
+Trước tối ưu (Non-SARGable \texttt{CAST} + cưỡng bức \texttt{INDEX(0)}) & Clustered Index Scan & 1.736 (\texttt{LICH\_HEN\_PT})\newline + 5 (\texttt{LSCT}) & 32 ms & 163 ms \\
+\hline
+Sau tối ưu (SARGable \texttt{DATETIME2} + \texttt{IX\_LICH\_SU\_CONG\_TAC\_\newline DieuChuyenNS}) & Non-Clustered Index Seek & 495 (\texttt{LICH\_HEN\_PT})\newline + 2 (\texttt{LSCT}) & 16 ms & 65 ms \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{So sánh hiệu năng tính hoa hồng PT trước và sau khi tối ưu SARGable và Index}
+\end{table}
+
+Như vậy, sau khi tối ưu bằng điều kiện SARGable \texttt{DATETIME2} kết hợp với Non-Clustered Index \texttt{IX\_LICH\_SU\_CONG\_TAC\_DieuChuyenNS}, số trang đọc \texttt{Logical Reads} trên \texttt{LICH\_HEN\_PT} giảm từ \textbf{1.736 trang} xuống \textbf{495 trang}, trên \texttt{LICH\_SU\_CONG\_TAC} giảm từ \textbf{5 trang} xuống chỉ còn \textbf{2 trang} (Index Seek), đồng thời thời gian thực thi giảm từ \textbf{163 ms} xuống \textbf{65 ms}. Khi tổng hợp đồng loạt cho toàn bộ \textbf{120 HLV trên 12 chi nhánh} trong tháng 07/2023 (\texttt{@MaNV = NULL}), toàn bộ truy vấn hoàn tất với \textbf{437 ms CPU}.
+
+\textbf{2. Kết quả kiểm chứng phân bổ chi nhánh lịch sử và kiểm thử ngoại lệ:}
+\begin{itemize}
+    \item \textbf{Phân bổ đúng chi nhánh lịch sử:} Trong dữ liệu mẫu, HLV \texttt{MaNV = 13} (\textit{Bùi Ngọc Nhân Viên 13}) hiện tại đang công tác tại \texttt{CN001} từ ngày 01/01/2024 với lương cơ bản 12.000.000 VNĐ. Tuy nhiên, trong giai đoạn từ 15/01/2022 đến 31/12/2023, HLV này công tác tại \texttt{CN002} với lương cơ bản 10.500.000 VNĐ. Khi thực thi \texttt{EXEC dbo.sp\_TinhLuongHoaHongPT @Thang = 7, @Nam = 2023, @MaNV = 13}, kết quả trả về phản ánh chính xác lịch sử:
+\end{itemize}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{| C{1.3cm} | Y | C{1.2cm} | C{2.0cm} | C{1.3cm} | C{2.0cm} | C{1.8cm} | C{2.0cm} |}
+\hline
+\textbf{MaCN} & \textbf{Tên Chi nhánh} & \textbf{MaNV} & \textbf{Lương CB} & \textbf{Số buổi} & \textbf{Doanh thu} & \textbf{Hoa hồng} & \textbf{Tổng thu nhập} \\
+\hline
+CN002 & FitLife Hub Quận 3 & 13 & 10.500.000 & 155 & 62.000.000 & 9.300.000 & 19.800.000 \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Kết quả phân bổ lương và hoa hồng tháng 07/2023 của HLV MaNV = 13 về đúng chi nhánh lịch sử CN002}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{Kiểm thử ngoại lệ (\textit{Negative Tests}):} Các ca kiểm thử truyền tham số \texttt{NULL}, tỷ lệ hoa hồng âm (\texttt{-0.5}), xác nhận lại lịch hẹn đã hoàn thành (\textbf{RBTV76}), và điều chuyển nhân sự trước ngày vào làm (\textbf{RBTV79}) đều bị chặn đứng và ném thông báo lỗi chính xác qua \texttt{RAISERROR}.
+\end{itemize}

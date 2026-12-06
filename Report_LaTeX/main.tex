@@ -1,11 +1,10 @@
-\documentclass[11pt, a4paper]{article}
+\documentclass[12pt, a4paper]{article}
 \usepackage{graphicx}
-\usepackage[a4paper, margin=2cm]{geometry}
+\usepackage[a4paper, top=2.5cm, bottom=2.5cm, left=2cm, right=2cm]{geometry}
 \usepackage{fontspec}
-\usepackage[english, vietnamese, bidi=basic, provide=*]{babel}
-\babelprovide[import, onchar=ids fonts]{vietnamese}
-\babelprovide[import, onchar=ids fonts]{english}
-\babelfont{rm}{Noto Sans}
+\usepackage[english, vietnamese]{babel}
+\setmainfont{Times New Roman}
+\setmonofont{Consolas}[Scale=0.88]
 
 \usepackage[normalem]{ulem}
 \newcommand{\pk}[1]{\bgroup\ULdepth=1.8pt\uline{#1}\egroup}
@@ -13,13 +12,15 @@
 \newcommand{\pkfk}[1]{\bgroup\ULdepth=1.8pt\uline{\bgroup\ULdepth=4.0pt\dashuline{#1}\egroup}\egroup}
 
 \usepackage{enumitem}
-\setlist[itemize]{label=-, leftmargin=1.5em, itemsep=2pt, topsep=3pt}
+\setlist[itemize]{label=\textbullet, leftmargin=1.5em, itemsep=2pt, topsep=3pt}
 
 \usepackage{tabularx}
 \usepackage{array}
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
 \usepackage{hyperref}
 
 \hypersetup{
@@ -28,10 +29,46 @@
     urlcolor=blue
 }
 
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{16pt}
+\fancyhead[L]{\textit{Đồ án thực hành -- CSC12002}}
+\fancyhead[R]{\textit{Nhóm 10}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+    \fancyhf{}
+    \fancyfoot[C]{\thepage}
+    \renewcommand{\headrulewidth}{0pt}
+    \renewcommand{\footrulewidth}{0pt}
+}
+
+\titleformat{\section}[display]
+  {\centering\Large\bfseries}
+  {Chương \thesection}
+  {0.25em}
+  {\large\bfseries}
+\titlespacing*{\section}{0pt}{0.5em}{1em}
+
+\titleformat{\subsection}
+  {\large\bfseries}
+  {\thesubsection}
+  {0.8em}
+  {}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries}
+  {\thesubsubsection}
+  {0.8em}
+  {}
+
 \renewcommand{\tabularxcolumn}[1]{m{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}m{#1}}
 \newcolumntype{Y}{>{\centering\arraybackslash}X}
 \renewcommand{\arraystretch}{1.2}
+\linespread{1.22}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
@@ -39,44 +76,71 @@
 \begin{document}
 
 \begin{titlepage}
+\thispagestyle{empty}
 \begin{center}
     {\large \textbf{ĐẠI HỌC QUỐC GIA TP.HCM}}\\[4pt]
     {\large \textbf{TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN}}\\[4pt]
-    {\large \textbf{KHOA CÔNG NGHỆ THÔNG TIN}}\\[1.8cm]
+    {\large \textbf{KHOA CÔNG NGHỆ THÔNG TIN}}\\[1.2cm]
 
-    \includegraphics[width=3.8cm]{hcmus-logo.png}\\[1.5cm]
+    \includegraphics[width=3.6cm]{hcmus-logo.png}\\[1.2cm]
 
     {\LARGE \textbf{ĐỒ ÁN THỰC HÀNH}}\\[8pt]
-    {\large \textbf{Học phần: CSC12002 -- Cơ sở dữ liệu nâng cao}}\\[6pt]
-    {\large \textbf{Môi trường: Microsoft SQL Server}}\\[1.5cm]
+    {\large Học phần: CSC12002 -- Cơ sở dữ liệu nâng cao}\\[5pt]
+    {\large Môi trường: Microsoft SQL Server}\\[1.2cm]
 
-    \rule{\textwidth}{1.2pt}\\[0.4cm]
+    \rule{\textwidth}{1pt}\\[0.5cm]
     {\LARGE \textbf{HỆ THỐNG FITLIFE HUB}}\\[6pt]
-    {\Large \textbf{Báo cáo Tổng kết Đồ án (Giai đoạn 1 \& Giai đoạn 2)}}\\[0.2cm]
-    \rule{\textwidth}{1.2pt}\\[1.2cm]
+    {\Large \textbf{Báo cáo Tổng kết Đồ án (Giai đoạn 1 \& Giai đoạn 2)}}\\[0.4cm]
+    \rule{\textwidth}{1pt}\\[0.8cm]
 
-    {\large \textbf{Mã số đồ án: 2627.ADB.01}}\\[2cm]
+    {\large Mã số đồ án: 2627.ADB.01}\\[1.5cm]
+
+    \begin{tabular}{ll}
+        \textbf{Giảng viên hướng dẫn:} & Hồ Thị Hoàng Vy, Tiết Gia Hồng \\[5pt]
+        \textbf{Nhóm thực hiện:} & Nhóm 10 \\[5pt]
+        \textbf{Thành viên:} & Bùi Ngọc Minh Huy -- 24120321 \\[3pt]
+        & Lê Đình Huy -- 24120324 \\[3pt]
+        & Phạm Bá Quốc Huy -- 24120326 \\[3pt]
+        & Đinh Tiến Phát -- 24120405 \\
+    \end{tabular}
 \end{center}
 
 \vfill
 
-\hspace{1cm}
-\begin{tabular}{ll}
-    \textbf{Giảng viên hướng dẫn:} & Hồ Thị Hoàng Vy, Tiết Gia Hồng \\[4pt]
-    \textbf{Nhóm thực hiện:} & Nhóm 10 \\[4pt]
-    \textbf{Thành viên:} & Bùi Ngọc Minh Huy -- 24120321 \\[2pt]
-    & Lê Đình Huy -- 24120324 \\[2pt]
-    & Phạm Bá Quốc Huy -- 24120326 \\[2pt]
-    & Đinh Tiến Phát -- 24120405 \\
-\end{tabular}
-
+\begin{center}
+    {\large \textbf{TP. Hồ Chí Minh, HK1 -- Năm học 2026--2027}}
+\end{center}
 \end{titlepage}
 
 \newpage
-\renewcommand{\contentsname}{Mục lục}
+\setcounter{page}{1}
+\thispagestyle{plain}
+\begin{center}
+    {\Large \textbf{Lời cảm ơn}}
+\end{center}
+\addcontentsline{toc}{section}{Lời cảm ơn}
+\vspace{0.8cm}
+
+Lời đầu tiên, nhóm chúng em xin gửi lời cảm ơn chân thành đến \textbf{Trường Đại học Khoa học Tự nhiên -- Đại học Quốc gia TP.HCM} và \textbf{Khoa Công nghệ Thông tin} đã tạo điều kiện thuận lợi cho chúng em trong suốt quá trình học tập và nghiên cứu.
+
+Đặc biệt, nhóm xin gửi lời tri ân sâu sắc đến \textbf{Cô Hồ Thị Hoàng Vy} và \textbf{Thầy Tiết Gia Hồng} -- Giảng viên phụ trách học phần \textit{CSC12002 -- Cơ sở dữ liệu nâng cao} -- đã tận tình giảng dạy, hướng dẫn và đưa ra những nhận xét quý báu giúp nhóm hoàn thành đồ án này.
+
+Trong quá trình thực hiện đồ án, dù đã cố gắng hết sức nhưng không tránh khỏi những thiếu sót. Nhóm rất mong nhận được sự góp ý từ Thầy/Cô và các bạn để hoàn thiện hơn.
+
+Trân trọng cảm ơn!
+
+\vspace{1.5cm}
+\begin{flushright}
+    \textit{TP. Hồ Chí Minh, tháng 12 năm 2026}\\[6pt]
+    \textbf{Nhóm 10}
+\end{flushright}
+
+\newpage
+\thispagestyle{plain}
+\renewcommand{\contentsname}{\hfill\Large\bfseries Mục lục\hfill}
 \tableofcontents
 \newpage
-\setcounter{page}{1}
+\thispagestyle{plain}
 
 \section{Mô tả chi tiết quy trình nghiệp vụ}
 
