@@ -1,11 +1,121 @@
 \subsection{Vấn đề 3: Phân vùng bảng CHECK\_IN và Báo cáo tỷ lệ lấp đầy phòng tập}
 
 \subsubsection{Mô tả kịch bản sử dụng (KB02, KB03) và bài toán bùng nổ dữ liệu log}
+Trong vận hành thực tế, bảng \texttt{CHECK\_IN} ghi nhận toàn bộ lượt quét thẻ vào/ra của 12 chi nhánh với tốc độ tăng trưởng vượt 300.000 dòng mỗi tháng (hơn 3,6 triệu dòng mỗi năm). Khi dữ liệu lịch sử tích tụ qua nhiều năm, các truy vấn thống kê lưu lượng theo ngày hoặc báo cáo tỷ lệ lấp đầy phòng tập theo tháng/quý bị suy giảm hiệu năng nghiêm trọng nếu phải quét toàn bộ bảng. Tập dữ liệu kiểm thử \texttt{FitLifeHub\_Dev} khởi tạo \textbf{150.000 dòng} \texttt{CHECK\_IN} phân bổ đều từ tháng 01/2024 đến tháng 10/2026 (trong đó 50\% tập trung vào khung giờ cao điểm 17:00--20:00), cộng thêm các giao dịch kiểm thử trực tiếp phát sinh ở phân vùng tháng 12/2026.
+
+\begin{itemize}
+    \item \textbf{Kịch bản 2 -- KB02 (\texttt{dbo.sp\_TraCuuCheckInTrongNgay}):}
+    \begin{itemize}
+        \item \textit{Mục đích \& Tần suất:} Tần suất cao (đọc liên tục tại quầy lễ tân). Truy xuất danh sách hội viên đã check-in hợp lệ trong một ngày/khung giờ cụ thể của chi nhánh kèm họ tên, hạng thành viên và trạng thái đang tập hay đã ra về.
+        \item \textit{Bảng tham chiếu (Đọc):} \texttt{CHECK\_IN}, \texttt{HOI\_VIEN}, \texttt{HANG\_HOI\_VIEN}, \texttt{CHI\_NHANH}.
+    \end{itemize}
+    \item \textbf{Kịch bản 3 -- KB03 (\texttt{dbo.sp\_ThongKeTyLeLapDay}):}
+    \begin{itemize}
+        \item \textit{Mục đích \& Tần suất:} Tần suất thấp / báo cáo phân tích tổng hợp. Thống kê số lượt tập hợp lệ theo 4 khung giờ chuẩn: Sáng (05h--11h), Trưa/Chiều (11h--17h), Cao điểm (17h--20h), Tối (20h--22h) cho một chi nhánh (\texttt{@MaCN}) hoặc toàn hệ thống 12 chi nhánh (\texttt{@MaCN = NULL}), tính đồng thời 3 nhóm chỉ số: \textit{Tỷ trọng lưu lượng (\%)}, \textit{Công suất theo lượt/ca (\%)} và \textit{Hiện diện đồng thời trung bình theo giờ (\%)}.
+        \item \textit{Bảng tham chiếu (Đọc):} \texttt{CHECK\_IN}, \texttt{CHI\_NHANH}.
+    \end{itemize}
+\end{itemize}
 
 \subsubsection{Mẫu phân tích truy vấn và nhận xét điểm nghẽn trước tối ưu}
+Bảng~\ref{tab:tv1_kb02_03_analysis} tổng hợp các thuộc tính lọc, kết nối và gom nhóm của KB02 và KB03 trên bảng \texttt{CHECK\_IN} trước khi áp dụng phân vùng và chỉ mục bao phủ.
+
+\begin{table}[htbp]
+\centering
+\caption{Mẫu phân tích truy vấn KB02 và KB03 trước tối ưu}
+\label{tab:tv1_kb02_03_analysis}
+\small
+\begin{tabularx}{\textwidth}{| C{2.0cm} | C{3.8cm} | C{2.6cm} | Y |}
+\hline
+\textbf{Kịch bản} & \textbf{Thuộc tính WHERE / JOIN} & \textbf{GROUP / ORDER BY} & \textbf{Kế hoạch thực thi \& Điểm nghẽn} \\
+\hline
+\textbf{KB02} & \texttt{MaCN}, \texttt{CAST(ThoiGianVao AS DATE)}, \texttt{KetQuaXacThuc}; JOIN \texttt{MaHV}, \texttt{MaHang} & \texttt{ORDER BY ThoiGianVao DESC} & Hàm \texttt{CAST(ThoiGianVao AS DATE)} không SARGABLE $\rightarrow$ \textbf{Table Scan} toàn bộ 150.000 dòng (\textbf{1.459 logical reads}, Cost = 1,5346, Elapsed = 32 ms). \\
+\hline
+\textbf{KB03} & \texttt{MaCN} (hoặc toàn hệ thống), \texttt{ThoiGianVao} theo tháng/quý, \texttt{KetQuaXacThuc} & \texttt{GROUP BY} khung giờ & Thiếu Clustered Index trên \texttt{ThoiGianVao} và thiếu Partition $\rightarrow$ \textbf{Table Scan} toàn bộ 150.000 dòng (\textbf{1.459 logical reads}, Cost = 1,5074, Elapsed = 21--33 ms khi chỉ đếm lượt). \\
+\hline
+\end{tabularx}
+\end{table}
 
 \subsubsection{Đề xuất giải pháp phân vùng theo thời gian (Table Partitioning) và chỉ mục}
+\textbf{1. Chiến lược Phân vùng theo tháng trên cột \texttt{ThoiGianVao}:}
+Các truy vấn báo cáo vận hành (KB02, KB03) luôn khoanh vùng theo khoảng thời gian (theo ngày, tháng hoặc quý). Do đó, việc phân vùng bảng \texttt{CHECK\_IN} theo từng tháng trên cột \texttt{ThoiGianVao} cho phép SQL Server kích hoạt cơ chế \textbf{Partition Elimination} --- loại bỏ hoàn toàn các phân vùng lịch sử không nằm trong khoảng lọc, giảm mạnh số trang cần đọc và tăng hiệu quả lưu trữ/dọn dẹp dữ liệu cũ (\textit{Sliding Window}).
+
+\begin{itemize}
+    \item \textbf{Partition Function \texttt{pf\_CheckIn\_TheoThang (DATETIME2)}:} Định nghĩa dạng \texttt{RANGE RIGHT} với 41 mốc ranh giới đầu tháng từ \texttt{2024-02-01} đến \texttt{2027-06-01}, tạo thành \textbf{42 phân vùng} độc lập (mỗi phân vùng lịch sử P1--P34 chứa thực tế \textbf{3.770--4.526 dòng} trong \texttt{FitLifeHub\_Dev}, các phân vùng P35--P42 dự phòng từ tháng 11/2026 trở đi).
+    \item \textbf{Partition Scheme \texttt{ps\_CheckIn\_TheoThang}:} Ánh xạ các phân vùng qua \texttt{ALL TO ([PRIMARY])} để chứng minh cơ chế phân vùng logic và \textit{Partition Elimination} trên môi trường thử nghiệm một filegroup (\texttt{FitLifeHub\_Dev}). Khi triển khai hệ thống phân tán nhiều ổ đĩa vật lý, quản trị viên chỉ cần trỏ lược đồ phân vùng sang các filegroup riêng theo quý/năm để phân tán I/O và sao lưu từng phần.
+    \item \textbf{Chuyển đổi cấu trúc khóa chính và duy nhất toàn cục trên \texttt{CHECK\_IN}:} Gỡ bỏ ràng buộc \texttt{PK\_CHECK\_IN} cũ (chỉ có \texttt{MaCheckIn} trên heap), tạo \texttt{CLUSTERED INDEX CIX\_CHECK\_IN\_ThoiGianVao ON dbo.CHECK\_IN (ThoiGianVao, MaCheckIn)} trên \texttt{ps\_CheckIn\_TheoThang(ThoiGianVao)}, đặt lại khóa chính thành \texttt{PK\_CHECK\_IN NONCLUSTERED (MaCheckIn, ThoiGianVao)} đồng bộ trên partition scheme, \textbf{đồng thời bổ sung chỉ mục duy nhất toàn cục \texttt{UQ\_CHECK\_IN\_MaCheckIn\_Global} trên \texttt{(MaCheckIn) ON [PRIMARY]}} nhằm bảo đảm \texttt{MaCheckIn} không thể trùng lặp ngay cả giữa hai phân vùng tháng khác nhau.
+\end{itemize}
+
+\textbf{2. Chỉ mục bao phủ báo cáo (\texttt{IX\_CHECK\_IN\_BaoCaoLapDay}) và chỉ mục tra cứu phiên mở:}
+Tạo Covering Index đồng bộ (\textit{partition-aligned}) \texttt{IX\_CHECK\_IN\_BaoCaoLapDay} trên \texttt{CHECK\_IN(MaCN, ThoiGianVao, KetQuaXacThuc) INCLUDE (MaHV, ThoiGianRa) ON ps\_CheckIn\_TheoThang(ThoiGianVao)} để bao phủ toàn bộ cột truy vấn KB02/KB03 mà không cần \textit{Key Lookup}; đồng thời tạo Filtered Index \texttt{IX\_CHECK\_IN\_DangMo ON [PRIMARY]} cho tác vụ tra cứu thời gian thực của KB01.
+
+\begin{center}
+    \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_partition_distribution.png}
+    \\[6pt]
+    \textit{Hình 5.4: Phân bổ 150.130 dòng \texttt{CHECK\_IN} tại thời điểm kết xuất biểu đồ (150.000 dòng seed gốc P1--P34 và các lượt kiểm thử ban đầu ở P36) qua 42 phân vùng theo tháng truy xuất từ \texttt{sys.partitions}.}
+\end{center}
 
 \subsubsection{Cài đặt thủ tục lưu trữ sp\_TraCuuCheckInTrongNgay và sp\_ThongKeTyLeLapDay}
+Để bộ tối ưu hóa SQL Server sử dụng chính xác \textit{Partition Elimination} và tính toán đúng nghiệp vụ trong cả hai thủ tục báo cáo:
+\begin{enumerate}[itemsep=3pt]
+    \item \textbf{Biểu thức lọc SARGABLE và \texttt{OPTION (RECOMPILE)}:} Trong \texttt{sp\_TraCuuCheckInTrongNgay}, ghép \texttt{@Ngay} với \texttt{@KhungGioTu}/\texttt{@KhungGioDen} bằng \texttt{DATETIME2FROMPARTS}; trong \texttt{sp\_ThongKeTyLeLapDay}, quy đổi \texttt{@DenNgay} thành cận trên chính xác \texttt{DATEADD(NANOSECOND, -100, DATEADD(DAY, 1, CAST(@DenNgay AS DATETIME2)))}. Cả hai thủ tục tách riêng nhánh \texttt{@MaCN IS NOT NULL} và \texttt{ELSE} kèm \texttt{OPTION (RECOMPILE)} để biên dịch lại đúng ranh giới phân vùng tại thời điểm chạy, loại bỏ hoàn toàn hiện tượng \textit{Parameter Sniffing}.
+    \item \textbf{Tách pha đọc \texttt{CHECK\_IN} và quy tắc tính 3 chỉ số (16 mốc giờ \texttt{06h--21h}):} \texttt{sp\_ThongKeTyLeLapDay} chỉ trích xuất dữ liệu phân vùng từ \texttt{CHECK\_IN} đúng \textbf{1 lần duy nhất} vào bảng tạm \texttt{\#CheckInTrongKy} (có Clustered Index theo \texttt{ThoiGianVao, ThoiGianRa}), sau đó mới thực hiện mọi phép tính toán phân tích trên \texttt{tempdb} (khung Tối dùng mốc \texttt{<= 22:00:00} để bao trọn lượt vào đúng 22:00). Cụ thể:
+    \begin{itemize}
+        \item \textit{Tỷ trọng lưu lượng (\%):} Tỷ lệ lượt check-in của khung giờ trên tổng số lượt trong toàn kỳ.
+        \item \textit{Công suất theo lượt/ca (\%):} $\text{SoLuotCheckIn} / (\text{SucChua} \times \text{SoCN} \times \text{SoNgay}) \times 100\%$.
+        \item \textit{Hiện diện đồng thời trung bình theo giờ (\%):} CTE \texttt{MocGio} sinh đều \textbf{16 mốc giờ mỗi ngày từ \texttt{06:00} đến \texttt{21:00}} (Sáng: \texttt{06h, 07h, 08h, 09h, 10h} [5 mốc]; Trưa/Chiều: \texttt{11h--16h} [6 mốc]; Cao điểm: \texttt{17h--19h} [3 mốc]; Tối: \texttt{20h--21h} [2 mốc] --- tổng \textbf{496 mốc} trong 31 ngày hoặc \textbf{1.472 mốc} trong 92 ngày; hai biên \texttt{05:00} và \texttt{22:00} không nằm trong lưới lấy mẫu tức thời). Tại mỗi mốc, hệ thống đếm số phiên đang có mặt (\texttt{ThoiGianVao <= MocGio} và \texttt{ThoiGianRa > MocGio}, hoặc trường hợp \texttt{ThoiGianRa IS NULL} trong cùng ngày), lấy trung bình theo khung giờ rồi chia cho sức chứa tức thời $\text{SucChua} \times \text{SoCN}$.
+    \end{itemize}
+\end{enumerate}
+
+\begin{small}
+\begin{verbatim}
+CREATE PARTITION FUNCTION pf_CheckIn_TheoThang (DATETIME2)
+AS RANGE RIGHT FOR VALUES ('2024-02-01T00:00:00', ..., '2027-06-01T00:00:00');
+CREATE PARTITION SCHEME ps_CheckIn_TheoThang AS PARTITION pf_CheckIn_TheoThang ALL TO ([PRIMARY]);
+
+CREATE CLUSTERED INDEX CIX_CHECK_IN_ThoiGianVao
+ON dbo.CHECK_IN (ThoiGianVao, MaCheckIn) ON ps_CheckIn_TheoThang (ThoiGianVao);
+
+ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT PK_CHECK_IN
+PRIMARY KEY NONCLUSTERED (MaCheckIn, ThoiGianVao) ON ps_CheckIn_TheoThang (ThoiGianVao);
+
+CREATE UNIQUE NONCLUSTERED INDEX UQ_CHECK_IN_MaCheckIn_Global
+ON dbo.CHECK_IN (MaCheckIn) ON [PRIMARY];
+
+CREATE NONCLUSTERED INDEX IX_CHECK_IN_BaoCaoLapDay
+ON dbo.CHECK_IN (MaCN, ThoiGianVao, KetQuaXacThuc) INCLUDE (MaHV, ThoiGianRa)
+ON ps_CheckIn_TheoThang (ThoiGianVao);
+\end{verbatim}
+\end{small}
 
 \subsubsection{Phân tích kết quả thực nghiệm và hiệu quả Partition Elimination}
+Kết quả trích xuất từ \texttt{SET STATISTICS XML ON}, \texttt{SET STATISTICS IO, TIME ON} và đo lặp 10 chu kỳ warm cache trên \texttt{FitLifeHub\_Dev} chứng minh hiệu quả \textit{Partition Elimination} kết hợp Covering Index (Bảng~\ref{tab:tv1_vande3_bench}). Để so sánh công bằng với truy vấn đếm gốc trước tối ưu, Bảng~\ref{tab:tv1_vande3_bench} tách rõ thời gian của \textbf{pha truy xuất bảng phân vùng \texttt{CHECK\_IN}} khỏi \textbf{tổng thời gian trọn thủ tục KB03} (vốn bao gồm thêm bước nội suy 496 hoặc 1.472 mốc giờ đồng thời trong \texttt{tempdb}).
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh hiệu năng KB02 và KB03 Trước vs Sau Phân vùng \& Covering Index trên \texttt{FitLifeHub\_Dev}}
+\label{tab:tv1_vande3_bench}
+\small
+\begin{tabularx}{\textwidth}{| Y | C{1.5cm} | C{1.7cm} | C{1.9cm} | C{1.9cm} | C{3.4cm} |}
+\hline
+\textbf{Kịch bản kiểm thử} & \textbf{Reads Trước} & \textbf{Reads \texttt{CHECK\_IN} Sau} & \textbf{Phân vùng quét} & \textbf{Cost \texttt{CHECK\_IN} Trước $\rightarrow$ Sau} & \textbf{Thời gian Trước $\rightarrow$ Pha đọc \texttt{CHECK\_IN} Sau (Tổng SP KB03)} \\
+\hline
+\textbf{KB02:} CN001, ngày 02/10/2026 (17h--20h, 24 dòng) & 1.459 & \textbf{4} (-99,73\%) & \textbf{1 / 42} (\texttt{P34}) & 1,535 $\rightarrow$ \textbf{0,034} (-44,6x) & 32 ms $\rightarrow$ \textbf{25,54 ms} (Avg trọn SP; cold query 14 ms) \\
+\hline
+\textbf{KB03:} CN001, Tháng 10/2026 (314 lượt) & 1.459 & \textbf{5} (-99,66\%) & \textbf{1 / 42} (\texttt{P34}) & 1,507 $\rightarrow$ \textbf{0,034} (-44,1x) & 21 ms (chỉ đếm) $\rightarrow$ \textbf{6,192 ms} đọc \texttt{CHECK\_IN} (trọn SP 496 mốc giờ \texttt{tempdb}: 91,28 ms) \\
+\hline
+\textbf{KB03:} Toàn hệ thống 12 CN, Quý 3/2026 (12.687 lượt) & 1.459 & \textbf{110} (-92,46\%) & \textbf{3 / 42} (\texttt{P31..P33}) & 1,507 $\rightarrow$ \textbf{0,384} (-3,93x) & 33 ms (chỉ đếm) $\rightarrow$ \textbf{25,723 ms} đọc \texttt{CHECK\_IN} (trọn SP 1.472 mốc giờ \texttt{tempdb}: 273,84 ms) \\
+\hline
+\end{tabularx}
+\end{table}
+
+\textbf{Phân tích số liệu thực tế KB03:}
+\begin{itemize}
+    \item Tại \textbf{CN001 Tháng 10/2026} (31 ngày, sức chứa thiết kế 6.200 lượt/ca): Pha trích xuất từ \texttt{CHECK\_IN} vào \texttt{\#CheckInTrongKy} chỉ đọc \textbf{5 trang} trên phân vùng \texttt{34..34} (Avg \textbf{6,192 ms}); phần thời gian còn lại đến \textbf{91,28 ms} hoàn toàn xử lý trong \texttt{tempdb} qua 496 mốc giờ \texttt{[06h..21h]}. Khung \textbf{Cao điểm (17h--20h)} dẫn đầu với \textbf{144 lượt} (tỷ trọng \textbf{45,86\%}, công suất lượt/ca \textbf{2,32\%}, hiện diện TB 1,82 người = 0,91\%), trong khi khung \textbf{Tối (20h--22h)} có 73 lượt (23,25\%) nhưng hiện diện đồng thời TB đạt \textbf{2,45 người (1,23\%)} do khách vào cuối cao điểm tiếp tục tập sang đầu khung tối.
+    \item Trên \textbf{toàn hệ thống 12 chi nhánh Quý 3/2026} (92 ngày, 12.687 lượt, sức chứa thiết kế 220.800 lượt/khung giờ): SQL Server chỉ quét đúng \textbf{3 phân vùng (31..33)} và loại bỏ 39/42 phân vùng còn lại (đọc \texttt{CHECK\_IN} chỉ mất Avg \textbf{25,723 ms}, tổng cả pha quét 1.472 mốc giờ trên \texttt{tempdb} là \textbf{273,84 ms}). Khung \textbf{Cao điểm (17h--20h)} chiếm \textbf{51,43\%} tổng lưu lượng (6.525 lượt, công suất lượt/ca 2,96\%, hiện diện TB 27,74 người = 1,16\%), tiếp theo là Trưa/Chiều (2.900 lượt -- 22,86\%), Sáng (1.957 lượt -- 15,43\%) và Tối (1.305 lượt -- 10,29\%, hiện diện TB 28,89 người = 1,20\%).
+\end{itemize}
+
+\begin{center}
+    \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_partition_plan_after.png}
+    \\[6pt]
+    \textit{Hình 5.5: Sơ đồ tổng hợp từ \texttt{ShowPlanXML} và \texttt{STATISTICS IO} thực tế trên \texttt{FitLifeHub\_Dev} chứng minh Partition Elimination cho KB03 (\texttt{PartitionsAccessed = 1/42}, Range \texttt{34..34}, chỉ đọc 5 trang trên \texttt{IX\_CHECK\_IN\_BaoCaoLapDay} trong 6,19 ms).}
+\end{center}

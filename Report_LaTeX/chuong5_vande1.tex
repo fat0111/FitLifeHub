@@ -1,11 +1,147 @@
 \subsection{Vấn đề 1: Tối ưu Check-in dưới 50ms trong giờ cao điểm}
 
 \subsubsection{Mô tả kịch bản sử dụng (KB01) và phân tích nghiệp vụ}
+Tại chuỗi 12 chi nhánh FitLife Hub, khung giờ cao điểm từ 17:00 đến 20:00 ghi nhận hơn 10.000 lượt hội viên quét thẻ từ hoặc mã QR đồng thời tại các cổng kiểm soát tự động. Mỗi giao dịch vào/ra cổng yêu cầu hệ thống vừa kiểm tra đầy đủ các điều kiện nghiệp vụ (trạng thái hội viên, lượt check-in đang mở, hiệu lực gói tập, dịch vụ được cung cấp tại chi nhánh, khung giờ mở cửa) vừa ghi nhận nhật ký vào bảng \texttt{CHECK\_IN} với thời gian phản hồi mục tiêu \textbf{dưới 50 ms}.
+
+\textbf{Đặc tả Kịch bản 1 (KB01 -- Xử lý Check-in và Check-out):}
+\begin{itemize}
+    \item \textbf{Thủ tục lưu trữ:} \texttt{dbo.sp\_XuLyCheckIn} và \texttt{dbo.sp\_XuLyCheckOut}.
+    \item \textbf{Tần suất thực hiện:} Rất cao ($\approx$ 10.000 lượt/ngày, tập trung vào 17:00--20:00).
+    \item \textbf{Thao tác dữ liệu:} Đọc (\texttt{HOI\_VIEN}, \texttt{CHI\_NHANH}, \texttt{DANG\_KY\_GOI}, \texttt{GOI\_DICH\_VU}, \texttt{DICH\_VU}, \texttt{CHI\_NHANH\_DICH\_VU}, \texttt{CHECK\_IN}) và Ghi (\texttt{INSERT}/\texttt{UPDATE} trên \texttt{CHECK\_IN}).
+    \item \textbf{Phân chia Ràng buộc Toàn vẹn (RBTV):}
+    \begin{itemize}
+        \item \textit{Ràng buộc tĩnh có sẵn (\texttt{01\_Create\_Schema.sql}):} \texttt{RBTV26} (\texttt{KetQuaXacThuc} $\in \{\text{Hợp lệ}, \text{Từ chối}\}$) và \texttt{RBTV49} (\texttt{ThoiGianRa IS NULL OR ThoiGianRa >= ThoiGianVao}).
+        \item \textit{Ràng buộc động cài đặt trong Stored Procedure (5 ràng buộc):} \texttt{RBTV12} (tối đa 1 lượt check-in hợp lệ đang mở \texttt{ThoiGianRa IS NULL}); \texttt{RBTV66} (hội viên tồn tại và \texttt{TrangThai = N'Hoạt động'}); \texttt{RBTV67} (có ít nhất 1 gói loại \texttt{Gym} hoặc \texttt{Yoga} trong \texttt{DANG\_KY\_GOI} đang hiệu lực tại ngày quét); \texttt{RBTV68} (chi nhánh đang \texttt{Hoạt động} và có cung cấp dịch vụ tương ứng trên \texttt{CHI\_NHANH\_DICH\_VU} và \texttt{DICH\_VU}); \texttt{RBTV69} (\texttt{ThoiGianVao >= HOI\_VIEN.NgayDangKy} và giờ quét nằm trong \texttt{[GioMoCua, GioDongCua]}). Trường hợp không đạt điều kiện gói/giờ/dịch vụ, hệ thống vẫn ghi nhận 1 dòng log vào \texttt{CHECK\_IN} với \texttt{KetQuaXacThuc = N'Từ chối'} và trả về lý do chi tiết.
+    \end{itemize}
+\end{itemize}
+
+\textbf{Câu lệnh SQL nghiệp vụ cốt lõi (KB01):}
+\begin{small}
+\begin{verbatim}
+-- Kiem tra goi Gym/Yoga hieu luc va dich vu tai chi nhanh (RBTV67, RBTV68)
+-- (Luu y: chuoi Unicode tieng Viet trong SQL thuc te duoc viet khong dau trong doan minh hoa nay)
+SELECT TOP (1) @CoGoiHopLe = 1, @CoDichVuCN = ...
+FROM dbo.DANG_KY_GOI dk WITH (HOLDLOCK)
+INNER JOIN dbo.GOI_DICH_VU gdv WITH (HOLDLOCK) ON dk.MaGoi = gdv.MaGoi
+WHERE dk.MaHV = @MaHV AND dk.TrangThai = N'Dang hieu luc'
+  AND dk.NgayBatDau <= @NgayQuet AND dk.NgayKetThuc >= @NgayQuet
+  AND gdv.LoaiGoi IN (N'Gym', N'Yoga');
+-- Ghi nhan log vao CHECK_IN (RBTV26)
+INSERT INTO dbo.CHECK_IN (ThoiGianVao, ThoiGianRa, MaThietBi, KetQuaXacThuc, MaHV, MaCN)
+VALUES (@QuetLuc, NULL, @MaThietBi, @KetQuaXacThuc, @MaHV, @MaCN);
+\end{verbatim}
+\end{small}
 
 \subsubsection{Mẫu phân tích truy vấn và nhận xét điểm nghẽn trước tối ưu}
+Trước khi tối ưu vật lý, lược đồ khởi tạo chỉ có khóa chính \texttt{PK\_CHECK\_IN} (\texttt{NONCLUSTERED} trên \texttt{MaCheckIn}), không có chỉ mục phụ trên \texttt{CHECK\_IN(MaHV)}, \texttt{DANG\_KY\_GOI(MaHV, ...)} và \texttt{CHI\_NHANH\_DICH\_VU(MaCN, MaDV, ...)}. Bảng~\ref{tab:tv1_kb01_analysis} phân tích chi tiết các thuộc tính truy vấn của KB01.
+
+\begin{table}[htbp]
+\centering
+\caption{Mẫu phân tích truy vấn KB01 (Check-in / Check-out)}
+\label{tab:tv1_kb01_analysis}
+\small
+\begin{tabularx}{\textwidth}{| C{2.6cm} | C{3.4cm} | C{3.0cm} | Y |}
+\hline
+\textbf{Bảng tham chiếu} & \textbf{Thuộc tính WHERE / JOIN} & \textbf{Quy mô dữ liệu} & \textbf{Cơ chế truy xuất trước tối ưu \& Điểm nghẽn} \\
+\hline
+\texttt{HOI\_VIEN} & \texttt{MaHV = @MaHV} & 70.000 dòng & Clustered Index Seek (\texttt{PK\_HOI\_VIEN}), 3 logical reads. Không nghẽn. \\
+\hline
+\texttt{CHI\_NHANH} & \texttt{MaCN = @MaCN} & 12 dòng & Clustered Index Seek (\texttt{PK\_CHI\_NHANH}), 2 logical reads. Không nghẽn. \\
+\hline
+\texttt{CHECK\_IN} & \texttt{MaHV = @MaHV}, \texttt{ThoiGianRa IS NULL}, \texttt{KetQuaXacThuc} & 150.000 dòng & \textbf{Table Scan (Heap)} toàn bộ 150.000 dòng $\rightarrow$ \textbf{1.459 logical reads}, Cost = 1,2483 (chiếm 57\% chi phí). \\
+\hline
+\texttt{DANG\_KY\_GOI} & \texttt{MaHV}, \texttt{TrangThai}, \texttt{NgayBatDau}, \texttt{NgayKetThuc} & 75.000 dòng & \textbf{Clustered Index Scan} toàn bộ 75.000 dòng + \textbf{Table Spool} $\rightarrow$ \textbf{303 logical reads}, Cost = 0,7520. \\
+\hline
+\texttt{CHI\_NHANH\_DICH\_VU} & \texttt{MaCN}, \texttt{MaDV}, \texttt{NgayBatDau}, \texttt{NgayKetThuc} & 60 dòng & Clustered Index Seek theo \texttt{(MaCN, MaDV)}, 2 logical reads (tăng theo số lượng dịch vụ mở rộng). \\
+\hline
+\end{tabularx}
+\end{table}
+
+\textbf{Nhận xét điểm nghẽn:} Chỉ riêng bước kiểm tra điều kiện trước khi ghi của KB01 trên tập dữ liệu thử nghiệm \texttt{FitLifeHub\_Dev} đã tiêu tốn tổng cộng \textbf{1.773 logical reads} (gồm 1.459 trang \texttt{CHECK\_IN}, 303 trang \texttt{DANG\_KY\_GOI}, 3 trang \texttt{HOI\_VIEN}, 2 trang \texttt{CHI\_NHANH}, 2 trang \texttt{GOI\_DICH\_VU}, 2 trang \texttt{DICH\_VU} và 2 trang \texttt{CHI\_NHANH\_DICH\_VU}) với \textbf{Estimated Subtree Cost = 2,1999} (CPU 15 ms, elapsed 31 ms khi chạy đơn lẻ chưa tính tranh chấp khóa). Khi 10.000 lượt quét thẻ diễn ra đồng thời trong khung giờ cao điểm, thao tác \texttt{Table Scan} trên heap \texttt{CHECK\_IN} kết hợp với \texttt{Clustered Index Scan} trên \texttt{DANG\_KY\_GOI} sẽ làm nghẽn băng thông I/O và gây tranh chấp khóa đọc/ghi vượt xa ngưỡng 50 ms.
+
+\begin{center}
+    \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_checkin_plan_before.png}
+    \\[6pt]
+    \textit{Hình 5.1: Sơ đồ kế hoạch thực thi KB01 trước tối ưu (tổng hợp lại từ \texttt{ShowPlanXML} và \texttt{STATISTICS IO} trên tập 150.000 dòng \texttt{CHECK\_IN}, 75.000 dòng \texttt{DANG\_KY\_GOI}; không phải ảnh chụp trực tiếp từ SSMS).}
+\end{center}
 
 \subsubsection{Đề xuất giải pháp chỉ mục bao phủ (Covering Index)}
+Để triệt tiêu toàn bộ thao tác quét bảng toàn phần (\textit{Table/Clustered Scan}) trong KB01, nhóm đề xuất thiết kế 3 chỉ mục chuyên biệt trong file \texttt{03\_VanDe1\_CheckIn.sql}:
+\begin{enumerate}[itemsep=3pt]
+    \item \textbf{Index 1 -- \texttt{IX\_DANG\_KY\_GOI\_XacThucVaoCong} (Filtered Covering Index):} Tạo trên \texttt{DANG\_KY\_GOI(MaHV, TrangThai, NgayBatDau, NgayKetThuc) INCLUDE (MaGoi) WHERE TrangThai = N'Đang hiệu lực'}. Việc lọc chỉ các bản ghi đang hiệu lực giúp loại bỏ toàn bộ gói \textit{Hết hạn/Đã hủy} khỏi cây B-Tree, đồng thời \texttt{INCLUDE (MaGoi)} cho phép kết nối sang \texttt{GOI\_DICH\_VU} mà không cần \textit{Key Lookup}.
+    \item \textbf{Index 2 -- \texttt{IX\_CHI\_NHANH\_DICH\_VU\_KiemTraDichVu} (Composite Index):} Tạo trên \texttt{CHI\_NHANH\_DICH\_VU(MaCN, MaDV, NgayBatDau, NgayKetThuc)} giúp truy vấn kiểm tra dịch vụ hiệu lực tại chi nhánh thực hiện \textit{Index Seek} trực tiếp chỉ trong 2 logical reads mỗi nhánh.
+    \item \textbf{Filtered Index -- \texttt{IX\_CHECK\_IN\_DangMo}:} Tạo trên \texttt{CHECK\_IN(MaHV, ThoiGianVao DESC) INCLUDE (MaCheckIn, MaCN, KetQuaXacThuc, ThoiGianRa) WHERE ThoiGianRa IS NULL AND KetQuaXacThuc = N'Hợp lệ'} trên filegroup \texttt{[PRIMARY]}. Vì số lượng hội viên đang có mặt tại phòng tập ở một thời điểm chỉ chiếm một phần nhỏ so với hàng trăm nghìn bản ghi lịch sử đã check-out, cây chỉ mục này cực kỳ nhỏ gọn (chỉ 2 logical reads) và đặt trên 1 B-Tree duy nhất (không phân mảnh qua 42 phân vùng khi tìm theo \texttt{MaHV}).
+\end{enumerate}
+
+\textbf{Lý do kiến trúc không cài đặt Trigger trên bảng \texttt{CHECK\_IN} (0 Trigger):}
+Bảng \texttt{CHECK\_IN} có tần suất ghi (\texttt{INSERT}) cực lớn vào giờ cao điểm. Nếu cài đặt \texttt{AFTER INSERT Trigger} để kiểm tra \texttt{RBTV12}, \texttt{RBTV66}--\texttt{RBTV69}, SQL Server phải khởi tạo bảng ảo \texttt{inserted}, thực hiện các câu lệnh \texttt{JOIN} nhiều bảng ngay bên trong ngữ cảnh giao dịch ghi, kéo dài thời gian giữ khóa (\textit{Exclusive/Intent Lock}) trên trang dữ liệu và làm giảm mạnh thông lượng đồng thời. Thay vào đó, toàn bộ 5 ràng buộc động được kiểm tra theo nguyên tắc thất bại sớm (\textit{fail-fast}) ngay trong Stored Procedure \texttt{sp\_XuLyCheckIn} kết hợp kiểm soát giao dịch và phân cấp khóa chuẩn để ngăn chặn cả xung đột \texttt{RBTV12} lẫn khe hở TOCTOU.
 
 \subsubsection{Cài đặt thủ tục lưu trữ sp\_XuLyCheckIn và sp\_XuLyCheckOut}
+Thủ tục \texttt{sp\_XuLyCheckIn} kiểm tra hợp lệ tham số đầu vào (\texttt{@MaHV > 0}, mã chi nhánh không rỗng), sau đó \textbf{mở \texttt{BEGIN TRANSACTION}} và khóa theo thứ tự cố định (\texttt{HOI\_VIEN} $\rightarrow$ \texttt{CHI\_NHANH} $\rightarrow$ \texttt{CHECK\_IN} $\rightarrow$ \texttt{DANG\_KY\_GOI}/\texttt{DICH\_VU}) để tránh \textit{deadlock} và chặn triệt để \textit{TOCTOU}:
+\begin{itemize}
+    \item \textbf{Chống TOCTOU trên \texttt{HOI\_VIEN} và \texttt{CHI\_NHANH} bằng \texttt{WITH (HOLDLOCK)}:} Thay vì đọc ngoài transaction hoặc dùng \texttt{UPDLOCK} gây tuần tự hóa mọi hội viên trên cùng 1 dòng chi nhánh, câu lệnh đọc \texttt{HOI\_VIEN} và \texttt{CHI\_NHANH} sử dụng \texttt{WITH (HOLDLOCK)} (\textit{Shared Lock} giữ đến hết transaction). Nhờ vậy hàng nghìn hội viên tại cùng chi nhánh vẫn đọc song song mà không chặn nhau, nhưng bất kỳ lệnh \texttt{UPDATE TrangThai} nào trên hội viên hoặc chi nhánh đang kiểm tra đều phải đợi transaction check-in hoàn tất (và ngược lại, nếu lệnh \texttt{UPDATE} chạy trước thì check-in phải đợi \texttt{COMMIT} và đọc đúng trạng thái mới nhất để từ chối). Mọi nhánh không tìm thấy bản ghi đều gọi \texttt{ROLLBACK TRANSACTION} ngay trước khi thoát.
+    \item \textbf{Chống tranh chấp \texttt{RBTV12} và hoàn tất giao dịch:} Dùng \texttt{WITH (UPDLOCK, HOLDLOCK)} trên \texttt{IX\_CHECK\_IN\_DangMo} để tuần tự hóa 2 cổng quét cùng hội viên trong cùng mili-giây, gộp đọc \texttt{DANG\_KY\_GOI} (\texttt{WITH (HOLDLOCK)}) đúng 1 lần cho \texttt{RBTV67}--\texttt{RBTV68}, sau đó ghi log (kiểm tra \texttt{@@ROWCOUNT <> 1} và \texttt{SCOPE\_IDENTITY()}) rồi \texttt{COMMIT}. Thủ tục \texttt{sp\_XuLyCheckOut} tìm lượt mở qua \texttt{IX\_CHECK\_IN\_DangMo}, kiểm tra \texttt{RBTV49} và \texttt{UPDATE TOP (1)} kèm \texttt{ThoiGianVao} để tận dụng \textit{Partition Elimination}.
+\end{itemize}
+
+\begin{small}
+\begin{verbatim}
+CREATE NONCLUSTERED INDEX IX_DANG_KY_GOI_XacThucVaoCong
+ON dbo.DANG_KY_GOI (MaHV, TrangThai, NgayBatDau, NgayKetThuc)
+INCLUDE (MaGoi) WHERE TrangThai = N'Dang hieu luc'; -- ASCII trong minh hoa
+
+CREATE NONCLUSTERED INDEX IX_CHECK_IN_DangMo
+ON dbo.CHECK_IN (MaHV, ThoiGianVao DESC)
+INCLUDE (MaCheckIn, MaCN, KetQuaXacThuc, ThoiGianRa)
+WHERE ThoiGianRa IS NULL AND KetQuaXacThuc = N'Hop le' -- ASCII trong minh hoa
+ON [PRIMARY];
+\end{verbatim}
+\end{small}
 
 \subsubsection{Phân tích kết quả thực nghiệm và đánh giá thời gian phản hồi (< 50ms)}
+Nhóm tiến hành thử nghiệm thực tế trên cơ sở dữ liệu \texttt{FitLifeHub\_Dev} (Microsoft SQL Server 2025, 70.000 hội viên, 75.000 đăng ký gói, 150.000+ dòng \texttt{CHECK\_IN}) bằng cả \texttt{ShowPlanXML}/\texttt{STATISTICS IO} và kiểm thử lặp \textbf{N = 50 chu kỳ} liên tiếp qua trình kết nối Python (\texttt{\_PersistentDotNetWorker}), tách bạch rõ: \textbf{SQL Execution Time} (đo bên trong Stored Procedure bằng hàm \texttt{SYSDATETIME()} thông qua \texttt{DATEDIFF(MICROSECOND, @StartTime, SYSDATETIME())}) và \textbf{Client Round-trip Time} (đo trọn vòng tại Python client bằng \texttt{time.perf\_counter()}).
+
+\textbf{Lưu ý quan trọng về độ phân giải đồng hồ \texttt{SYSDATETIME()}:}
+Trên môi trường Windows/SQL Server, \texttt{SYSDATETIME()} cập nhật theo bước nhảy \textit{clock tick} của hệ điều hành (kiểm chứng trực tiếp 100 cặp gọi liên tiếp \texttt{DATEDIFF\_BIG(MICROSECOND, SYSDATETIME(), SYSDATETIME())} đều trả về \texttt{0 $\mu$s}). Do đó, khi Stored Procedure chạy nhanh hơn một tick đồng hồ (trong bộ đo audit có 41/50 lượt check-in và 47/50 lượt check-out như vậy), hàm \texttt{DATEDIFF} trả về giá trị lượng tử hóa \texttt{0,000 ms} (kéo \texttt{Median = 0,000 ms}). Kết quả \texttt{0,000 ms} này \textbf{không thể diễn giải là thời gian thực thi bằng 0}, mà phản ánh thời gian thực thi nằm dưới một bước nhảy tick của \texttt{SYSDATETIME()}; thời gian thực tế chính xác được đối chứng qua chỉ số trọn vòng micro-giây của client (\texttt{Client Round-trip Median = 2,152--2,450 ms}).
+
+\textbf{Kết quả kiểm thử chức năng, đồng thời (RBTV12) và chống TOCTOU:}
+\begin{itemize}
+    \item \texttt{RBTV66}, \texttt{RBTV67}, \texttt{RBTV68}, \texttt{RBTV69}, \texttt{RBTV49}: Đều được kiểm chứng đạt trên cả unit test và integration test thật trên \texttt{FitLifeHub\_Dev}.
+    \item \textbf{Kiểm thử đồng thời \texttt{RBTV12} (2 phiên dùng \texttt{threading.Barrier(2)}):} Đúng 1 phiên được phép \textbf{Hợp lệ}, phiên còn lại bị từ chối theo \texttt{RBTV12}.
+    \item \textbf{Kiểm thử đồng bộ hóa TOCTOU (trạng thái \texttt{HOI\_VIEN} và \texttt{CHI\_NHANH}):} Kiểm chứng thực tế bằng 2 kết nối đồng bộ qua hàng đợi khóa SQL Server (\texttt{sys.dm\_exec\_requests}). Khi Phiên B cập nhật \texttt{HOI\_VIEN = N'Ngưng'} (hoặc \texttt{CHI\_NHANH = N'Tạm ngưng'}) trước và giữ khóa \texttt{X}, Phiên A bị chặn đúng tại \texttt{HOLDLOCK} và ngay khi Phiên B \texttt{COMMIT}, Phiên A lập tức từ chối (\texttt{RBTV66}/\texttt{RBTV68}). Ngược lại, khi Phiên A đã vào kiểm tra bên trong transaction, Phiên B cố sửa trạng thái đều bị chặn (\texttt{LCK\_M\_X}) đến khi Phiên A \texttt{COMMIT} xong, loại bỏ hoàn toàn tình huống vừa đổi sang \texttt{Ngưng} vẫn ghi nhận \texttt{Hợp lệ}. Toàn bộ 22/22 test trong bộ kiểm thử mới đều \textbf{PASS}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu hiệu năng KB01 Trước và Sau tối ưu trên \texttt{FitLifeHub\_Dev} (N = 50 chu kỳ)}
+\label{tab:tv1_kb01_bench}
+\small
+\begin{tabularx}{\textwidth}{| Y | C{2.6cm} | C{4.2cm} | C{2.3cm} |}
+\hline
+\textbf{Chỉ số đo đạc} & \textbf{Trước tối ưu} & \textbf{Sau tối ưu (Số liệu Audit \& Sau vá HOLDLOCK)} & \textbf{Đánh giá SLA} \\
+\hline
+Tổng Logical Reads (KB01 Check) & 1.773 (quét 1.459 \texttt{CHECK\_IN} + 303 \texttt{DANG\_KY\_GOI}) & \texttt{CHECK\_IN}: 2 | \texttt{DANG\_KY\_GOI}: 3 (tổng 4 bước check đọc tối thiểu) & Giảm \textbf{99,86\%} và \textbf{99,01\%} \\
+\hline
+Cost 4 bước kiểm tra (Check) & 2,1999 & 0,0410 (bước ghi \texttt{INSERT} vào phân vùng 36/42: 0,0699) & Giảm \textbf{53,7 lần} \\
+\hline
+SQL Time \texttt{sp\_XuLyCheckIn} (đo bằng \texttt{SYSDATETIME()}) & 31 ms (chỉ đọc) & \textbf{Audit:} Min 0,000* | Avg 1,335 | P95 14,042 | Max 16,556 ms (\textbf{0/50 $\ge$ 50ms}). \textbf{Sau vá:} Avg 1,701 | P95 6,193 | Max 12,068 ms (\textbf{0/50 $\ge$ 50ms}) & \textbf{0/50 vượt 50 ms} \\
+\hline
+Client Round-trip \texttt{sp\_XuLyCheckIn} & --- & \textbf{Audit:} Min 1,415 | Avg 4,244 | Med 2,450 | P95 3,978 | Max \textbf{81,374 ms} (1/50 vượt). \textbf{Sau vá:} Avg 3,413 | Max 63,944 ms (1/50 vượt) & \textbf{49/50 $<$ 50 ms} (1/50 vượt 50 ms) \\
+\hline
+SQL Time \texttt{sp\_XuLyCheckOut} & --- & \textbf{Audit:} Avg 0,054 | Max 1,259 ms. \textbf{Sau vá:} Avg 0,254 | Max 5,544 ms & \textbf{0/50 vượt 50 ms} \\
+\hline
+Client Round-trip \texttt{sp\_XuLyCheckOut} & --- & \textbf{Audit:} Avg 2,269 | P95 3,466 | Max 4,708 ms. \textbf{Sau vá:} Avg 1,813 | Max 2,762 ms & \textbf{50/50 $<$ 50 ms} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{center}
+    \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_checkin_plan_after.png}
+    \\[6pt]
+    \textit{Hình 5.2: Sơ đồ kế hoạch thực thi KB01 sau tối ưu (tổng hợp lại từ \texttt{ShowPlanXML} sau vá \texttt{HOLDLOCK}, \texttt{STATISTICS IO} và benchmark \textit{N = 50} trên \texttt{FitLifeHub\_Dev}; không phải ảnh chụp trực tiếp từ SSMS).}
+\end{center}
+
+\begin{center}
+    \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_benchmark_comparison.png}
+    \\[6pt]
+    \textit{Hình 5.3: Biểu đồ đối chiếu Logical Reads và Statement Subtree Cost giữa Trước và Sau tối ưu cho KB01, KB02, KB03.}
+\end{center}
