@@ -1,11 +1,127 @@
 \subsection{Nghiệp vụ Tồn kho sản phẩm và Thống kê quản trị, Chăm sóc khách hàng}
 
 \subsubsection{Mô tả kịch bản sử dụng (KB09, KB10) và quy tắc nghiệp vụ kho}
+Phân hệ Kho hàng và Thống kê hội viên xử lý hai kịch bản nghiệp vụ bổ trợ cho hoạt động bán hàng tại quầy và chăm sóc khách hàng trên toàn chuỗi 12 chi nhánh:
+\begin{itemize}
+    \item \textbf{Kịch bản KB09 -- Giao dịch xuất/nhập kho và cảnh báo tồn tối thiểu (tần suất trung bình, ghi + đọc):} Gồm nghiệp vụ ghi nhận biến động kho (\texttt{Nhập}, \texttt{Xuất}, \texttt{Điều chỉnh}) qua \texttt{sp\_GiaoDichKho}, lập danh sách cảnh báo sản phẩm dưới hoặc bằng mức tồn tối thiểu theo từng chi nhánh qua \texttt{sp\_BaoCaoTonKho}, và truy xuất lịch sử giao dịch kho gần nhất theo chi nhánh và sản phẩm trên \texttt{LICH\_SU\_KHO}.
+    \item \textbf{Kịch bản KB10 -- Thống kê quản trị và chăm sóc hội viên (tần suất thấp, đọc tổng hợp):} Gồm nghiệp vụ lọc danh sách hội viên có gói tập sắp hết hạn trong $N$ ngày tới hoặc đang có gói hiệu lực nhưng không phát sinh lượt \texttt{CHECK\_IN} hợp lệ trong $M$ ngày gần nhất (\texttt{sp\_ThongKeHoiVienSapHetHan}), và thống kê số lượng, tỷ lệ phân bổ, điểm tích lũy trung bình cùng tổng chi tiêu năm của từng hạng hội viên (\texttt{sp\_ThongKePhanBoHangHoiVien}).
+\end{itemize}
+
+\textbf{Phân chia cơ chế cài đặt ràng buộc toàn vẹn (RBTV):} Bên cạnh các ràng buộc tĩnh đã cài trong \texttt{01\_Create\_Schema.sql} (\texttt{RBTV37}--\texttt{RBTV39}, \texttt{RBTV56}, \texttt{RBTV57} về giá bán, số lượng tồn không âm và dấu biến động theo loại giao dịch), các ràng buộc động được phân tầng rõ ràng:
+\begin{itemize}
+    \item \textbf{Cài trong Stored Procedure \texttt{sp\_GiaoDichKho}:} Kiểm tra thẩm quyền nhân viên phải đang làm việc tại đúng chi nhánh phát sinh giao dịch (\textbf{RBTV89}); đối chiếu giao dịch xuất kho bán hàng khớp với hóa đơn đã thanh toán trên \texttt{HOA\_DON} và \texttt{CHI\_TIET\_HOA\_DON}, đồng thời ngăn xuất kho lặp nhiều lần cho cùng một sản phẩm trên cùng một hóa đơn (\textbf{RBTV88}).
+    \item \textbf{Cài trong Trigger duy nhất \texttt{trg\_CapNhatTonKho} trên \texttt{LICH\_SU\_KHO}:} Chặn giao dịch làm số lượng tồn kho bị âm (\textbf{RBTV86}) và tự động đồng bộ dữ liệu dẫn xuất \texttt{TON\_KHO.SoLuongTon}, \texttt{NgayCapNhat} (\textbf{RBTV87}).
+\end{itemize}
 
 \subsubsection{Mẫu phân tích truy vấn và nhận xét điểm nghẽn trước tối ưu}
+Trên bộ dữ liệu kiểm thử lớn (\textbf{70.001 dòng} \texttt{LICH\_SU\_KHO}, \textbf{75.000 dòng} \texttt{DANG\_KY\_GOI}, \textbf{70.000 dòng} \texttt{HOI\_VIEN}, \textbf{150.000 dòng} \texttt{CHECK\_IN}), hai truy vấn đọc trọng tâm của \texttt{KB09} và \texttt{KB10} bộc lộ rõ điểm nghẽn khi chưa có chỉ mục phù hợp:
+\begin{enumerate}
+    \item \textbf{Truy vấn lịch sử kho (\texttt{KB09}):} Mệnh đề lọc \texttt{WHERE MaCN = 'CN001' AND MaSP = 'SP001' ORDER BY ThoiGian DESC} lấy \texttt{TOP 50} bản ghi gần nhất. Do \texttt{LICH\_SU\_KHO} ban đầu chỉ có khóa chính phân cụm trên \texttt{MaGiaoDichKho}, SQL Server buộc phải quét toàn bộ bảng (\textit{Clustered Index Scan}, tốn \textbf{1.277 trang} đọc luận lý, chiếm 92\% chi phí kế hoạch) rồi tiếp tục chạy toán tử sắp xếp \textit{Sort (Top N Sort)} (8\% chi phí).
+    \item \textbf{Truy vấn lọc hội viên sắp hết hạn gói tập (\texttt{KB10}):} Mệnh đề lọc \texttt{WHERE TrangThai = N'Đang hiệu lực' AND NgayKetThuc BETWEEN @HomNay AND @MocHetHan} trên \texttt{DANG\_KY\_GOI}. Khi chưa đánh chỉ mục, bộ tối ưu phải quét tuần tự toàn bộ 75.000 dòng của \texttt{DANG\_KY\_GOI} (\textit{Clustered Index Scan}, tốn \textbf{741 trang}), bao gồm cả phần lớn các gói đã hết hạn hoặc đã hủy không nằm trong phạm vi cần chăm sóc.
+    \item \textbf{Truy vấn cảnh báo tồn kho (\texttt{KB09}):} Khi lọc tồn kho theo chi nhánh và điều kiện \texttt{SoLuongTon <= MucTonToiThieu}, việc thiếu chỉ mục bao phủ buộc truy vấn phải đọc toàn bộ các dòng của \texttt{TON\_KHO} hoặc phát sinh \textit{Key Lookup} khi danh mục sản phẩm và số lượng chi nhánh mở rộng.
+\end{enumerate}
 
 \subsubsection{Đề xuất giải pháp kiểm soát tồn kho không âm và chỉ mục phục vụ cảnh báo, thống kê}
+Giải pháp được cài đặt trong tệp \texttt{Database\_Scripts/08\_Kho\_Va\_ThongKe.sql}, kết hợp giữa tối ưu chỉ mục tầng vật lý và kiểm soát đồng thời trong giao dịch:
+
+\textbf{1. Thiết kế 3 Non-Clustered Covering Index:}
+\begin{itemize}
+    \item \texttt{IX\_TON\_KHO\_CanhBaoMucTon} trên \texttt{TON\_KHO(MaCN, SoLuongTon, MucTonToiThieu) INCLUDE (MaSP, NgayCapNhat)}: Do SQL Server không cho phép viết biểu thức so sánh giữa hai cột (\texttt{SoLuongTon <= MucTonToiThieu}) trong mệnh đề \texttt{WHERE} của Filtered Index, nhóm thiết kế thành Composite Covering Index để tìm kiếm trực tiếp theo \texttt{MaCN} và đánh giá điều kiện định mức ngay tại tầng lá mà không phát sinh \textit{Key Lookup}.
+    \item \texttt{IX\_LICH\_SU\_KHO\_TruyXuatLichSu} trên \texttt{LICH\_SU\_KHO(MaCN, MaSP, ThoiGian DESC) INCLUDE (LoaiGiaoDich, SoLuongThayDoi, MaNV, MaHD)}: Sắp xếp sẵn cột \texttt{ThoiGian DESC} và bao phủ toàn bộ cột đầu ra giúp truy vấn \texttt{TOP 50} thực hiện \textit{Index Seek} trực tiếp theo đúng thứ tự giảm dần, loại bỏ hoàn toàn toán tử \textit{Sort} và \textit{Key Lookup}.
+    \item \texttt{IX\_DANG\_KY\_GOI\_HoiVienSapHetHan} trên \texttt{DANG\_KY\_GOI(TrangThai, NgayKetThuc) INCLUDE (MaHV, MaGoi, NgayBatDau, SoBuoiConLai) WHERE TrangThai = N'Đang hiệu lực'}: Chỉ mục có lọc kết hợp bao phủ, chỉ lập chỉ mục trên tập bản ghi gói đang hiệu lực để giảm kích thước cây B-Tree và đáp ứng trực tiếp điều kiện khoảng ngày của \texttt{sp\_ThongKeHoiVienSapHetHan}.
+\end{itemize}
+
+\textbf{2. Cơ chế chống âm kho và chống xuất kho trùng đồng thời:}
+\begin{itemize}
+    \item Trong \texttt{sp\_GiaoDichKho}, toàn bộ các bước kiểm tra phụ thuộc dữ liệu (\textbf{RBTV89}, \textbf{RBTV88}) và lệnh \texttt{INSERT} vào \texttt{LICH\_SU\_KHO} được đặt trong một giao dịch thống nhất (\texttt{BEGIN TRANSACTION} với \texttt{SET XACT\_ABORT ON}). Khi kiểm tra xuất kho lặp cho cùng một hóa đơn, truy vấn áp dụng gợi ý khóa \texttt{WITH (UPDLOCK, HOLDLOCK)} kết hợp lọc theo \texttt{(MaCN, MaSP, MaHD)} để tận dụng \textit{Index Seek} trên \texttt{IX\_LICH\_SU\_KHO\_TruyXuatLichSu} và khóa phạm vi đến hết giao dịch, ngăn hai phiên song song xuất trùng hàng.
+    \item Trong Trigger \texttt{trg\_CapNhatTonKho}, nhóm đặt khóa cập nhật \texttt{WITH (UPDLOCK)} trên \texttt{TON\_KHO} và gom nhóm \texttt{SUM(SoLuongThayDoi)} theo từng cặp \texttt{(MaCN, MaSP)} nhằm đảm bảo xử lý theo tập hợp (\textit{set-based}), tránh sai lệch số dư tồn kho khi có nhiều giao dịch cùng cập nhật một sản phẩm.
+\end{itemize}
 
 \subsubsection{Cài đặt Trigger trg\_CapNhatTonKho và các thủ tục lưu trữ nghiệp vụ kho, CSKH}
+\begin{itemize}
+    \item \textbf{Trigger \texttt{dbo.trg\_CapNhatTonKho} (\texttt{AFTER INSERT} trên \texttt{LICH\_SU\_KHO}):} Xử lý theo tập hợp trên bảng ảo \texttt{inserted}. Trigger lần lượt kiểm tra sản phẩm đã có bản ghi khởi tạo trong \texttt{TON\_KHO} tại chi nhánh hay chưa, kiểm tra tổng biến động có làm \texttt{SoLuongTon + TongThayDoi < 0} hay không (\textbf{RBTV86}, vi phạm thì \texttt{RAISERROR} và \texttt{ROLLBACK}), sau đó cập nhật \texttt{SoLuongTon} và \texttt{NgayCapNhat = SYSDATETIME()} (\textbf{RBTV87}).
+    \item \textbf{Thủ tục \texttt{dbo.sp\_GiaoDichKho} (\texttt{KB09}):} Xác thực miền giá trị loại giao dịch, dấu biến động và quy tắc \texttt{MaHD IS NULL} với giao dịch nhập/điều chỉnh; mở giao dịch kiểm tra thẩm quyền chi nhánh của nhân viên (\textbf{RBTV89}) và đối chiếu chi tiết hóa đơn đã thanh toán, chống xuất trùng (\textbf{RBTV88}); chèn dòng giao dịch vào \texttt{LICH\_SU\_KHO} để kích hoạt Trigger và trả về thông tin giao dịch kèm số lượng tồn mới nhất.
+    \item \textbf{Thủ tục \texttt{dbo.sp\_BaoCaoTonKho} (\texttt{KB09}):} Liệt kê tồn kho theo chi nhánh (hỗ trợ lọc toàn hệ thống hoặc theo \texttt{@MaCN} cụ thể và lọc riêng hàng dưới định mức qua \texttt{@ChiBaoCaoDuoiDinhMuc}), tính độ lệch so với \texttt{MucTonToiThieu}, gán trạng thái cảnh báo và gắn gợi ý \texttt{OPTION (RECOMPILE)} để bộ tối ưu chọn \textit{Index Seek} khi \texttt{@MaCN} có giá trị.
+    \item \textbf{Thủ tục \texttt{dbo.sp\_ThongKeHoiVienSapHetHan} (\texttt{KB10}):} Sử dụng hai CTE (\texttt{GoiDangHieuLuc} và \texttt{CheckInGanNhat}), hỗ trợ tham số \texttt{@CheDo} (\texttt{0}: cả hai nhóm CSKH, \texttt{1}: chỉ nhóm gói sắp hết hạn trong \texttt{@SoNgayToi} ngày, \texttt{2}: chỉ nhóm không check-in quá \texttt{@SoNgayKhongTap} ngày). Kết quả sắp xếp ưu tiên hội viên sắp hết hạn và hạng cao trước (\texttt{PLATINUM} $\rightarrow$ \texttt{GOLD} $\rightarrow$ \texttt{SILVER}), kèm \texttt{OPTION (RECOMPILE)} để tối ưu tìm kiếm theo khoảng ngày trên Index 3.
+    \item \textbf{Thủ tục \texttt{dbo.sp\_ThongKePhanBoHangHoiVien} (\texttt{KB10}):} Gom nhóm trực tiếp trên \texttt{HOI\_VIEN.MaHang} trong CTE \texttt{ThongKeTheoHang} trước khi \texttt{LEFT JOIN} với \texttt{HANG\_HOI\_VIEN} nhằm loại bỏ hoàn toàn bảng tạm trung gian (\textit{Worktable spool}), trả về số lượng, tỷ lệ phần trăm, điểm tích lũy trung bình và tổng chi tiêu năm của ba hạng \texttt{SILVER}, \texttt{GOLD} và \texttt{PLATINUM}.
+\end{itemize}
 
 \subsubsection{Phân tích kết quả thực nghiệm và đánh giá hiệu năng truy vấn}
+
+\textbf{1. Đo hiệu năng KB09 -- Truy xuất lịch sử kho (trên 70.001 dòng \texttt{LICH\_SU\_KHO}):}
+
+Thực thi truy vấn lấy 50 giao dịch kho gần nhất của sản phẩm \texttt{SP001} tại chi nhánh \texttt{CN001} với \texttt{SET STATISTICS IO, TIME ON} và \textit{Actual Execution Plan} cho kết quả đối chiếu như sau:
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{| Y | C{3.6cm} | C{2.4cm} | C{2.4cm} | C{2.2cm} |}
+\hline
+\textbf{Phương án truy vấn (\texttt{KB09})} & \textbf{Toán tử thực thi} & \textbf{Logical Reads} & \textbf{Thời gian toán tử (Plan)} & \textbf{CPU Time} \\
+\hline
+Trước tối ưu (chưa có Index 2) & Clustered Index Scan + Top N Sort & 1.277 trang & 0,007 s & 0 ms \\
+\hline
+Sau tối ưu (có \texttt{IX\_LICH\_SU\_KHO\_}\newline\texttt{TruyXuatLichSu}) & Non-Clustered Index Seek + Top & 3 trang & 0,000 s & 0 ms \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{So sánh hiệu năng truy xuất lịch sử kho trước và sau khi tạo Composite Covering Index}
+\end{table}
+
+Trước khi tạo chỉ mục, SQL Server phải quét toàn bộ \textbf{1.277 trang} dữ liệu của bảng \texttt{LICH\_SU\_KHO} (đọc qua 1.167 dòng khớp rồi chạy thêm \textit{Top N Sort}) và tự động đề xuất \textit{Missing Index} với mức tác động \textbf{96,11\%}. Sau khi áp dụng \texttt{IX\_LICH\_SU\_KHO\_TruyXuatLichSu}, số trang đọc luận lý giảm từ \textbf{1.277 trang xuống còn 3 trang} (giảm \textbf{99,77\%}), toán tử sắp xếp biến mất hoàn toàn vì dữ liệu đã được lưu sẵn theo \texttt{ThoiGian DESC}, và thời gian xử lý của toán tử trên kế hoạch thực thi giảm từ \textbf{0,007\,s xuống 0,000\,s} (đọc chính xác 50 dòng cần trả về).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/tv4_kb09_before.png}
+\par\vspace{6pt}
+\textit{Actual Execution Plan truy vấn lịch sử kho (KB09) trước khi tạo chỉ mục}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/tv4_kb09_after.png}
+\par\vspace{6pt}
+\textit{Actual Execution Plan truy vấn lịch sử kho (KB09) sau khi tạo \texttt{IX\_LICH\_SU\_KHO\_TruyXuatLichSu}}
+\end{figure}
+
+\textbf{2. Đo hiệu năng KB10 -- Lọc hội viên sắp hết hạn gói tập (trên 75.000 dòng \texttt{DANG\_KY\_GOI}):}
+
+Thực thi \texttt{EXEC dbo.sp\_ThongKeHoiVienSapHetHan @SoNgayToi = 15, @SoNgayKhongTap = 30, @CheDo = 1} (trả về 4.800 hội viên cần chăm sóc) cho kết quả so sánh trước và sau khi tạo Filtered Covering Index:
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{| Y | C{3.4cm} | C{2.6cm} | C{2.2cm} | C{2.4cm} |}
+\hline
+\textbf{Phương án truy vấn (\texttt{KB10})} & \textbf{Toán tử trên \texttt{DANG\_KY\_GOI}} & \textbf{Logical Reads (\texttt{DANG\_KY\_GOI})} & \textbf{Tổng CPU Time} & \textbf{Tổng Elapsed Time} \\
+\hline
+Trước tối ưu (chưa có Index 3) & Clustered Index Scan (8\% cost) & 741 trang & 171 ms & 459 ms \\
+\hline
+Sau tối ưu (có \texttt{IX\_DANG\_KY\_GOI\_}\newline\texttt{HoiVienSapHetHan}) & Non-Clustered Index Seek (1\% cost) & 46 trang & 140 ms & 347 ms \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{So sánh hiệu năng lọc hội viên sắp hết hạn gói tập trước và sau khi tạo Filtered Covering Index}
+\end{table}
+
+Trên bảng mục tiêu \texttt{DANG\_KY\_GOI}, chỉ mục có lọc \texttt{IX\_DANG\_KY\_GOI\_HoiVienSapHetHan} chuyển thao tác từ \textit{Clustered Index Scan} sang \textit{Non-Clustered Index Seek} không phát sinh \textit{Key Lookup}, giúp số trang đọc luận lý trên \texttt{DANG\_KY\_GOI} giảm từ \textbf{741 trang xuống 46 trang} (giảm \textbf{93,79\%}) và tỷ trọng chi phí toán tử giảm từ \textbf{8\% xuống 1\%}. Tổng thời gian thực thi toàn bộ thủ tục giảm từ \textbf{459\,ms xuống 347\,ms} (câu lệnh \texttt{SELECT} chính giảm từ 367\,ms xuống 320\,ms), đồng thời \texttt{Worktable} và \texttt{Workfile} đều duy trì ở mức \textbf{0 trang}. Chi phí còn lại của thủ tục nằm ở nhánh tổng hợp lần check-in cuối trên \texttt{CHECK\_IN} (1.462 trang) và phép quét \texttt{HOI\_VIEN} (1.595 trang); hai nhánh này không thay đổi giữa hai lần đo vì nằm ngoài phạm vi tác động của Index 3.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/tv4_kb10_before.png}
+\par\vspace{6pt}
+\textit{Actual Execution Plan thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} (KB10) trước khi tạo chỉ mục}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{images/tv4_kb10_after.png}
+\par\vspace{6pt}
+\textit{Actual Execution Plan thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} (KB10) sau khi tạo \texttt{IX\_DANG\_KY\_GOI\_HoiVienSapHetHan}}
+\end{figure}
+
+\textbf{3. Kết quả kiểm thử ràng buộc toàn vẹn nghiệp vụ kho (\texttt{RBTV86}--\texttt{RBTV89}):}
+\begin{itemize}
+    \item \textbf{Giao dịch nhập kho hợp lệ (\texttt{RBTV87}):} Thực thi \texttt{sp\_GiaoDichKho} nhập bổ sung 20 sản phẩm \texttt{SP005} tại \texttt{CN001} do nhân viên \texttt{MaNV = 181} thực hiện thành công; Trigger \texttt{trg\_CapNhatTonKho} tự động cộng dồn \texttt{SoLuongTon} và cập nhật \texttt{NgayCapNhat}.
+    \item \textbf{Kiểm thử vi phạm (\textit{Negative Tests}):} Các ca cố tình điều chỉnh giảm \texttt{-999.999} sản phẩm làm âm kho (\textbf{RBTV86}), nhân viên thuộc \texttt{CN002} (\texttt{MaNV = 182}) thao tác kho tại \texttt{CN001} (\textbf{RBTV89}), xuất 2 sản phẩm \texttt{SP011} cho hóa đơn \texttt{\#40001} chỉ bán 1 sản phẩm và xuất kho lặp lần 2 cho cùng hóa đơn \texttt{\#40001} (\textbf{RBTV88}) đều bị chặn đứng, hoàn tác giao dịch và trả về đúng thông báo lỗi chuẩn hóa qua \texttt{RAISERROR}.
+\end{itemize}
