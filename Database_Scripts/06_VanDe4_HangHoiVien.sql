@@ -25,7 +25,7 @@ GO
 
    Giỏ hàng (@GioHang) là chuỗi JSON dạng mảng, mỗi phần tử là một dòng:
      [ {"MaGoi":"G01","SoLuong":1}, {"MaSP":"SP01","SoLuong":3} ]
-   Mỗi dòng có đúng một trong hai khóa MaGoi hoặc MaSP (khớp RBTV53).
+   Mỗi dòng có đúng một trong hai khóa MaGoi hoặc MaSP (khớp RBTV56).
 ============================================================================ */
 
 -- ============================================================================
@@ -75,7 +75,7 @@ GO
 
 /* --- 1.3. INDEX 1: BÁO CÁO DOANH THU THEO CHI NHÁNH & THỜI GIAN -------------
    Filtered Covering Index, phân vùng cùng scheme (aligned) với bảng.
-   TongTien = ThanhTien + GiamGia (RBTV51) nên báo cáo không cần cột TongTien.
+   TongTien = ThanhTien + GiamGia (RBTV54) nên báo cáo không cần cột TongTien.
    Lưu ý: câu truy vấn phải viết TrangThai = N'Đã thanh toán' bằng HẰNG SỐ (không
    dùng biến/tham số) thì optimizer mới chọn được filtered index này. */
 IF NOT EXISTS (SELECT 1 FROM sys.indexes
@@ -145,7 +145,7 @@ END;
 GO
 
 /* --- 2.2. TRIGGER trg_CapNhatThanhToan_Va_Loyalty (AFTER INSERT, UPDATE) ----
-   Gom RBTV81, RBTV64, RBTV90, RBTV92-95 vào một Trigger duy nhất trên THANH_TOAN. */
+   Gom RBTV84, RBTV66, RBTV93, RBTV97, RBTV98, RBTV94-95 vào một Trigger duy nhất trên THANH_TOAN. */
 
 /* Điều kiện kích hoạt: giao dịch có TrangThaiTT = N'Thành công' và tổng các
    giao dịch thành công của hóa đơn >= HOA_DON.ThanhTien.
@@ -178,7 +178,7 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM @MaHDs) RETURN;
 
-    -- (1) RBTV81: chốt hóa đơn đã trả đủ. Chỉ các hóa đơn thực sự vừa chuyển trạng thái
+    -- (1) RBTV84: chốt hóa đơn đã trả đủ. Chỉ các hóa đơn thực sự vừa chuyển trạng thái
     --     mới được ghi vào @Done.
     DECLARE @Done TABLE (
         MaHD      BIGINT         NOT NULL PRIMARY KEY,
@@ -200,7 +200,7 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM @Done) RETURN;
 
-    -- (2) RBTV64: kích hoạt gói đăng ký của hóa đơn, tính lại ngày theo ngày thanh toán
+    -- (2) RBTV66: kích hoạt gói đăng ký của hóa đơn, tính lại ngày theo ngày thanh toán
     DECLARE @Hom DATE = CAST(SYSDATETIME() AS DATE);
 
     UPDATE d
@@ -216,8 +216,8 @@ BEGIN
     -- Từ đây chỉ còn hóa đơn gắn hội viên
     IF NOT EXISTS (SELECT 1 FROM @Done WHERE MaHV IS NOT NULL) RETURN;
 
-    -- (3) RBTV90: ghi LICH_SU_DIEM (hóa đơn dưới 100.000 đ được 0 điểm nên không ghi,
-    --     vì RBTV58 yêu cầu điểm cộng > 0)
+    -- (3) RBTV93: ghi LICH_SU_DIEM (hóa đơn dưới 100.000 đ được 0 điểm nên không ghi,
+    --     vì RBTV61 yêu cầu điểm cộng > 0)
     UPDATE @Done
     SET Diem = dbo.fn_TinhDiemLoyalty(ThanhTien)
     WHERE MaHV IS NOT NULL;
@@ -227,7 +227,7 @@ BEGIN
     FROM @Done
     WHERE MaHV IS NOT NULL AND Diem > 0;
 
-    -- (4) RBTV92 + RBTV93: cộng dồn DiemTichLuy và TongChiTieuNam trên HOI_VIEN.
+    -- (4) RBTV97 + RBTV98: cộng dồn DiemTichLuy và TongChiTieuNam trên HOI_VIEN.
     --     Gộp theo hội viên để một câu UPDATE xử lý được nhiều hóa đơn cùng hội viên.
     DECLARE @HV TABLE (MaHV BIGINT NOT NULL PRIMARY KEY, Diem INT NOT NULL, ChiTieu DECIMAL(18, 2) NOT NULL);
 
@@ -243,7 +243,7 @@ BEGIN
     FROM dbo.HOI_VIEN hv
     JOIN @HV m ON m.MaHV = hv.MaHV;
 
-    -- (5) RBTV94: nâng hạng theo ngưỡng chi tiêu cao nhất đạt được (chỉ nâng, không hạ)
+    -- (5) RBTV98: nâng hạng theo ngưỡng chi tiêu cao nhất đạt được (chỉ nâng, không hạ)
     UPDATE hv
     SET hv.MaHang = nh.MaHang
     FROM dbo.HOI_VIEN hv
@@ -255,7 +255,7 @@ BEGIN
                  ORDER BY h.ChiTieuToiThieu DESC) nh
     WHERE nh.ChiTieuToiThieu > cur.ChiTieuToiThieu;
 
-    -- (6) RBTV95: ghi nhận/cập nhật LICH_SU_HANG của năm hiện tại (mỗi hội viên một
+    -- (6) RBTV94, RBTV95: ghi nhận/cập nhật LICH_SU_HANG của năm hiện tại (mỗi hội viên một
     --     dòng mỗi năm theo RBTV04): cập nhật dòng có sẵn, thiếu thì thêm mới.
     DECLARE @Nam INT = YEAR(SYSDATETIME());
 
@@ -284,12 +284,12 @@ GO
 
 /* --- 3.1. sp_ThemChiTietHoaDon ----------------------------------------------
    Thêm các dòng (gói/sản phẩm) vào một hóa đơn ĐANG CHỜ THANH TOÁN.
-   Cài đặt: RBTV80, RBTV82 (đơn giá hiện hành, cộng dồn tổng tiền),
-            RBTV83 (chỉ bán hàng/gói 'Đang kinh doanh'),
+   Cài đặt: RBTV83, RBTV57 (đơn giá hiện hành, cộng dồn tổng tiền),
+            RBTV88 (chỉ bán hàng/gói 'Đang kinh doanh'),
             RBTV84 (khóa hóa đơn đã chốt),
-            RBTV60-63 (mỗi dòng gói sinh một DANG_KY_GOI ở trạng thái chờ
+            RBTV87, RBTV63-65 (mỗi dòng gói sinh một DANG_KY_GOI ở trạng thái chờ
             kích hoạt = N'Tạm dừng'; Trigger chuyển sang 'Đang hiệu lực' khi
-            hóa đơn thanh toán đủ - RBTV64).
+            hóa đơn thanh toán đủ - RBTV66).
    Không dùng Trigger trên CHI_TIET_HOA_DON để tránh kích hoạt dây chuyền. */
 CREATE OR ALTER PROCEDURE dbo.sp_ThemChiTietHoaDon
     @MaHD    BIGINT,
@@ -304,7 +304,7 @@ BEGIN
         IF ISNULL(ISJSON(@GioHang), 0) <> 1 OR LEFT(LTRIM(@GioHang), 1) <> N'['
            OR NOT EXISTS (SELECT 1 FROM OPENJSON(@GioHang))
         BEGIN
-            THROW 50010, N'Giỏ hàng phải là mảng JSON hợp lệ và không được rỗng.', 1;
+            RAISERROR(N'Lỗi: Giỏ hàng phải là mảng JSON hợp lệ và không được rỗng.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
         DECLARE @Cart TABLE (MaGoi VARCHAR(10) NULL, MaSP VARCHAR(10) NULL, SoLuong INT NULL);
@@ -327,23 +327,23 @@ BEGIN
 
         IF @@ROWCOUNT = 0
         BEGIN
-            THROW 50020, N'Hóa đơn không tồn tại.', 1;
+            RAISERROR(N'Lỗi: Hóa đơn không tồn tại.', 16, 1); -- Toàn vẹn khóa ngoại (FK)
         END;
 
         IF @TrangThai <> N'Chờ thanh toán'
         BEGIN
             DECLARE @MsgKhoa NVARCHAR(200) =
-                CONCAT(N'RBTV84: Hóa đơn đã ở trạng thái "', @TrangThai, N'", không được thêm chi tiết.');
-            THROW 50021, @MsgKhoa, 1;
+                CONCAT(N'Lỗi: Hóa đơn đã ở trạng thái "', @TrangThai, N'", không được thêm chi tiết.');
+            RAISERROR(@MsgKhoa, 16, 1); -- RBTV84
         END;
 
-        -- Mỗi dòng: đúng một trong MaGoi/MaSP, số lượng > 0 (RBTV53, RBTV33)
+        -- Mỗi dòng: đúng một trong MaGoi/MaSP, số lượng > 0 (RBTV56, RBTV33)
         IF EXISTS (SELECT 1 FROM @Cart
                    WHERE SoLuong IS NULL OR SoLuong <= 0
                       OR (MaGoi IS NULL AND MaSP IS NULL)
                       OR (MaGoi IS NOT NULL AND MaSP IS NOT NULL))
         BEGIN
-            THROW 50011, N'Mỗi dòng giỏ hàng phải có đúng một MaGoi hoặc MaSP và SoLuong > 0.', 1;
+            RAISERROR(N'Lỗi: Mỗi dòng giỏ hàng phải có đúng một MaGoi hoặc MaSP và SoLuong > 0.', 16, 1); -- RBTV33, RBTV56
         END;
 
         -- Gói/sản phẩm phải tồn tại
@@ -354,10 +354,10 @@ BEGIN
                    WHERE (c.MaGoi IS NOT NULL AND g.MaGoi IS NULL)
                       OR (c.MaSP  IS NOT NULL AND s.MaSP  IS NULL))
         BEGIN
-            THROW 50012, N'Có gói dịch vụ hoặc sản phẩm trong giỏ hàng không tồn tại.', 1;
+            RAISERROR(N'Lỗi: Có gói dịch vụ hoặc sản phẩm trong giỏ hàng không tồn tại.', 16, 1); -- Toàn vẹn khóa ngoại (FK)
         END;
 
-        -- RBTV83: chỉ bán mặt hàng đang kinh doanh
+        -- RBTV88: chỉ bán mặt hàng đang kinh doanh
         IF EXISTS (SELECT 1
                    FROM @Cart c
                    LEFT JOIN dbo.GOI_DICH_VU g ON g.MaGoi = c.MaGoi
@@ -365,31 +365,31 @@ BEGIN
                    WHERE g.TrangThai <> N'Đang kinh doanh'
                       OR s.TrangThai <> N'Đang kinh doanh')
         BEGIN
-            THROW 50013, N'RBTV83: Có gói hoặc sản phẩm không ở trạng thái "Đang kinh doanh".', 1;
+            RAISERROR(N'Lỗi: Có gói hoặc sản phẩm không ở trạng thái "Đang kinh doanh".', 16, 1); -- RBTV88
         END;
 
         -- Mỗi dòng gói = 1 đăng ký gói, nên số lượng gói phải bằng 1
         IF EXISTS (SELECT 1 FROM @Cart WHERE MaGoi IS NOT NULL AND SoLuong <> 1)
         BEGIN
-            THROW 50014, N'Mỗi dòng gói dịch vụ chỉ được mua với SoLuong = 1.', 1;
+            RAISERROR(N'Lỗi: Mỗi dòng gói dịch vụ chỉ được mua với SoLuong = 1.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
-        -- RBTV60: đăng ký gói cần biết hội viên
+        -- RBTV87: đăng ký gói cần biết hội viên
         IF @MaHV IS NULL AND EXISTS (SELECT 1 FROM @Cart WHERE MaGoi IS NOT NULL)
         BEGIN
-            THROW 50015, N'RBTV60: Hóa đơn có mua gói dịch vụ bắt buộc phải gắn hội viên.', 1;
+            RAISERROR(N'Lỗi: Hóa đơn có mua gói dịch vụ bắt buộc phải gắn hội viên.', 16, 1); -- RBTV87
         END;
 
-        -- RBTV61: gói phải có ThoiHanThang để tính NgayKetThuc; chưa có thì báo lỗi
+        -- RBTV63: gói phải có ThoiHanThang để tính NgayKetThuc; chưa có thì báo lỗi
         IF EXISTS (SELECT 1
                    FROM @Cart c
                    JOIN dbo.GOI_DICH_VU g ON g.MaGoi = c.MaGoi
                    WHERE g.ThoiHanThang IS NULL)
         BEGIN
-            THROW 50016, N'RBTV61: Gói dịch vụ chưa có ThoiHanThang nên không tính được ngày kết thúc.', 1;
+            RAISERROR(N'Lỗi: Gói dịch vụ chưa có ThoiHanThang nên không tính được ngày kết thúc.', 16, 1); -- RBTV65
         END;
 
-        -- RBTV82: lấy đơn giá hiện hành; RBTV54: ThanhTien = SoLuong * DonGia
+        -- RBTV57: lấy đơn giá hiện hành; RBTV57: ThanhTien = SoLuong * DonGia
         DECLARE @Them TABLE (ThanhTien DECIMAL(18, 2));
 
         INSERT INTO dbo.CHI_TIET_HOA_DON (SoLuong, DonGia, ThanhTien, MaHD, MaGoi, MaSP)
@@ -402,7 +402,7 @@ BEGIN
         LEFT JOIN dbo.GOI_DICH_VU g ON g.MaGoi = c.MaGoi
         LEFT JOIN dbo.SAN_PHAM    s ON s.MaSP  = c.MaSP;
 
-        -- RBTV80: cộng dồn tổng tiền (không quét lại toàn bộ chi tiết)
+        -- RBTV83: cộng dồn tổng tiền (không quét lại toàn bộ chi tiết)
         DECLARE @TienThem DECIMAL(18, 2) = (SELECT SUM(ThanhTien) FROM @Them);
 
         UPDATE dbo.HOA_DON
@@ -410,9 +410,9 @@ BEGIN
             ThanhTien = TongTien + @TienThem - GiamGia
         WHERE MaHD = @MaHD;
 
-        -- RBTV60-63: sinh đăng ký gói ở trạng thái chờ kích hoạt.
+        -- RBTV87, RBTV63-65: sinh đăng ký gói ở trạng thái chờ kích hoạt.
         -- Ngày ở đây chỉ là tạm tính từ hôm nay; Trigger sẽ tính lại theo ngày
-        -- thanh toán khi chuyển sang 'Đang hiệu lực' (RBTV64).
+        -- thanh toán khi chuyển sang 'Đang hiệu lực' (RBTV66).
         DECLARE @Hom DATE = CAST(SYSDATETIME() AS DATE);
 
         INSERT INTO dbo.DANG_KY_GOI (NgayBatDau, NgayKetThuc, SoBuoiConLai, TrangThai, MaHV, MaGoi, MaHD)
@@ -428,15 +428,16 @@ BEGIN
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
+        DECLARE @ErrMsg NVARCHAR(4000) = ERROR_MESSAGE(), @ErrSev INT = ERROR_SEVERITY(), @ErrStat INT = CASE WHEN ERROR_STATE() = 0 THEN 1 ELSE ERROR_STATE() END;
+        RAISERROR(@ErrMsg, @ErrSev, @ErrStat);
     END CATCH;
 END;
 GO
 
 /* --- 3.2. sp_TaoHoaDon -------------------------------------------------------
    Tạo hóa đơn mới + toàn bộ giỏ hàng trong một giao dịch.
-   Cài đặt: RBTV85 (nhân viên đang làm tại đúng chi nhánh lập hóa đơn),
-            RBTV80/82/83/84/60-63 (gọi sp_ThemChiTietHoaDon), RBTV52 (giảm giá). */
+   Cài đặt: Thẩm quyền NV (nhân viên đang làm tại đúng chi nhánh lập hóa đơn),
+            RBTV83/57/88/84/87, RBTV63-65 (gọi sp_ThemChiTietHoaDon), RBTV55 (giảm giá). */
 CREATE OR ALTER PROCEDURE dbo.sp_TaoHoaDon
     @MaCN    VARCHAR(10),
     @MaNV    BIGINT,
@@ -453,25 +454,25 @@ BEGIN
     BEGIN TRY
         IF @GiamGia < 0
         BEGIN
-            THROW 50004, N'Giảm giá không được âm.', 1;
+            RAISERROR(N'Lỗi: Giảm giá không được âm.', 16, 1); -- RBTV31
         END;
 
         BEGIN TRANSACTION;
 
-        -- RBTV85: nhân viên phải đang làm việc tại chi nhánh lập hóa đơn
+        -- Thẩm quyền NV: nhân viên phải đang làm việc tại chi nhánh lập hóa đơn
         IF NOT EXISTS (SELECT 1 FROM dbo.NHAN_VIEN
                        WHERE MaNV = @MaNV AND MaCNHienTai = @MaCN AND TrangThai = N'Đang làm')
         BEGIN
-            THROW 50001, N'RBTV85: Nhân viên không đang làm việc tại chi nhánh lập hóa đơn.', 1;
+            RAISERROR(N'Lỗi: Nhân viên không đang làm việc tại chi nhánh lập hóa đơn.', 16, 1); -- Thẩm quyền nhân viên
         END;
 
         IF @MaHV IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM dbo.HOI_VIEN WHERE MaHV = @MaHV AND TrangThai = N'Hoạt động')
         BEGIN
-            THROW 50002, N'Hội viên không tồn tại hoặc không ở trạng thái "Hoạt động".', 1;
+            RAISERROR(N'Lỗi: Hội viên không tồn tại hoặc không ở trạng thái "Hoạt động".', 16, 1); -- RBTV20
         END;
 
-        -- Tạo hóa đơn rỗng (0 đồng hợp lệ với RBTV31/51/52), sau đó thêm chi tiết
+        -- Tạo hóa đơn rỗng (0 đồng hợp lệ với RBTV31/54/55), sau đó thêm chi tiết
         INSERT INTO dbo.HOA_DON (MaCN, MaNV, MaHV)
         VALUES (@MaCN, @MaNV, @MaHV);
 
@@ -485,11 +486,11 @@ BEGIN
             SET GiamGia   = @GiamGia,
                 ThanhTien = TongTien - @GiamGia
             WHERE MaHD = @MaHD
-              AND @GiamGia <= TongTien;            -- RBTV52
+              AND @GiamGia <= TongTien;            -- RBTV55
 
             IF @@ROWCOUNT = 0
             BEGIN
-                THROW 50003, N'RBTV52: Giảm giá không được vượt quá tổng tiền hóa đơn.', 1;
+                RAISERROR(N'Lỗi: Giảm giá không được vượt quá tổng tiền hóa đơn.', 16, 1); -- RBTV58
             END;
         END;
 
@@ -506,7 +507,8 @@ BEGIN
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         SET @MaHD = NULL;
-        THROW;
+        DECLARE @ErrMsg NVARCHAR(4000) = ERROR_MESSAGE(), @ErrSev INT = ERROR_SEVERITY(), @ErrStat INT = CASE WHEN ERROR_STATE() = 0 THEN 1 ELSE ERROR_STATE() END;
+        RAISERROR(@ErrMsg, @ErrSev, @ErrStat);
     END CATCH;
 END;
 GO
@@ -519,7 +521,7 @@ GO
    @TrangThaiTT    -> mặc định 'Thành công' (tiền mặt tại quầy). Với VNPay/Thẻ có
                       thể truyền 'Đang xử lý' rồi UPDATE sang 'Thành công' sau;
                       Trigger xử lý cả INSERT lẫn UPDATE.
-   RBTV55 (VNPay/Thẻ cần mã giao dịch ngoài) và RBTV05 (mã giao dịch ngoài duy
+   RBTV58 (VNPay/Thẻ cần mã giao dịch ngoài) và RBTV05 (mã giao dịch ngoài duy
    nhất) đã có trong schema nên lỗi do CHECK/UNIQUE báo. */
 CREATE OR ALTER PROCEDURE dbo.sp_ThanhToanHoaDon
     @MaHD            BIGINT,
@@ -546,19 +548,19 @@ BEGIN
 
         IF @@ROWCOUNT = 0
         BEGIN
-            THROW 50030, N'Hóa đơn không tồn tại.', 1;
+            RAISERROR(N'Lỗi: Hóa đơn không tồn tại.', 16, 1); -- Toàn vẹn khóa ngoại (FK)
         END;
 
         IF @TrangThai <> N'Chờ thanh toán'
         BEGIN
             DECLARE @MsgDong NVARCHAR(200) =
-                CONCAT(N'RBTV84: Hóa đơn đã ở trạng thái "', @TrangThai, N'", không thể thanh toán thêm.');
-            THROW 50031, @MsgDong, 1;
+                CONCAT(N'Lỗi: Hóa đơn đã ở trạng thái "', @TrangThai, N'", không thể thanh toán thêm.');
+            RAISERROR(@MsgDong, 16, 1); -- RBTV84
         END;
 
         IF @ThanhTien <= 0
         BEGIN
-            THROW 50032, N'Hóa đơn chưa có chi tiết hoặc có thành tiền bằng 0.', 1;
+            RAISERROR(N'Lỗi: Hóa đơn chưa có chi tiết hoặc có thành tiền bằng 0.', 16, 1); -- Kiểm tra dữ liệu hóa đơn
         END;
 
         DECLARE @DaTra DECIMAL(18, 2) =
@@ -572,7 +574,7 @@ BEGIN
         BEGIN
             DECLARE @MsgTien NVARCHAR(200) =
                 CONCAT(N'Số tiền thanh toán phải lớn hơn 0 và không vượt số còn thiếu (', @ConThieu, N').');
-            THROW 50033, @MsgTien, 1;
+            RAISERROR(@MsgTien, 16, 1); -- RBTV84
         END;
 
         INSERT INTO dbo.THANH_TOAN (SoTien, HinhThucTT, MaGiaoDichNgoai, TrangThaiTT, MaHD)
@@ -602,15 +604,16 @@ BEGIN
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         SET @MaTT = NULL;
-        THROW;
+        DECLARE @ErrMsg NVARCHAR(4000) = ERROR_MESSAGE(), @ErrSev INT = ERROR_SEVERITY(), @ErrStat INT = CASE WHEN ERROR_STATE() = 0 THEN 1 ELSE ERROR_STATE() END;
+        RAISERROR(@ErrMsg, @ErrSev, @ErrStat);
     END CATCH;
 END;
 GO
 
 /* --- 3.4. sp_DoiDiemThuong ---------------------------------------------------
    Hội viên tiêu điểm. @SoDiemDoi là số điểm DƯƠNG muốn đổi; LICH_SU_DIEM lưu
-   số ÂM theo RBTV58.
-   Cài đặt: RBTV13, RBTV91 (không trừ quá số dư). Dùng một câu UPDATE có điều
+   số ÂM theo RBTV61.
+   Cài đặt: RBTV13, RBTV97 (không trừ quá số dư). Dùng một câu UPDATE có điều
    kiện nên kiểm tra và trừ là một thao tác nguyên tử, không cần khóa thêm.
    Đổi điểm không làm thay đổi TongChiTieuNam hay hạng. */
 CREATE OR ALTER PROCEDURE dbo.sp_DoiDiemThuong
@@ -625,7 +628,7 @@ BEGIN
     BEGIN TRY
         IF @SoDiemDoi IS NULL OR @SoDiemDoi <= 0
         BEGIN
-            THROW 50040, N'Số điểm đổi phải lớn hơn 0.', 1;
+            RAISERROR(N'Lỗi: Số điểm đổi phải lớn hơn 0.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
         BEGIN TRANSACTION;
@@ -634,11 +637,11 @@ BEGIN
         SET DiemTichLuy = DiemTichLuy - @SoDiemDoi
         WHERE MaHV = @MaHV
           AND TrangThai = N'Hoạt động'
-          AND DiemTichLuy >= @SoDiemDoi;           -- RBTV13, RBTV91
+          AND DiemTichLuy >= @SoDiemDoi;           -- RBTV13, RBTV97
 
         IF @@ROWCOUNT = 0
         BEGIN
-            THROW 50041, N'RBTV91: Hội viên không tồn tại, không hoạt động hoặc không đủ điểm để đổi.', 1;
+            RAISERROR(N'Lỗi: Hội viên không tồn tại, không hoạt động hoặc không đủ điểm để đổi.', 16, 1); -- RBTV13, RBTV97
         END;
 
         INSERT INTO dbo.LICH_SU_DIEM (LoaiGiaoDich, SoDiem, GhiChu, MaHV, MaHD)
@@ -650,7 +653,8 @@ BEGIN
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
+        DECLARE @ErrMsg NVARCHAR(4000) = ERROR_MESSAGE(), @ErrSev INT = ERROR_SEVERITY(), @ErrStat INT = CASE WHEN ERROR_STATE() = 0 THEN 1 ELSE ERROR_STATE() END;
+        RAISERROR(@ErrMsg, @ErrSev, @ErrStat);
     END CATCH;
 END;
 GO
@@ -673,7 +677,7 @@ GO
    @TuNgay, @DenNgay : khoảng ngày, gồm cả hai đầu
    @TheoLoai : 'NGAY' | 'THANG' | 'QUY' | 'NAM' (mặc định 'THANG')
    Kết quả 1: mỗi dòng là (chi nhánh, kỳ): số hóa đơn, TongTien, GiamGia,
-              DoanhThuThucTe (= ThanhTien). TongTien = ThanhTien + GiamGia (RBTV51).
+              DoanhThuThucTe (= ThanhTien). TongTien = ThanhTien + GiamGia (RBTV54).
    Kết quả 2 (chỉ khi @MaCN = NULL): so sánh các chi nhánh trong cả khoảng, có xếp hạng
               và tỷ trọng. Hiện đủ 12 chi nhánh, kể cả chi nhánh chưa có doanh thu.
    Chỉ tính hóa đơn 'Đã thanh toán'. Mọi số liệu lấy từ một lần quét index. */
@@ -690,17 +694,17 @@ BEGIN
 
     IF @TheoLoai NOT IN ('NGAY', 'THANG', 'QUY', 'NAM')
     BEGIN
-        THROW 50050, N'@TheoLoai phải là NGAY, THANG, QUY hoặc NAM.', 1;
+        BEGIN RAISERROR(N'Lỗi: @TheoLoai phải là NGAY, THANG, QUY hoặc NAM.', 16, 1); RETURN; END; -- Kiểm tra tham số đầu vào
     END;
 
     IF @TuNgay IS NULL OR @DenNgay IS NULL OR @TuNgay > @DenNgay
     BEGIN
-        THROW 50051, N'Khoảng ngày không hợp lệ (@TuNgay phải nhỏ hơn hoặc bằng @DenNgay).', 1;
+        BEGIN RAISERROR(N'Lỗi: Khoảng ngày không hợp lệ (@TuNgay phải nhỏ hơn hoặc bằng @DenNgay).', 16, 1); RETURN; END; -- Kiểm tra tham số đầu vào
     END;
 
     IF @MaCN IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CHI_NHANH WHERE MaCN = @MaCN)
     BEGIN
-        THROW 50052, N'Chi nhánh không tồn tại.', 1;
+        BEGIN RAISERROR(N'Lỗi: Chi nhánh không tồn tại.', 16, 1); RETURN; END; -- Toàn vẹn khóa ngoại (FK)
     END;
 
     DECLARE @Tu  DATETIME2 = CAST(@TuNgay AS DATETIME2);
@@ -795,17 +799,17 @@ BEGIN
 
     IF @TopN IS NULL OR @TopN <= 0
     BEGIN
-        THROW 50053, N'@TopN phải lớn hơn 0.', 1;
+        BEGIN RAISERROR(N'Lỗi: @TopN phải lớn hơn 0.', 16, 1); RETURN; END; -- Kiểm tra tham số đầu vào
     END;
 
     IF @SoThang IS NULL OR @SoThang <= 0
     BEGIN
-        THROW 50054, N'@SoThang phải lớn hơn 0.', 1;
+        BEGIN RAISERROR(N'Lỗi: @SoThang phải lớn hơn 0.', 16, 1); RETURN; END; -- Kiểm tra tham số đầu vào
     END;
 
     IF @MaCN IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CHI_NHANH WHERE MaCN = @MaCN)
     BEGIN
-        THROW 50052, N'Chi nhánh không tồn tại.', 1;
+        BEGIN RAISERROR(N'Lỗi: Chi nhánh không tồn tại.', 16, 1); RETURN; END; -- Toàn vẹn khóa ngoại (FK)
     END;
 
     DECLARE @Den DATETIME2 = DATEADD(DAY, 1, CAST(ISNULL(@DenNgay, CAST(SYSDATETIME() AS DATE)) AS DATETIME2));
@@ -911,7 +915,7 @@ EXEC dbo.sp_ThanhToanHoaDon @MaHD = @hd2, @HinhThucTT = N'Tiền mặt', @MaTT =
 SELECT DiemTichLuy, TongChiTieuNam, MaHang FROM HOI_VIEN WHERE MaHV = @hv;
 SELECT * FROM LICH_SU_HANG WHERE MaHV = @hv;
 
--- Đổi điểm: đổi 50 thì còn 105; đổi 500 phải bị từ chối (RBTV91).
+-- Đổi điểm: đổi 50 thì còn 105; đổi 500 phải bị từ chối (RBTV13/RBTV97).
 -- Lưu ý: lỗi trong thủ tục sẽ ROLLBACK toàn bộ giao dịch test, nên để lệnh này ở cuối.
 EXEC dbo.sp_DoiDiemThuong @MaHV = @hv, @SoDiemDoi = 50;
 BEGIN TRY
