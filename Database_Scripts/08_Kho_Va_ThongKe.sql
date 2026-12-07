@@ -7,6 +7,9 @@ GO
 
 -- 1. Index 1 (Tối ưu cảnh báo hàng dưới mức tồn tối thiểu - KB09):
 --    Hỗ trợ truy vấn lọc sản phẩm theo chi nhánh và so sánh SoLuongTon <= MucTonToiThieu
+--    Lưu ý: SQL Server KHÔNG cho phép điều kiện lọc của Filtered Index so sánh giữa 2 cột
+--    (WHERE SoLuongTon <= MucTonToiThieu là không hợp lệ), nên dùng Composite Covering Index:
+--    Seek theo MaCN, sau đó so sánh SoLuongTon <= MucTonToiThieu ngay trên tầng lá của Index (không Key Lookup).
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_TON_KHO_CanhBaoMucTon' AND object_id = OBJECT_ID('dbo.TON_KHO'))
     DROP INDEX IX_TON_KHO_CanhBaoMucTon ON dbo.TON_KHO;
 GO
@@ -28,14 +31,15 @@ INCLUDE (LoaiGiaoDich, SoLuongThayDoi, MaNV, MaHD);
 GO
 
 -- 3. Index 3 (Tối ưu lọc hội viên đang có gói hiệu lực sắp hết hạn - KB10):
---    Filtered Covering Index chỉ đánh chỉ mục trên các gói N'Đang hiệu lực' để giảm kích thước B-Tree
+--    Filtered Covering Index chỉ đánh chỉ mục trên các gói N'Đang hiệu lực' để giảm kích thước B-Tree.
+--    INCLUDE đủ các cột mà sp_ThongKeHoiVienSapHetHan đọc (kể cả NgayBatDau) để không phát sinh Key Lookup.
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_DANG_KY_GOI_HoiVienSapHetHan' AND object_id = OBJECT_ID('dbo.DANG_KY_GOI'))
     DROP INDEX IX_DANG_KY_GOI_HoiVienSapHetHan ON dbo.DANG_KY_GOI;
 GO
 
 CREATE NONCLUSTERED INDEX IX_DANG_KY_GOI_HoiVienSapHetHan
 ON dbo.DANG_KY_GOI (TrangThai, NgayKetThuc)
-INCLUDE (MaHV, MaGoi, SoBuoiConLai)
+INCLUDE (MaHV, MaGoi, NgayBatDau, SoBuoiConLai)
 WHERE TrangThai = N'Đang hiệu lực';
 GO
 
@@ -162,6 +166,10 @@ BEGIN
             RETURN;
         END;
 
+        -- Các kiểm tra phụ thuộc dữ liệu (RBTV89, RBTV88) được đặt TRONG giao dịch để tránh tranh chấp
+        -- đồng thời (2 phiên cùng xuất kho cho 1 hóa đơn). Lỗi RAISERROR trong khối TRY sẽ nhảy sang CATCH và ROLLBACK.
+        BEGIN TRANSACTION;
+
         -- RBTV89 (Thẩm quyền nhân viên kho):
         -- Nhân viên thực hiện giao dịch (@MaNV) phải đang làm việc tại chính chi nhánh @MaCN phát sinh giao dịch
         IF NOT EXISTS (
@@ -202,12 +210,15 @@ BEGIN
                 RETURN;
             END;
 
-            -- Chống xuất kho trùng lặp nhiều lần cho cùng 1 sản phẩm trên cùng 1 hóa đơn
+            -- Chống xuất kho trùng lặp nhiều lần cho cùng 1 sản phẩm trên cùng 1 hóa đơn.
+            -- Lọc thêm MaCN để Seek trên IX_LICH_SU_KHO_TruyXuatLichSu (MaCN, MaSP, ...);
+            -- UPDLOCK + HOLDLOCK giữ khóa phạm vi đến hết giao dịch, phiên thứ 2 phải chờ và sẽ bị chặn.
             IF EXISTS (
                 SELECT 1
-                FROM dbo.LICH_SU_KHO
-                WHERE MaHD         = @MaHD
+                FROM dbo.LICH_SU_KHO WITH (UPDLOCK, HOLDLOCK)
+                WHERE MaCN         = @MaCN
                   AND MaSP         = @MaSP
+                  AND MaHD         = @MaHD
                   AND LoaiGiaoDich = N'Xuất'
             )
             BEGIN
@@ -215,8 +226,6 @@ BEGIN
                 RETURN;
             END;
         END;
-
-        BEGIN TRANSACTION;
 
         -- Chèn giao dịch vào LICH_SU_KHO (kích hoạt Trigger trg_CapNhatTonKho kiểm tra RBTV86 và cập nhật RBTV87)
         INSERT INTO dbo.LICH_SU_KHO (
@@ -316,7 +325,9 @@ BEGIN
         CASE WHEN tk.SoLuongTon <= tk.MucTonToiThieu THEN 0 ELSE 1 END ASC,
         tk.SoLuongTon ASC,
         tk.MaCN ASC,
-        tk.MaSP ASC;
+        tk.MaSP ASC
+    -- Điều kiện tùy chọn (@MaCN IS NULL OR ...) cần RECOMPILE để optimizer Seek theo MaCN trên Index 1
+    OPTION (RECOMPILE);
 END;
 GO
 
@@ -329,12 +340,22 @@ GO
 --      Tìm danh sách hội viên:
 --      * Có gói tập sẽ hết hạn trong vòng @SoNgayToi ngày tới
 --      * Hoặc hội viên đang có gói hiệu lực nhưng không có lượt CHECK_IN nào trong vòng @SoNgayKhongTap ngày gần nhất
+--      Tham số @CheDo: 0 = cả 2 nhóm (mặc định, đúng đặc tả KB10)
+--                      1 = chỉ nhóm gói sắp hết hạn (Seek đúng khoảng ngày trên Index 3)
+--                      2 = chỉ nhóm không đi tập @SoNgayKhongTap ngày
 CREATE OR ALTER PROCEDURE dbo.sp_ThongKeHoiVienSapHetHan
-    @SoNgayToi       INT = 15,
-    @SoNgayKhongTap  INT = 30
+    @SoNgayToi       INT     = 15,
+    @SoNgayKhongTap  INT     = 30,
+    @CheDo           TINYINT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    IF @CheDo NOT IN (0, 1, 2)
+    BEGIN
+        RAISERROR(N'Lỗi: @CheDo chỉ nhận 0 (cả 2 nhóm), 1 (sắp hết hạn) hoặc 2 (không đi tập).', 16, 1);
+        RETURN;
+    END;
 
     DECLARE @HomNay          DATE      = CAST(SYSDATETIME() AS DATE);
     DECLARE @MocHetHan       DATE      = DATEADD(DAY, @SoNgayToi, @HomNay);
@@ -353,6 +374,7 @@ BEGIN
         FROM dbo.DANG_KY_GOI dk
         WHERE dk.TrangThai = N'Đang hiệu lực'
           AND dk.NgayKetThuc >= @HomNay
+          AND (@CheDo <> 1 OR dk.NgayKetThuc <= @MocHetHan)
     ),
     CheckInGanNhat AS (
         -- Lấy thời điểm check-in hợp lệ gần nhất của từng hội viên
@@ -396,15 +418,17 @@ BEGIN
     LEFT JOIN  CheckInGanNhat ci    ON g.MaHV  = ci.MaHV
     WHERE hv.TrangThai = N'Hoạt động'
       AND (
-            g.NgayKetThuc <= @MocHetHan
-            OR ci.LanCheckInCuoi IS NULL
-            OR ci.LanCheckInCuoi < @MocKhongCheckIn
+            (@CheDo IN (0, 1) AND g.NgayKetThuc <= @MocHetHan)
+         OR (@CheDo IN (0, 2) AND (ci.LanCheckInCuoi IS NULL OR ci.LanCheckInCuoi < @MocKhongCheckIn))
           )
     ORDER BY
         CASE WHEN g.NgayKetThuc <= @MocHetHan THEN 0 ELSE 1 END ASC,
         g.SoNgayConLai ASC,
-        hv.MaHang DESC,
-        hv.MaHV ASC;
+        -- Ưu tiên hạng cao chăm sóc trước: Platinum -> Gold -> Silver
+        CASE hv.MaHang WHEN 'PLATINUM' THEN 0 WHEN 'GOLD' THEN 1 ELSE 2 END ASC,
+        hv.MaHV ASC
+    -- RECOMPILE để optimizer thấy giá trị @CheDo / mốc ngày và chọn Seek đúng khoảng trên Index 3
+    OPTION (RECOMPILE);
 END;
 GO
 
@@ -466,9 +490,17 @@ SET STATISTICS TIME ON;
 SET STATISTICS IO ON;
 GO
 
--- 1. Kiểm thử KB09 - Báo cáo tồn kho & Cảnh báo sản phẩm dưới mức tồn tối thiểu:
+-- 1. Kiểm thử KB09 - Báo cáo tồn kho & Cảnh báo sản phẩm dưới mức tồn tối thiểu (Index 1):
 PRINT N'--- [TEST 1] Báo cáo các sản phẩm dưới mức tồn tối thiểu tại CN001 ---';
 EXEC dbo.sp_BaoCaoTonKho @MaCN = 'CN001', @ChiBaoCaoDuoiDinhMuc = 1;
+GO
+
+-- 1b. Kiểm thử KB09 - Truy xuất lịch sử xuất/nhập kho theo chi nhánh, sản phẩm, thời gian (Index 2):
+PRINT N'--- [TEST 1b] 50 giao dịch kho gần nhất của SP001 tại CN001 ---';
+SELECT TOP 50 MaCN, MaSP, ThoiGian, LoaiGiaoDich, SoLuongThayDoi, MaNV, MaHD
+FROM dbo.LICH_SU_KHO
+WHERE MaCN = 'CN001' AND MaSP = 'SP001'
+ORDER BY ThoiGian DESC;
 GO
 
 -- 2. Kiểm thử KB09 - Giao dịch Nhập kho hợp lệ (MaNV = 181 là Nhân viên bán hàng tại CN001):
@@ -517,14 +549,53 @@ BEGIN CATCH
 END CATCH;
 GO
 
+-- 4b. Kiểm thử RBTV88 - Xuất kho theo hóa đơn #40001 (CN005, SP011, SL = 1, NV 185) nhưng sai số lượng:
+PRINT N'--- [TEST 4b] Kiểm thử RBTV88: Xuất 2 sản phẩm trong khi hóa đơn #40001 chỉ bán 1 ---';
+BEGIN TRY
+    EXEC dbo.sp_GiaoDichKho
+        @MaCN           = 'CN005',
+        @MaSP           = 'SP011',
+        @MaNV           = 185,
+        @LoaiGiaoDich   = N'Xuất',
+        @SoLuongThayDoi = -2,
+        @MaHD           = 40001,
+        @GhiChu         = N'Test chặn xuất sai số lượng RBTV88';
+END TRY
+BEGIN CATCH
+    PRINT N'-> [PASS RBTV88] Đã chặn xuất kho lệch hóa đơn: ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
+-- 4c. Kiểm thử RBTV88 - Xuất kho lặp lại cho hóa đơn #40001 (đã xuất sẵn trong dữ liệu mẫu):
+PRINT N'--- [TEST 4c] Kiểm thử RBTV88: Xuất kho trùng lần 2 cho hóa đơn #40001 ---';
+BEGIN TRY
+    EXEC dbo.sp_GiaoDichKho
+        @MaCN           = 'CN005',
+        @MaSP           = 'SP011',
+        @MaNV           = 185,
+        @LoaiGiaoDich   = N'Xuất',
+        @SoLuongThayDoi = -1,
+        @MaHD           = 40001,
+        @GhiChu         = N'Test chặn xuất trùng RBTV88';
+END TRY
+BEGIN CATCH
+    PRINT N'-> [PASS RBTV88] Đã chặn xuất kho trùng hóa đơn: ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
 -- 5. Kiểm thử KB10 - Thống kê phân bổ hạng hội viên (Silver / Gold / Platinum):
 PRINT N'--- [TEST 5] Thống kê tỷ lệ phân bổ hạng hội viên toàn hệ thống ---';
 EXEC dbo.sp_ThongKePhanBoHangHoiVien;
 GO
 
--- 6. Kiểm thử KB10 - Thống kê hội viên sắp hết hạn gói tập trong 15 ngày tới (Sử dụng Filtered Index):
+-- 6. Kiểm thử KB10 - Chỉ nhóm hội viên có gói sắp hết hạn trong 15 ngày tới (Seek trên Filtered Index 3, dùng để đo Trước/Sau Index):
 PRINT N'--- [TEST 6] Danh sách hội viên sắp hết hạn gói tập trong 15 ngày tới ---';
-EXEC dbo.sp_ThongKeHoiVienSapHetHan @SoNgayToi = 15, @SoNgayKhongTap = 30;
+EXEC dbo.sp_ThongKeHoiVienSapHetHan @SoNgayToi = 15, @SoNgayKhongTap = 30, @CheDo = 1;
+GO
+
+-- 6b. Kiểm thử KB10 - Danh sách CSKH đầy đủ (sắp hết hạn HOẶC không check-in 30 ngày):
+PRINT N'--- [TEST 6b] Danh sách CSKH đầy đủ (cả 2 nhóm) ---';
+EXEC dbo.sp_ThongKeHoiVienSapHetHan @SoNgayToi = 15, @SoNgayKhongTap = 30, @CheDo = 0;
 GO
 
 SET STATISTICS TIME OFF;
