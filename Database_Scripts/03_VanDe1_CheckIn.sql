@@ -13,7 +13,7 @@ GO
    MÔ TẢ       :
      - Thiết kế Index tối ưu xác thực vào cổng (DANG_KY_GOI, CHI_NHANH_DICH_VU, CHECK_IN)
      - KHÔNG cài Trigger trên bảng CHECK_IN để tối đa hóa thông lượng INSERT
-     - Cài đặt KB01: sp_XuLyCheckIn (RBTV99, RBTV20-69) & sp_XuLyCheckOut (RBTV52)
+     - Cài đặt KB01: sp_XuLyCheckIn (RBTV99, RBTV100, RBTV69-72) & sp_XuLyCheckOut (RBTV52)
      - Ghi chú RBTV26 & RBTV52: Đã được cài đặt sẵn trong 01_Create_Schema.sql
 ============================================================================ */
 
@@ -21,7 +21,7 @@ GO
 -- PHẦN 1: PARTITION & INDEX
 -- ============================================================================
 
--- 1. Index 1 (Tối ưu xác thực vào cổng < 50ms - RBTV71):
+-- 1. Index 1 (Tối ưu xác thực vào cổng < 50ms - RBTV69):
 --    Filtered Covering Index chỉ lập chỉ mục cho các đăng ký gói đang hiệu lực,
 --    loại bỏ hoàn toàn các gói Hết hạn / Đã hủy / Tạm dừng khỏi cây B-Tree.
 IF EXISTS (
@@ -79,7 +79,7 @@ GO
 --   TUYỆT ĐỐI KHÔNG cài Trigger trên bảng CHECK_IN nhằm tối đa hóa thông lượng ghi
 --   (INSERT) trong khung giờ cao điểm (17:00 - 20:00, > 10.000 lượt), tránh giữ khóa
 --   (Lock) lâu trên trang dữ liệu làm vượt ngưỡng < 50ms.
---   Toàn bộ 5 RBTV động (RBTV99, RBTV20, RBTV71, RBTV70, RBTV71) được xử lý tập
+--   Toàn bộ 5 RBTV động (RBTV99, RBTV100, RBTV69, RBTV70, RBTV71, RBTV72) được xử lý tập
 --   trung trong Stored Procedure sp_XuLyCheckIn.
 
 
@@ -94,7 +94,7 @@ GO
 --        @MaCN         : Mã chi nhánh đặt cổng kiểm soát
 --        @MaThietBi    : Mã thiết bị/cửa kiểm soát (tùy chọn)
 --        @ThoiGianQuet : Thời điểm quét thẻ (mặc định SYSDATETIME())
---      Kiểm tra RBTV20, RBTV71, RBTV70, RBTV99, RBTV71; luôn ghi log vào CHECK_IN
+--      Kiểm tra RBTV100, RBTV69, RBTV70, RBTV71, RBTV72, RBTV99; luôn ghi log vào CHECK_IN
 --      (trừ trường hợp MaHV/MaCN không tồn tại vì vi phạm khóa ngoại FK).
 --      Kiểm soát đồng thời RBTV99 bằng Transaction ngắn + UPDLOCK, HOLDLOCK.
 -- ----------------------------------------------------------------------------
@@ -156,7 +156,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- Bước 1: Kiểm tra tồn tại & trạng thái Hội viên (RBTV20) với HOLDLOCK trong transaction
+        -- Bước 1: Kiểm tra tồn tại & trạng thái Hội viên (RBTV100) với HOLDLOCK trong transaction
         SELECT
             @HoTenHV      = HoTen,
             @TrangThaiHV  = TrangThai,
@@ -182,7 +182,7 @@ BEGIN
             RETURN;
         END;
 
-        -- Bước 2: Kiểm tra tồn tại & trạng thái Chi nhánh (RBTV70, RBTV71) với HOLDLOCK trong transaction
+        -- Bước 2: Kiểm tra tồn tại & trạng thái Chi nhánh (RBTV100, RBTV71) với HOLDLOCK trong transaction
         SELECT
             @TenCN       = TenCN,
             @TrangThaiCN = TrangThai,
@@ -249,7 +249,7 @@ BEGIN
             END
             ELSE
             BEGIN
-                -- Bước 8 & 9: Kiểm tra RBTV71 (gói Gym/Yoga hiệu lực) & RBTV70 (chi nhánh cung cấp dịch vụ)
+                -- Bước 8 & 9: Kiểm tra RBTV69 (gói Gym/Yoga hiệu lực) & RBTV70 (chi nhánh cung cấp dịch vụ)
                 --             Giữ HOLDLOCK bảo đảm hiệu lực gói/dịch vụ ổn định cho tới khi INSERT hoàn tất
                 DECLARE @CoGoiHopLe BIT = 0;
                 DECLARE @CoDichVuCN BIT = 0;

@@ -334,7 +334,7 @@ GO
 
 /* ============================================================================
    PHẦN 2: CÀI ĐẶT TOÀN BỘ RBTV TĨNH (UNIQUE & CHECK) THEO BÁO CÁO ĐỢT 1
-   Tổng cộng: 56 ràng buộc (8 UNIQUE / Filtered Index + 48 CHECK)
+   Tổng cộng: 63 ràng buộc tĩnh (8 UNIQUE / Filtered Index + 55 CHECK)
 ============================================================================ */
 
 /* --- 2.1. NHÓM RÀNG BUỘC DUY NHẤT (UNIQUE / FILTERED INDEX) --- */
@@ -532,7 +532,7 @@ GO
 
 -- 38. RBTV38: Tồn kho không âm và mức tồn tối thiểu dương
 ALTER TABLE TON_KHO
-ADD CONSTRAINT CK_TONKHO_SoLuong_RBTV38 CHECK (SoLuongTon >= 0 AND MucTonToiThieu > 0);
+ADD CONSTRAINT CK_TONKHO_SoLuong_RBTV38 CHECK (SoLuongTon >= 0 AND MucTonToiThieu >= 0);
 GO
 
 -- 39. RBTV39: Loại giao dịch kho
@@ -560,123 +560,123 @@ ALTER TABLE LICH_SU_HANG
 ADD CONSTRAINT CK_LSH_ChiTieu_Nam_RBTV42 CHECK (TongChiTieu >= 0 AND NamXetHang <= YEAR(GETDATE()));
 GO
 
--- 44. RBTV43: Giờ mở cửa trước giờ đóng cửa
+-- 44. RBTV46: Giờ mở cửa trước giờ đóng cửa
 ALTER TABLE CHI_NHANH
-ADD CONSTRAINT CK_CHINHANH_GioHoatDong_RBTV43 CHECK (GioMoCua < GioDongCua);
+ADD CONSTRAINT CK_CHINHANH_GioHoatDong_RBTV46 CHECK (GioMoCua < GioDongCua);
 GO
 
--- 45. RBTV44: Ngày kết thúc cung cấp dịch vụ không trước ngày bắt đầu
+-- 45. RBTV47: Ngày kết thúc cung cấp dịch vụ không trước ngày bắt đầu
 ALTER TABLE CHI_NHANH_DICH_VU
-ADD CONSTRAINT CK_CNDV_ThoiGian_RBTV44 CHECK (NgayKetThuc IS NULL OR NgayKetThuc >= NgayBatDau);
+ADD CONSTRAINT CK_CNDV_ThoiGian_RBTV47 CHECK (NgayKetThuc IS NULL OR NgayKetThuc >= NgayBatDau);
 GO
 
--- 46. RBTV45: Ngày sinh trước ngày đăng ký hội viên
+-- 46. RBTV48: Ngày sinh trước ngày đăng ký hội viên
 ALTER TABLE HOI_VIEN
-ADD CONSTRAINT CK_HOIVIEN_NgaySinh_RBTV45 CHECK (NgaySinh IS NULL OR NgaySinh < CAST(NgayDangKy AS DATE));
+ADD CONSTRAINT CK_HOIVIEN_NgaySinh_RBTV48 CHECK (NgaySinh IS NULL OR NgaySinh < CAST(NgayDangKy AS DATE));
 GO
 
--- 47. RBTV46: Chỉ gói PT mới có số buổi PT
+-- 47. RBTV49: Chỉ gói PT mới có số buổi PT
 ALTER TABLE GOI_DICH_VU
-ADD CONSTRAINT CK_GOIDV_PT_RBTV46 CHECK (
+ADD CONSTRAINT CK_GOIDV_PT_RBTV49 CHECK (
     (LoaiGoi = N'PT' AND SoBuoiPT IS NOT NULL) OR
     (LoaiGoi <> N'PT' AND SoBuoiPT IS NULL)
 );
 GO
 
--- 48. RBTV47: Gói Gym và Yoga phải có thời hạn
+-- 48. RBTV50: Gói Gym và Yoga phải có thời hạn
 ALTER TABLE GOI_DICH_VU
-ADD CONSTRAINT CK_GOIDV_ThoiHan_RBTV47 CHECK (
+ADD CONSTRAINT CK_GOIDV_ThoiHan_RBTV50 CHECK (
     (LoaiGoi NOT IN (N'Gym', N'Yoga') OR ThoiHanThang IS NOT NULL) AND
     (ThoiHanThang IS NULL OR ThoiHanThang > 0)
 );
 GO
 
--- 49. RBTV48: Ngày kết thúc đăng ký gói không trước ngày bắt đầu
+-- 49. RBTV51: Ngày kết thúc đăng ký gói không trước ngày bắt đầu
 ALTER TABLE DANG_KY_GOI
-ADD CONSTRAINT CK_DKGOI_ThoiGian_RBTV48 CHECK (NgayKetThuc >= NgayBatDau);
+ADD CONSTRAINT CK_DKGOI_ThoiGian_RBTV51 CHECK (NgayKetThuc >= NgayBatDau);
 GO
 
--- 50. RBTV49: Thời gian ra không trước thời gian vào
+-- 50. RBTV52: Thời gian ra không trước thời gian vào
 ALTER TABLE CHECK_IN
-ADD CONSTRAINT CK_CHECKIN_ThoiGian_RBTV49 CHECK (ThoiGianRa IS NULL OR ThoiGianRa >= ThoiGianVao);
+ADD CONSTRAINT CK_CHECKIN_ThoiGian_RBTV52 CHECK (ThoiGianRa IS NULL OR ThoiGianRa >= ThoiGianVao);
 GO
 
--- 51. RBTV50: Thời điểm kết thúc lịch PT sau thời điểm bắt đầu
+-- 51. RBTV53: Thời điểm kết thúc lịch PT sau thời điểm bắt đầu
 ALTER TABLE LICH_HEN_PT
-ADD CONSTRAINT CK_LICHHEN_ThoiGian_RBTV50 CHECK (ThoiGianKetThuc > ThoiGianBatDau);
+ADD CONSTRAINT CK_LICHHEN_ThoiGian_RBTV53 CHECK (ThoiGianKetThuc > ThoiGianBatDau);
 GO
 
--- 52. RBTV51: Thành tiền hóa đơn bằng tổng tiền trừ giảm giá
+-- 52. RBTV54: Thành tiền hóa đơn bằng tổng tiền trừ giảm giá
 ALTER TABLE HOA_DON
-ADD CONSTRAINT CK_HOADON_ThanhTien_RBTV51 CHECK (ThanhTien = TongTien - GiamGia);
+ADD CONSTRAINT CK_HOADON_ThanhTien_RBTV54 CHECK (ThanhTien = TongTien - GiamGia);
 GO
 
--- 53. RBTV52: Giảm giá không vượt tổng tiền
+-- 53. RBTV55: Giảm giá không vượt tổng tiền
 ALTER TABLE HOA_DON
-ADD CONSTRAINT CK_HOADON_GiamGia_RBTV52 CHECK (GiamGia <= TongTien);
+ADD CONSTRAINT CK_HOADON_GiamGia_RBTV55 CHECK (GiamGia <= TongTien);
 GO
 
--- 54. RBTV53: Mỗi dòng chi tiết bán đúng một gói hoặc đúng một sản phẩm
+-- 54. RBTV56: Mỗi dòng chi tiết bán đúng một gói hoặc đúng một sản phẩm
 ALTER TABLE CHI_TIET_HOA_DON
-ADD CONSTRAINT CK_CTHD_LoaiHang_RBTV53 CHECK (
+ADD CONSTRAINT CK_CTHD_LoaiHang_RBTV56 CHECK (
     (MaGoi IS NOT NULL AND MaSP IS NULL) OR
     (MaGoi IS NULL AND MaSP IS NOT NULL)
 );
 GO
 
--- 55. RBTV54: Thành tiền dòng chi tiết bằng số lượng nhân đơn giá
+-- 55. RBTV57: Thành tiền dòng chi tiết bằng số lượng nhân đơn giá
 ALTER TABLE CHI_TIET_HOA_DON
-ADD CONSTRAINT CK_CTHD_ThanhTien_RBTV54 CHECK (ThanhTien = SoLuong * DonGia);
+ADD CONSTRAINT CK_CTHD_ThanhTien_RBTV57 CHECK (ThanhTien = SoLuong * DonGia);
 GO
 
--- 56. RBTV55: Thanh toán VNPay hoặc thẻ phải có mã giao dịch ngoài
+-- 56. RBTV58: Thanh toán VNPay hoặc thẻ phải có mã giao dịch ngoài
 ALTER TABLE THANH_TOAN
-ADD CONSTRAINT CK_THANHTOAN_MaGDNgoai_RBTV55 CHECK (HinhThucTT NOT IN (N'VNPay', N'Thẻ') OR MaGiaoDichNgoai IS NOT NULL);
+ADD CONSTRAINT CK_THANHTOAN_MaGDNgoai_RBTV58 CHECK (HinhThucTT NOT IN (N'VNPay', N'Thẻ') OR MaGiaoDichNgoai IS NOT NULL);
 GO
 
--- 57. RBTV56: Dấu của số lượng thay đổi theo loại giao dịch kho
+-- 57. RBTV59: Dấu của số lượng thay đổi theo loại giao dịch kho
 ALTER TABLE LICH_SU_KHO
-ADD CONSTRAINT CK_LSKHO_DauSoLuong_RBTV56 CHECK (
+ADD CONSTRAINT CK_LSKHO_DauSoLuong_RBTV59 CHECK (
     (LoaiGiaoDich = N'Nhập' AND SoLuongThayDoi > 0) OR
     (LoaiGiaoDich = N'Xuất' AND SoLuongThayDoi < 0) OR
     (LoaiGiaoDich = N'Điều chỉnh' AND SoLuongThayDoi <> 0)
 );
 GO
 
--- 58. RBTV57: Hóa đơn gắn với giao dịch kho
+-- 58. RBTV60: Hóa đơn gắn với giao dịch kho
 ALTER TABLE LICH_SU_KHO
-ADD CONSTRAINT CK_LSKHO_MaHD_RBTV57 CHECK (LoaiGiaoDich NOT IN (N'Nhập', N'Điều chỉnh') OR MaHD IS NULL);
+ADD CONSTRAINT CK_LSKHO_MaHD_RBTV60 CHECK (LoaiGiaoDich NOT IN (N'Nhập', N'Điều chỉnh') OR MaHD IS NULL);
 GO
 
--- 59. RBTV58: Dấu của số điểm theo loại giao dịch điểm
+-- 59. RBTV61: Dấu của số điểm theo loại giao dịch điểm
 ALTER TABLE LICH_SU_DIEM
-ADD CONSTRAINT CK_LSD_DauDiem_RBTV58 CHECK (
+ADD CONSTRAINT CK_LSD_DauDiem_RBTV61 CHECK (
     (LoaiGiaoDich = N'Cộng' AND SoDiem > 0 AND MaHD IS NOT NULL) OR
     (LoaiGiaoDich = N'Trừ' AND SoDiem < 0)
 );
 GO
 
--- 60. RBTV59: Ngày kết thúc công tác không trước ngày bắt đầu
+-- 60. RBTV62: Ngày kết thúc công tác không trước ngày bắt đầu
 ALTER TABLE LICH_SU_CONG_TAC
-ADD CONSTRAINT CK_LSCT_ThoiGian_RBTV59 CHECK (NgayKetThuc IS NULL OR NgayKetThuc >= NgayBatDau);
+ADD CONSTRAINT CK_LSCT_ThoiGian_RBTV62 CHECK (NgayKetThuc IS NULL OR NgayKetThuc >= NgayBatDau);
 GO
 
 
 /* --- 2.3. CÁC RÀNG BUỘC MIỀN GIÁ TRỊ BỔ SUNG (CHO CÁC CỘT TRẠNG THÁI/TỔNG HỢP) --- */
 
--- 61. Bổ sung miền giá trị cho các cột tổng hợp trên HOI_VIEN
+-- 61. RBTV43: Tổng chi tiêu năm và điểm tích lũy của hội viên không âm
 ALTER TABLE HOI_VIEN
-ADD CONSTRAINT CK_HOIVIEN_ChiTieu_Diem CHECK (TongChiTieuNam >= 0 AND DiemTichLuy >= 0);
+ADD CONSTRAINT CK_HOIVIEN_ChiTieu_Diem_RBTV43 CHECK (TongChiTieuNam >= 0 AND DiemTichLuy >= 0);
 GO
 
--- 62. Bổ sung miền giá trị trạng thái kinh doanh trên GOI_DICH_VU
+-- 62. RBTV44: Trạng thái kinh doanh của gói dịch vụ
 ALTER TABLE GOI_DICH_VU
-ADD CONSTRAINT CK_GOIDV_TrangThai CHECK (TrangThai IN (N'Đang kinh doanh', N'Ngừng kinh doanh'));
+ADD CONSTRAINT CK_GOIDV_TrangThai_RBTV44 CHECK (TrangThai IN (N'Đang kinh doanh', N'Ngừng kinh doanh'));
 GO
 
--- 63. Bổ sung miền giá trị chức vụ trên NHAN_VIEN
+-- 63. RBTV45: Chức vụ hợp lệ của nhân viên
 ALTER TABLE NHAN_VIEN
-ADD CONSTRAINT CK_NHANVIEN_ChucVu CHECK (ChucVu IN (N'HLV', N'Lễ tân', N'Quản lý chi nhánh', N'Nhân viên bán hàng'));
+ADD CONSTRAINT CK_NHANVIEN_ChucVu_RBTV45 CHECK (ChucVu IN (N'HLV', N'Lễ tân', N'Quản lý chi nhánh', N'Nhân viên bán hàng'));
 GO
 
 

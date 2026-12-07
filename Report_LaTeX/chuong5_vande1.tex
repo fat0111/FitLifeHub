@@ -11,7 +11,7 @@ Tại chuỗi 12 chi nhánh FitLife Hub, khung giờ cao điểm từ 17:00 đ�
     \item \textbf{Phân chia Ràng buộc Toàn vẹn (RBTV):}
     \begin{itemize}
         \item \textit{Ràng buộc tĩnh có sẵn (\texttt{01\_Create\_Schema.sql}):} \texttt{RBTV26} (\texttt{KetQuaXacThuc} $\in \{\text{Hợp lệ}, \text{Từ chối}\}$) và \texttt{RBTV52} (\texttt{ThoiGianRa IS NULL OR ThoiGianRa >= ThoiGianVao}).
-        \item \textit{Ràng buộc động cài đặt trong Stored Procedure (5 ràng buộc):} \texttt{RBTV99} (tối đa 1 lượt check-in hợp lệ đang mở \texttt{ThoiGianRa IS NULL}); \texttt{RBTV20} (hội viên tồn tại và \texttt{TrangThai = N'Hoạt động'}); \texttt{RBTV71} (có ít nhất 1 gói loại \texttt{Gym} hoặc \texttt{Yoga} trong \texttt{DANG\_KY\_GOI} đang hiệu lực tại ngày quét); \texttt{RBTV70} (chi nhánh đang \texttt{Hoạt động} và có cung cấp dịch vụ tương ứng trên \texttt{CHI\_NHANH\_DICH\_VU} và \texttt{DICH\_VU}); \texttt{RBTV71} (\texttt{ThoiGianVao >= HOI\_VIEN.NgayDangKy} và giờ quét nằm trong \texttt{[GioMoCua, GioDongCua]}). Trường hợp không đạt điều kiện gói/giờ/dịch vụ, hệ thống vẫn ghi nhận 1 dòng log vào \texttt{CHECK\_IN} với \texttt{KetQuaXacThuc = N'Từ chối'} và trả về lý do chi tiết.
+        \item \textit{Ràng buộc động cài đặt trong Stored Procedure (6 ràng buộc):} \texttt{RBTV99} (tối đa 1 lượt check-in hợp lệ đang mở \texttt{ThoiGianRa IS NULL}); \texttt{RBTV100} (hội viên và chi nhánh đều đang ở trạng thái \texttt{Hoạt động}); \texttt{RBTV69} (có ít nhất 1 gói loại \texttt{Gym} hoặc \texttt{Yoga} trong \texttt{DANG\_KY\_GOI} đang hiệu lực tại ngày quét); \texttt{RBTV70} (chi nhánh có cung cấp dịch vụ tương ứng trên \texttt{CHI\_NHANH\_DICH\_VU} và \texttt{DICH\_VU}); \texttt{RBTV71} (giờ quét nằm trong khung \texttt{[GioMoCua, GioDongCua]}); và \texttt{RBTV72} (\texttt{ThoiGianVao >= HOI\_VIEN.NgayDangKy}). Trường hợp không đạt điều kiện gói/giờ/dịch vụ, hệ thống vẫn ghi nhận 1 dòng log vào \texttt{CHECK\_IN} với \texttt{KetQuaXacThuc = N'Từ chối'} và trả về lý do chi tiết.
     \end{itemize}
 \end{itemize}
 
@@ -33,12 +33,10 @@ VALUES (@QuetLuc, NULL, @MaThietBi, @KetQuaXacThuc, @MaHV, @MaCN);
 \end{small}
 
 \subsubsection{Mẫu phân tích truy vấn và nhận xét điểm nghẽn trước tối ưu}
-Trước khi tối ưu vật lý, lược đồ khởi tạo chỉ có khóa chính \texttt{PK\_CHECK\_IN} (\texttt{NONCLUSTERED} trên \texttt{MaCheckIn}), không có chỉ mục phụ trên \texttt{CHECK\_IN(MaHV)}, \texttt{DANG\_KY\_GOI(MaHV, ...)} và \texttt{CHI\_NHANH\_DICH\_VU(MaCN, MaDV, ...)}. Bảng~\ref{tab:tv1_kb01_analysis} phân tích chi tiết các thuộc tính truy vấn của KB01.
+Trước khi tối ưu vật lý, lược đồ khởi tạo chỉ có khóa chính \texttt{PK\_CHECK\_IN} (\texttt{NONCLUSTERED} trên \texttt{MaCheckIn}), không có chỉ mục phụ trên \texttt{CHECK\_IN(MaHV)}, \texttt{DANG\_KY\_GOI(MaHV, ...)} và \texttt{CHI\_NHANH\_DICH\_VU(MaCN, MaDV, ...)}. Bảng dưới đây phân tích chi tiết các thuộc tính truy vấn của KB01.
 
 \begin{table}[htbp]
 \centering
-\caption{Mẫu phân tích truy vấn KB01 (Check-in / Check-out)}
-\label{tab:tv1_kb01_analysis}
 \small
 \begin{tabularx}{\textwidth}{| C{2.6cm} | C{3.4cm} | C{3.0cm} | Y |}
 \hline
@@ -55,14 +53,16 @@ Trước khi tối ưu vật lý, lược đồ khởi tạo chỉ có khóa ch�
 \texttt{CHI\_NHANH\_DICH\_VU} & \texttt{MaCN}, \texttt{MaDV}, \texttt{NgayBatDau}, \texttt{NgayKetThuc} & 60 dòng & Clustered Index Seek theo \texttt{(MaCN, MaDV)}, 2 logical reads (tăng theo số lượng dịch vụ mở rộng). \\
 \hline
 \end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB01 (Check-in / Check-out)}
 \end{table}
 
-\textbf{Nhận xét điểm nghẽn:} Chỉ riêng bước kiểm tra điều kiện trước khi ghi của KB01 trên tập dữ liệu thử nghiệm \texttt{FitLifeHub\_Dev} đã tiêu tốn tổng cộng \textbf{1.773 logical reads} (gồm 1.459 trang \texttt{CHECK\_IN}, 303 trang \texttt{DANG\_KY\_GOI}, 3 trang \texttt{HOI\_VIEN}, 2 trang \texttt{CHI\_NHANH}, 2 trang \texttt{GOI\_DICH\_VU}, 2 trang \texttt{DICH\_VU} và 2 trang \texttt{CHI\_NHANH\_DICH\_VU}) với \textbf{Estimated Subtree Cost = 2,1999} (CPU 15 ms, elapsed 31 ms khi chạy đơn lẻ chưa tính tranh chấp khóa). Khi 10.000 lượt quét thẻ diễn ra đồng thời trong khung giờ cao điểm, thao tác \texttt{Table Scan} trên heap \texttt{CHECK\_IN} kết hợp với \texttt{Clustered Index Scan} trên \texttt{DANG\_KY\_GOI} sẽ làm nghẽn băng thông I/O và gây tranh chấp khóa đọc/ghi vượt xa ngưỡng 50 ms.
+\textbf{Nhận xét điểm nghẽn:} Chỉ riêng bước kiểm tra điều kiện trước khi ghi của KB01 trên bản sao CSDL thử nghiệm \texttt{FitLifeHub\_Dev} (tạo từ cùng bộ script \texttt{01\_Create\_Schema.sql} và \texttt{02\_Seed\_Data.sql} của \texttt{FitLifeHub} để chạy kiểm thử cô lập) đã tiêu tốn tổng cộng \textbf{1.773 logical reads} (gồm 1.459 trang \texttt{CHECK\_IN}, 303 trang \texttt{DANG\_KY\_GOI}, 3 trang \texttt{HOI\_VIEN}, 2 trang \texttt{CHI\_NHANH}, 2 trang \texttt{GOI\_DICH\_VU}, 2 trang \texttt{DICH\_VU} và 2 trang \texttt{CHI\_NHANH\_DICH\_VU}) với \textbf{Estimated Subtree Cost = 2,1999} (CPU 15 ms, elapsed 31 ms khi chạy đơn lẻ chưa tính tranh chấp khóa). Khi 10.000 lượt quét thẻ diễn ra đồng thời trong khung giờ cao điểm, thao tác \texttt{Table Scan} trên heap \texttt{CHECK\_IN} kết hợp với \texttt{Clustered Index Scan} trên \texttt{DANG\_KY\_GOI} sẽ làm nghẽn băng thông I/O và gây tranh chấp khóa đọc/ghi vượt xa ngưỡng 50 ms.
 
 \begin{center}
     \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_checkin_plan_before.png}
     \\[6pt]
-    \textit{Hình 5.1: Sơ đồ kế hoạch thực thi KB01 trước tối ưu (tổng hợp lại từ \texttt{ShowPlanXML} và \texttt{STATISTICS IO} trên tập 150.000 dòng \texttt{CHECK\_IN}, 75.000 dòng \texttt{DANG\_KY\_GOI}; không phải ảnh chụp trực tiếp từ SSMS).}
+    \textit{Sơ đồ kế hoạch thực thi KB01 trước tối ưu (tổng hợp lại từ \texttt{ShowPlanXML} và \texttt{STATISTICS IO} trên tập 150.000 dòng \texttt{CHECK\_IN}, 75.000 dòng \texttt{DANG\_KY\_GOI}; ghi chú: nhãn RBTV cũ trong ảnh \texttt{RBTV12, 66--69} tương ứng \texttt{RBTV99, 100, 69--72} ở Chương~4).}
 \end{center}
 
 \subsubsection{Đề xuất giải pháp chỉ mục bao phủ (Covering Index)}
@@ -74,13 +74,13 @@ Trước khi tối ưu vật lý, lược đồ khởi tạo chỉ có khóa ch�
 \end{enumerate}
 
 \textbf{Lý do kiến trúc không cài đặt Trigger trên bảng \texttt{CHECK\_IN} (0 Trigger):}
-Bảng \texttt{CHECK\_IN} có tần suất ghi (\texttt{INSERT}) cực lớn vào giờ cao điểm. Nếu cài đặt \texttt{AFTER INSERT Trigger} để kiểm tra \texttt{RBTV99}, \texttt{RBTV20}--\texttt{RBTV71}, SQL Server phải khởi tạo bảng ảo \texttt{inserted}, thực hiện các câu lệnh \texttt{JOIN} nhiều bảng ngay bên trong ngữ cảnh giao dịch ghi, kéo dài thời gian giữ khóa (\textit{Exclusive/Intent Lock}) trên trang dữ liệu và làm giảm mạnh thông lượng đồng thời. Thay vào đó, toàn bộ 5 ràng buộc động được kiểm tra theo nguyên tắc thất bại sớm (\textit{fail-fast}) ngay trong Stored Procedure \texttt{sp\_XuLyCheckIn} kết hợp kiểm soát giao dịch và phân cấp khóa chuẩn để ngăn chặn cả xung đột \texttt{RBTV99} lẫn khe hở TOCTOU.
+Bảng \texttt{CHECK\_IN} có tần suất ghi (\texttt{INSERT}) cực lớn vào giờ cao điểm. Nếu cài đặt \texttt{AFTER INSERT Trigger} để kiểm tra \texttt{RBTV99}, \texttt{RBTV100}, \texttt{RBTV69}--\texttt{RBTV72}, SQL Server phải khởi tạo bảng ảo \texttt{inserted}, thực hiện các câu lệnh \texttt{JOIN} nhiều bảng ngay bên trong ngữ cảnh giao dịch ghi, kéo dài thời gian giữ khóa (\textit{Exclusive/Intent Lock}) trên trang dữ liệu và làm giảm mạnh thông lượng đồng thời. Thay vào đó, toàn bộ các ràng buộc động được kiểm tra theo nguyên tắc thất bại sớm (\textit{fail-fast}) ngay trong Stored Procedure \texttt{sp\_XuLyCheckIn} kết hợp kiểm soát giao dịch và phân cấp khóa chuẩn để ngăn chặn cả xung đột \texttt{RBTV99} lẫn khe hở TOCTOU.
 
 \subsubsection{Cài đặt thủ tục lưu trữ sp\_XuLyCheckIn và sp\_XuLyCheckOut}
 Thủ tục \texttt{sp\_XuLyCheckIn} kiểm tra hợp lệ tham số đầu vào (\texttt{@MaHV > 0}, mã chi nhánh không rỗng), sau đó \textbf{mở \texttt{BEGIN TRANSACTION}} và khóa theo thứ tự cố định (\texttt{HOI\_VIEN} $\rightarrow$ \texttt{CHI\_NHANH} $\rightarrow$ \texttt{CHECK\_IN} $\rightarrow$ \texttt{DANG\_KY\_GOI}/\texttt{DICH\_VU}) để tránh \textit{deadlock} và chặn triệt để \textit{TOCTOU}:
 \begin{itemize}
     \item \textbf{Chống TOCTOU trên \texttt{HOI\_VIEN} và \texttt{CHI\_NHANH} bằng \texttt{WITH (HOLDLOCK)}:} Thay vì đọc ngoài transaction hoặc dùng \texttt{UPDLOCK} gây tuần tự hóa mọi hội viên trên cùng 1 dòng chi nhánh, câu lệnh đọc \texttt{HOI\_VIEN} và \texttt{CHI\_NHANH} sử dụng \texttt{WITH (HOLDLOCK)} (\textit{Shared Lock} giữ đến hết transaction). Nhờ vậy hàng nghìn hội viên tại cùng chi nhánh vẫn đọc song song mà không chặn nhau, nhưng bất kỳ lệnh \texttt{UPDATE TrangThai} nào trên hội viên hoặc chi nhánh đang kiểm tra đều phải đợi transaction check-in hoàn tất (và ngược lại, nếu lệnh \texttt{UPDATE} chạy trước thì check-in phải đợi \texttt{COMMIT} và đọc đúng trạng thái mới nhất để từ chối). Mọi nhánh không tìm thấy bản ghi đều gọi \texttt{ROLLBACK TRANSACTION} ngay trước khi thoát.
-    \item \textbf{Chống tranh chấp \texttt{RBTV99} và hoàn tất giao dịch:} Dùng \texttt{WITH (UPDLOCK, HOLDLOCK)} trên \texttt{IX\_CHECK\_IN\_DangMo} để tuần tự hóa 2 cổng quét cùng hội viên trong cùng mili-giây, gộp đọc \texttt{DANG\_KY\_GOI} (\texttt{WITH (HOLDLOCK)}) đúng 1 lần cho \texttt{RBTV71}--\texttt{RBTV70}, sau đó ghi log (kiểm tra \texttt{@@ROWCOUNT <> 1} và \texttt{SCOPE\_IDENTITY()}) rồi \texttt{COMMIT}. Thủ tục \texttt{sp\_XuLyCheckOut} tìm lượt mở qua \texttt{IX\_CHECK\_IN\_DangMo}, kiểm tra \texttt{RBTV52} và \texttt{UPDATE TOP (1)} kèm \texttt{ThoiGianVao} để tận dụng \textit{Partition Elimination}.
+    \item \textbf{Chống tranh chấp \texttt{RBTV99} và hoàn tất giao dịch:} Dùng \texttt{WITH (UPDLOCK, HOLDLOCK)} trên \texttt{IX\_CHECK\_IN\_DangMo} để tuần tự hóa 2 cổng quét cùng hội viên trong cùng mili-giây, gộp đọc \texttt{DANG\_KY\_GOI} (\texttt{WITH (HOLDLOCK)}) đúng 1 lần cho \texttt{RBTV69}--\texttt{RBTV70}, sau đó ghi log (kiểm tra \texttt{@@ROWCOUNT <> 1} và \texttt{SCOPE\_IDENTITY()}) rồi \texttt{COMMIT}. Thủ tục \texttt{sp\_XuLyCheckOut} tìm lượt mở qua \texttt{IX\_CHECK\_IN\_DangMo}, kiểm tra \texttt{RBTV52} và \texttt{UPDATE TOP (1)} kèm \texttt{ThoiGianVao} để tận dụng \textit{Partition Elimination}.
 \end{itemize}
 
 \begin{small}
@@ -105,15 +105,13 @@ Trên môi trường Windows/SQL Server, \texttt{SYSDATETIME()} cập nhật the
 
 \textbf{Kết quả kiểm thử chức năng, đồng thời (RBTV99) và chống TOCTOU:}
 \begin{itemize}
-    \item \texttt{RBTV20}, \texttt{RBTV71}, \texttt{RBTV70}, \texttt{RBTV71}, \texttt{RBTV52}: Đều được kiểm chứng đạt trên cả unit test và integration test thật trên \texttt{FitLifeHub\_Dev}.
+    \item \texttt{RBTV100}, \texttt{RBTV69}, \texttt{RBTV70}, \texttt{RBTV71}, \texttt{RBTV72}, \texttt{RBTV52}: Đều được kiểm chứng đạt trên cả unit test và integration test thật trên \texttt{FitLifeHub\_Dev}.
     \item \textbf{Kiểm thử đồng thời \texttt{RBTV99} (2 phiên dùng \texttt{threading.Barrier(2)}):} Đúng 1 phiên được phép \textbf{Hợp lệ}, phiên còn lại bị từ chối theo \texttt{RBTV99}.
-    \item \textbf{Kiểm thử đồng bộ hóa TOCTOU (trạng thái \texttt{HOI\_VIEN} và \texttt{CHI\_NHANH}):} Kiểm chứng thực tế bằng 2 kết nối đồng bộ qua hàng đợi khóa SQL Server (\texttt{sys.dm\_exec\_requests}). Khi Phiên B cập nhật \texttt{HOI\_VIEN = N'Ngưng'} (hoặc \texttt{CHI\_NHANH = N'Tạm ngưng'}) trước và giữ khóa \texttt{X}, Phiên A bị chặn đúng tại \texttt{HOLDLOCK} và ngay khi Phiên B \texttt{COMMIT}, Phiên A lập tức từ chối (\texttt{RBTV20}/\texttt{RBTV70}). Ngược lại, khi Phiên A đã vào kiểm tra bên trong transaction, Phiên B cố sửa trạng thái đều bị chặn (\texttt{LCK\_M\_X}) đến khi Phiên A \texttt{COMMIT} xong, loại bỏ hoàn toàn tình huống vừa đổi sang \texttt{Ngưng} vẫn ghi nhận \texttt{Hợp lệ}. Toàn bộ 22/22 test trong bộ kiểm thử mới đều \textbf{PASS}.
+    \item \textbf{Kiểm thử đồng bộ hóa TOCTOU (trạng thái \texttt{HOI\_VIEN} và \texttt{CHI\_NHANH}):} Kiểm chứng thực tế bằng 2 kết nối đồng bộ qua hàng đợi khóa SQL Server (\texttt{sys.dm\_exec\_requests}). Khi Phiên B cập nhật \texttt{HOI\_VIEN = N'Ngưng'} (hoặc \texttt{CHI\_NHANH = N'Tạm ngưng'}) trước và giữ khóa \texttt{X}, Phiên A bị chặn đúng tại \texttt{HOLDLOCK} và ngay khi Phiên B \texttt{COMMIT}, Phiên A lập tức từ chối (\texttt{RBTV100}). Ngược lại, khi Phiên A đã vào kiểm tra bên trong transaction, Phiên B cố sửa trạng thái đều bị chặn (\texttt{LCK\_M\_X}) đến khi Phiên A \texttt{COMMIT} xong, loại bỏ hoàn toàn tình huống vừa đổi sang \texttt{Ngưng} vẫn ghi nhận \texttt{Hợp lệ}. Toàn bộ 22/22 test trong bộ kiểm thử mới đều \textbf{PASS}.
 \end{itemize}
 
 \begin{table}[htbp]
 \centering
-\caption{Đối chiếu hiệu năng KB01 Trước và Sau tối ưu trên \texttt{FitLifeHub\_Dev} (N = 50 chu kỳ)}
-\label{tab:tv1_kb01_bench}
 \small
 \begin{tabularx}{\textwidth}{| Y | C{2.6cm} | C{4.2cm} | C{2.3cm} |}
 \hline
@@ -132,16 +130,18 @@ SQL Time \texttt{sp\_XuLyCheckOut} & --- & \textbf{Audit:} Avg 0,054 | Max 1,259
 Client Round-trip \texttt{sp\_XuLyCheckOut} & --- & \textbf{Audit:} Avg 2,269 | P95 3,466 | Max 4,708 ms. \textbf{Sau vá:} Avg 1,813 | Max 2,762 ms & \textbf{50/50 $<$ 50 ms} \\
 \hline
 \end{tabularx}
+\par\vspace{6pt}
+\textit{Đối chiếu hiệu năng KB01 Trước và Sau tối ưu trên \texttt{FitLifeHub\_Dev} (N = 50 chu kỳ)}
 \end{table}
 
 \begin{center}
     \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_checkin_plan_after.png}
     \\[6pt]
-    \textit{Hình 5.2: Sơ đồ kế hoạch thực thi KB01 sau tối ưu (tổng hợp lại từ \texttt{ShowPlanXML} sau vá \texttt{HOLDLOCK}, \texttt{STATISTICS IO} và benchmark \textit{N = 50} trên \texttt{FitLifeHub\_Dev}; không phải ảnh chụp trực tiếp từ SSMS).}
+    \textit{Sơ đồ kế hoạch thực thi KB01 sau tối ưu (tổng hợp lại từ \texttt{ShowPlanXML} sau vá \texttt{HOLDLOCK}, \texttt{STATISTICS IO} và benchmark \textit{N = 50} trên \texttt{FitLifeHub\_Dev}).}
 \end{center}
 
 \begin{center}
     \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_benchmark_comparison.png}
     \\[6pt]
-    \textit{Hình 5.3: Biểu đồ đối chiếu Logical Reads và Statement Subtree Cost giữa Trước và Sau tối ưu cho KB01, KB02, KB03.}
+    \textit{Biểu đồ đối chiếu Logical Reads và Statement Subtree Cost giữa Trước và Sau tối ưu cho KB01, KB02, KB03.}
 \end{center}

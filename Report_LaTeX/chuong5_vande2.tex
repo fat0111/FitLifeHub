@@ -50,10 +50,10 @@ Hàm thực hiện chuyển đổi mốc thời gian sang kiểu \texttt{DATE} v
 \textbf{2. Thủ tục lưu trữ \texttt{dbo.sp\_DatLichPT}:}
 Thủ tục nhận vào 6 tham số nghiệp vụ (\texttt{@MaHV}, \texttt{@MaNV}, \texttt{@MaCN}, \texttt{@MaDK}, \texttt{@ThoiGianBatDau}, \texttt{@ThoiGianKetThuc}) và 1 tham số tùy chọn \texttt{@WaitDelay} phục vụ mô phỏng giữ khóa khi kiểm thử đồng thời. Quy trình xử lý gồm 6 bước tuần tự trong một giao dịch:
 \begin{enumerate}
-    \item \textbf{Kiểm tra đầu vào và thời gian:} Chặn các tham số bị \texttt{NULL}; kiểm tra \texttt{@ThoiGianKetThuc > @ThoiGianBatDau} (\textbf{RBTV53}), thời điểm bắt đầu lớn hơn \texttt{SYSDATETIME()}, buổi tập cùng ngày và thời lượng từ 30 đến 180 phút.
-    \item \textbf{Kiểm tra hội viên và gói đăng ký (RBTV20, RBTV74--RBTV76):} Xác minh hội viên đang hoạt động; khóa dòng gói đăng ký trên \texttt{DANG\_KY\_GOI WITH (UPDLOCK, HOLDLOCK)}, kiểm tra quyền sở hữu, loại gói \textit{PT}, trạng thái hiệu lực, hạn sử dụng và đếm số lịch hẹn \textit{Đã đặt} (\texttt{@SoLichDangDat < @SoBuoiConLai}).
-    \item \textbf{Kiểm tra Huấn luyện viên (RBTV73, RBTV77):} Xác nhận nhân viên là \textit{HLV}, đang làm việc và công tác tại đúng chi nhánh \texttt{@MaCN} vào ngày hẹn thông qua hàm \texttt{dbo.fn\_LayChiNhanhHLV}.
-    \item \textbf{Kiểm tra chi nhánh và giờ mở cửa (RBTV78):} Xác nhận chi nhánh đang hoạt động, có cung cấp dịch vụ PT tại ngày hẹn và khung giờ tập nằm trong khoảng $[\text{GioMoCua}, \text{GioDongCua}]$.
+    \item \textbf{Kiểm tra đầu vào và thời gian (RBTV53, RBTV101):} Chặn các tham số bị \texttt{NULL}; kiểm tra \texttt{@ThoiGianKetThuc > @ThoiGianBatDau} (\textbf{RBTV53}), thời điểm bắt đầu lớn hơn \texttt{SYSDATETIME()}, buổi tập cùng ngày và thời lượng từ 30 đến 180 phút (\textbf{RBTV101}).
+    \item \textbf{Kiểm tra hội viên và gói đăng ký (RBTV102, RBTV74--RBTV76):} Xác minh hội viên đang hoạt động (\textbf{RBTV102}); khóa dòng gói đăng ký trên \texttt{DANG\_KY\_GOI WITH (UPDLOCK, HOLDLOCK)}, kiểm tra quyền sở hữu (\textbf{RBTV75}), loại gói \textit{PT} (\textbf{RBTV74}), trạng thái hiệu lực, hạn sử dụng và đếm số lịch hẹn \textit{Đã đặt} (\texttt{@SoLichDangDat < @SoBuoiConLai}, \textbf{RBTV76}).
+    \item \textbf{Kiểm tra Huấn luyện viên (RBTV73, RBTV77, RBTV102):} Xác nhận nhân viên là \textit{HLV} (\textbf{RBTV73}), đang làm việc (\textbf{RBTV102}) và công tác tại đúng chi nhánh \texttt{@MaCN} vào ngày hẹn thông qua hàm \texttt{dbo.fn\_LayChiNhanhHLV} (\textbf{RBTV77}).
+    \item \textbf{Kiểm tra chi nhánh và giờ mở cửa (RBTV78, RBTV102):} Xác nhận chi nhánh đang hoạt động (\textbf{RBTV102}), có cung cấp dịch vụ PT tại ngày hẹn và khung giờ tập nằm trong khoảng $[\text{GioMoCua}, \text{GioDongCua}]$ (\textbf{RBTV78}).
     \item \textbf{Chống Overbooking bằng Range Lock (RBTV07, RBTV08):} Kiểm tra giao nhau khung giờ với khóa \texttt{WITH (UPDLOCK, HOLDLOCK)} trên \texttt{LICH\_HEN\_PT} cho cả HLV và hội viên. Nếu có \texttt{@WaitDelay}, hệ thống thực hiện \texttt{WAITFOR DELAY} tại bước này trước khi ghi dữ liệu.
     \item \textbf{Ghi nhận và xử lý ngoại lệ:} Chèn bản ghi mới vào \texttt{LICH\_HEN\_PT} với trạng thái \textit{Đã đặt} và \texttt{COMMIT TRANSACTION}. Toàn bộ thông báo lỗi được chuẩn hóa bằng \texttt{RAISERROR(..., 16, 1)} đồng nhất với toàn hệ thống; khối \texttt{BEGIN CATCH} thực hiện \texttt{ROLLBACK TRANSACTION} và ném lại thông báo lỗi gốc (có chuẩn hóa \texttt{@ErrState = 1} nếu bằng 0).
 \end{enumerate}
@@ -86,7 +86,7 @@ Thử nghiệm sử dụng hai hội viên riêng biệt có sẵn trong dữ li
     \item \textbf{Phiên 2 (Session 2):} Thực thi \texttt{sp\_DatLichPT} ngay sau Phiên 1. Tại bước kiểm tra trùng lịch HLV, Phiên 2 lập tức rơi vào trạng thái chờ (\textit{Executing query... / Blocked}) do bị khóa phạm vi của Phiên 1 chặn lại.
     \item \textbf{Kết quả sau 5 giây:} Phiên 1 \texttt{COMMIT} thành công và trả về mã lịch mới kèm thông báo \textit{``Đặt lịch PT thành công''}. Ngay khi Phiên 1 nhả khóa, Phiên 2 tiếp tục thực thi, phát hiện khung giờ vừa được Phiên 1 ghi nhận và lập tức kích hoạt \texttt{ROLLBACK}, trả về thông báo lỗi:
     \begin{quote}
-    \texttt{Msg 50000: Lỗi RBTV07 (OVERBOOKING): Huấn luyện viên đã có lịch hẹn khác trong khung giờ này!}
+    \texttt{Msg 50000: Lỗi: Huấn luyện viên đã có lịch hẹn khác trong khung giờ này!}
     \end{quote}
 \end{itemize}
 

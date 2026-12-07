@@ -36,7 +36,7 @@ Giải pháp cho Vấn đề 5 được cài đặt hoàn chỉnh trong tệp \t
     \item \textbf{Trigger \texttt{trg\_DongBoCongTac} (\texttt{AFTER INSERT, UPDATE} trên \texttt{LICH\_SU\_CONG\_TAC}):} Giải quyết \textbf{RBTV81}. Khi có bản ghi công tác mới còn hiệu lực (\texttt{NgayKetThuc IS NULL}), Trigger sử dụng CTE kết hợp hàm cửa sổ \texttt{ROW\_NUMBER() OVER(PARTITION BY MaNV ORDER BY NgayBatDau DESC, MaLSCT DESC)} để lấy đợt công tác mới nhất và tự động đồng bộ \texttt{MaCNHienTai, ChucVu, LuongCoBan} sang bảng \texttt{NHAN\_VIEN}.
 \end{itemize}
 
-\subsubsection{Cài đặt Trigger và thủ tục lưu trữ sp\_HoanThanhBuoiPT, sp\_DieuChuyenNhanSu, sp\_TinhLuongHoaHongPT}
+\subsubsection{Cài đặt Trigger và thủ tục lưu trữ sp\_HoanThanhBuoiPT, sp\_DieuChuyenNhanSu, sp\_Tinh\-Luong\-Hoa\-HongPT}
 \textbf{1. Thủ tục \texttt{dbo.sp\_HoanThanhBuoiPT} (KB05):}
 Hoạt động ở mức cô lập \texttt{READ COMMITTED}. Thủ tục kiểm tra tham số không rỗng (\texttt{@MaLich}, \texttt{@SoBuoiSuDung > 0}), khóa dòng lịch hẹn bằng \texttt{WITH (UPDLOCK, ROWLOCK)} để kiểm tra trạng thái \textit{Đã đặt} (\textbf{RBTV79}) và thời điểm xác nhận $\ge \text{ThoiGianBatDau}$ (\textbf{RBTV80}). Sau đó thủ tục cập nhật \texttt{LICH\_HEN\_PT} sang \textit{Đã hoàn thành} và chèn bản ghi vào \texttt{LICH\_SU\_SU\_DUNG\_PT}, kích hoạt dây chuyền Trigger \texttt{trg\_SauKhiSuDungPT} trừ buổi tự động.
 

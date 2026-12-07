@@ -17,12 +17,10 @@ Trong vận hành thực tế, bảng \texttt{CHECK\_IN} ghi nhận toàn bộ l
 \end{itemize}
 
 \subsubsection{Mẫu phân tích truy vấn và nhận xét điểm nghẽn trước tối ưu}
-Bảng~\ref{tab:tv1_kb02_03_analysis} tổng hợp các thuộc tính lọc, kết nối và gom nhóm của KB02 và KB03 trên bảng \texttt{CHECK\_IN} trước khi áp dụng phân vùng và chỉ mục bao phủ.
+Bảng dưới đây tổng hợp các thuộc tính lọc, kết nối và gom nhóm của KB02 và KB03 trên bảng \texttt{CHECK\_IN} trước khi áp dụng phân vùng và chỉ mục bao phủ.
 
 \begin{table}[htbp]
 \centering
-\caption{Mẫu phân tích truy vấn KB02 và KB03 trước tối ưu}
-\label{tab:tv1_kb02_03_analysis}
 \small
 \begin{tabularx}{\textwidth}{| C{2.0cm} | C{3.8cm} | C{2.6cm} | Y |}
 \hline
@@ -33,6 +31,8 @@ Bảng~\ref{tab:tv1_kb02_03_analysis} tổng hợp các thuộc tính lọc, k�
 \textbf{KB03} & \texttt{MaCN} (hoặc toàn hệ thống), \texttt{ThoiGianVao} theo tháng/quý, \texttt{KetQuaXacThuc} & \texttt{GROUP BY} khung giờ & Thiếu Clustered Index trên \texttt{ThoiGianVao} và thiếu Partition $\rightarrow$ \textbf{Table Scan} toàn bộ 150.000 dòng (\textbf{1.459 logical reads}, Cost = 1,5074, Elapsed = 21--33 ms khi chỉ đếm lượt). \\
 \hline
 \end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB02 và KB03 trước tối ưu}
 \end{table}
 
 \subsubsection{Đề xuất giải pháp phân vùng theo thời gian (Table Partitioning) và chỉ mục}
@@ -51,7 +51,7 @@ Tạo Covering Index đồng bộ (\textit{partition-aligned}) \texttt{IX\_CHECK
 \begin{center}
     \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_partition_distribution.png}
     \\[6pt]
-    \textit{Hình 5.4: Phân bổ 150.130 dòng \texttt{CHECK\_IN} tại thời điểm kết xuất biểu đồ (150.000 dòng seed gốc P1--P34 và các lượt kiểm thử ban đầu ở P36) qua 42 phân vùng theo tháng truy xuất từ \texttt{sys.partitions}.}
+    \textit{Phân bổ 150.130 dòng \texttt{CHECK\_IN} tại thời điểm kết xuất biểu đồ (150.000 dòng seed gốc P1--P34 và các lượt kiểm thử ban đầu ở P36) qua 42 phân vùng theo tháng truy xuất từ \texttt{sys.partitions}.}
 \end{center}
 
 \subsubsection{Cài đặt thủ tục lưu trữ sp\_TraCuuCheckInTrongNgay và sp\_ThongKeTyLeLapDay}
@@ -88,12 +88,10 @@ ON ps_CheckIn_TheoThang (ThoiGianVao);
 \end{small}
 
 \subsubsection{Phân tích kết quả thực nghiệm và hiệu quả Partition Elimination}
-Kết quả trích xuất từ \texttt{SET STATISTICS XML ON}, \texttt{SET STATISTICS IO, TIME ON} và đo lặp 10 chu kỳ warm cache trên \texttt{FitLifeHub\_Dev} chứng minh hiệu quả \textit{Partition Elimination} kết hợp Covering Index (Bảng~\ref{tab:tv1_vande3_bench}). Để so sánh công bằng với truy vấn đếm gốc trước tối ưu, Bảng~\ref{tab:tv1_vande3_bench} tách rõ thời gian của \textbf{pha truy xuất bảng phân vùng \texttt{CHECK\_IN}} khỏi \textbf{tổng thời gian trọn thủ tục KB03} (vốn bao gồm thêm bước nội suy 496 hoặc 1.472 mốc giờ đồng thời trong \texttt{tempdb}).
+Kết quả trích xuất từ \texttt{SET STATISTICS XML ON}, \texttt{SET STATISTICS IO, TIME ON} và đo lặp 10 chu kỳ warm cache trên \texttt{FitLifeHub\_Dev} chứng minh hiệu quả \textit{Partition Elimination} kết hợp Covering Index (xem bảng đối chiếu bên dưới). Để so sánh công bằng với truy vấn đếm gốc trước tối ưu, bảng này tách rõ thời gian của \textbf{pha truy xuất bảng phân vùng \texttt{CHECK\_IN}} khỏi \textbf{tổng thời gian trọn thủ tục KB03} (vốn bao gồm thêm bước nội suy 496 hoặc 1.472 mốc giờ đồng thời trong \texttt{tempdb}).
 
 \begin{table}[htbp]
 \centering
-\caption{So sánh hiệu năng KB02 và KB03 Trước vs Sau Phân vùng \& Covering Index trên \texttt{FitLifeHub\_Dev}}
-\label{tab:tv1_vande3_bench}
 \small
 \begin{tabularx}{\textwidth}{| Y | C{1.5cm} | C{1.7cm} | C{1.9cm} | C{1.9cm} | C{3.4cm} |}
 \hline
@@ -106,6 +104,8 @@ Kết quả trích xuất từ \texttt{SET STATISTICS XML ON}, \texttt{SET STATI
 \textbf{KB03:} Toàn hệ thống 12 CN, Quý 3/2026 (12.687 lượt) & 1.459 & \textbf{110} (-92,46\%) & \textbf{3 / 42} (\texttt{P31..P33}) & 1,507 $\rightarrow$ \textbf{0,384} (-3,93x) & 33 ms (chỉ đếm) $\rightarrow$ \textbf{25,723 ms} đọc \texttt{CHECK\_IN} (trọn SP 1.472 mốc giờ \texttt{tempdb}: 273,84 ms) \\
 \hline
 \end{tabularx}
+\par\vspace{6pt}
+\textit{So sánh hiệu năng KB02 và KB03 Trước vs Sau Phân vùng \& Covering Index trên \texttt{FitLifeHub\_Dev}}
 \end{table}
 
 \textbf{Phân tích số liệu thực tế KB03:}
@@ -117,5 +117,5 @@ Kết quả trích xuất từ \texttt{SET STATISTICS XML ON}, \texttt{SET STATI
 \begin{center}
     \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_partition_plan_after.png}
     \\[6pt]
-    \textit{Hình 5.5: Sơ đồ tổng hợp từ \texttt{ShowPlanXML} và \texttt{STATISTICS IO} thực tế trên \texttt{FitLifeHub\_Dev} chứng minh Partition Elimination cho KB03 (\texttt{PartitionsAccessed = 1/42}, Range \texttt{34..34}, chỉ đọc 5 trang trên \texttt{IX\_CHECK\_IN\_BaoCaoLapDay} trong 6,19 ms).}
+    \textit{Sơ đồ tổng hợp từ \texttt{ShowPlanXML} và \texttt{STATISTICS IO} thực tế trên \texttt{FitLifeHub\_Dev} chứng minh Partition Elimination cho KB03 (\texttt{PartitionsAccessed = 1/42}, Range \texttt{34..34}, chỉ đọc 5 trang trên \texttt{IX\_CHECK\_IN\_BaoCaoLapDay} trong 6,19 ms).}
 \end{center}

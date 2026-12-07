@@ -286,7 +286,7 @@ GO
    Thêm các dòng (gói/sản phẩm) vào một hóa đơn ĐANG CHỜ THANH TOÁN.
    Cài đặt: RBTV83, RBTV57 (đơn giá hiện hành, cộng dồn tổng tiền),
             RBTV88 (chỉ bán hàng/gói 'Đang kinh doanh'),
-            RBTV84 (khóa hóa đơn đã chốt),
+            RBTV105 (khóa hóa đơn đã chốt),
             RBTV87, RBTV63-65 (mỗi dòng gói sinh một DANG_KY_GOI ở trạng thái chờ
             kích hoạt = N'Tạm dừng'; Trigger chuyển sang 'Đang hiệu lực' khi
             hóa đơn thanh toán đủ - RBTV66).
@@ -318,7 +318,7 @@ BEGIN
 
         BEGIN TRANSACTION;
 
-        -- Khóa dòng hóa đơn để không bị thanh toán/hủy chen ngang (RBTV84)
+        -- Khóa dòng hóa đơn để không bị thanh toán/hủy chen ngang (RBTV105)
         DECLARE @TrangThai NVARCHAR(20), @MaHV BIGINT;
 
         SELECT @TrangThai = TrangThai, @MaHV = MaHV
@@ -334,7 +334,7 @@ BEGIN
         BEGIN
             DECLARE @MsgKhoa NVARCHAR(200) =
                 CONCAT(N'Lỗi: Hóa đơn đã ở trạng thái "', @TrangThai, N'", không được thêm chi tiết.');
-            RAISERROR(@MsgKhoa, 16, 1); -- RBTV84
+            RAISERROR(@MsgKhoa, 16, 1); -- RBTV105
         END;
 
         -- Mỗi dòng: đúng một trong MaGoi/MaSP, số lượng > 0 (RBTV56, RBTV33)
@@ -436,8 +436,8 @@ GO
 
 /* --- 3.2. sp_TaoHoaDon -------------------------------------------------------
    Tạo hóa đơn mới + toàn bộ giỏ hàng trong một giao dịch.
-   Cài đặt: Thẩm quyền NV (nhân viên đang làm tại đúng chi nhánh lập hóa đơn),
-            RBTV83/57/88/84/87, RBTV63-65 (gọi sp_ThemChiTietHoaDon), RBTV55 (giảm giá). */
+   Cài đặt: RBTV106 (nhân viên đang làm tại đúng chi nhánh lập hóa đơn),
+            RBTV83/57/88/105/87, RBTV63-65 (gọi sp_ThemChiTietHoaDon), RBTV55 (giảm giá). */
 CREATE OR ALTER PROCEDURE dbo.sp_TaoHoaDon
     @MaCN    VARCHAR(10),
     @MaNV    BIGINT,
@@ -459,11 +459,11 @@ BEGIN
 
         BEGIN TRANSACTION;
 
-        -- Thẩm quyền NV: nhân viên phải đang làm việc tại chi nhánh lập hóa đơn
+        -- RBTV106: nhân viên phải đang làm việc tại chi nhánh lập hóa đơn
         IF NOT EXISTS (SELECT 1 FROM dbo.NHAN_VIEN
                        WHERE MaNV = @MaNV AND MaCNHienTai = @MaCN AND TrangThai = N'Đang làm')
         BEGIN
-            RAISERROR(N'Lỗi: Nhân viên không đang làm việc tại chi nhánh lập hóa đơn.', 16, 1); -- Thẩm quyền nhân viên
+            RAISERROR(N'Lỗi: Nhân viên không đang làm việc tại chi nhánh lập hóa đơn.', 16, 1); -- RBTV106
         END;
 
         IF @MaHV IS NOT NULL
@@ -555,7 +555,7 @@ BEGIN
         BEGIN
             DECLARE @MsgDong NVARCHAR(200) =
                 CONCAT(N'Lỗi: Hóa đơn đã ở trạng thái "', @TrangThai, N'", không thể thanh toán thêm.');
-            RAISERROR(@MsgDong, 16, 1); -- RBTV84
+            RAISERROR(@MsgDong, 16, 1); -- RBTV105
         END;
 
         IF @ThanhTien <= 0

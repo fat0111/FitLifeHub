@@ -20,9 +20,9 @@ KB04 & Đặt lịch PT (có tranh chấp đồng thời) & \texttt{sp\_DatLichP
 \hline
 KB05 & Xác nhận hoàn thành buổi tập PT & \texttt{sp\_HoanThanhBuoiPT}, \texttt{trg\_SauKhiSuDungPT} & Trung bình \\
 \hline
-KB06 & Điều chuyển nhân sự và tính hoa hồng PT & \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT} & Thấp \\
+KB06 & Điều chuyển nhân sự và tính hoa hồng PT & \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}, \texttt{trg\_DongBoCongTac} & Thấp \\
 \hline
-KB07 & Lập hóa đơn, thanh toán và đồng bộ Loyalty & \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong} & Cao \\
+KB07 & Lập hóa đơn, thanh toán và đồng bộ Loyalty & \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{fn\_TinhDiemLoyalty}, \texttt{trg\_CapNhatThanhToan\_Va\_Loyalty} & Cao \\
 \hline
 KB08 & Báo cáo doanh thu và Top gói dịch vụ & \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay} & Trung bình \\
 \hline
@@ -47,7 +47,7 @@ Dựa trên luồng đọc (\texttt{R}) và ghi (\texttt{W}) của từng thủ 
 \hline
 \texttt{HANG\_HOI\_VIEN} & -- & R & -- & -- & -- & -- & R & -- & -- & R \\
 \hline
-\texttt{CHI\_NHANH} & R & R & R & R & -- & R & R & R & R & -- \\
+\texttt{CHI\_NHANH} & R & R & R & R & -- & R & -- & R & R & -- \\
 \hline
 \texttt{DICH\_VU} & R & -- & -- & R & -- & -- & -- & -- & -- & -- \\
 \hline

@@ -11,29 +11,29 @@ Module phân hệ Thành viên 1 được phát triển bằng Python (\texttt{c
 \subsubsection{Tab 1: Mô phỏng Cửa kiểm soát Check-in và Check-out (Đo thời gian thực thi)}
 Giao diện Tab 1 (\texttt{tab1\_checkin.py}) mô phỏng thiết bị Kiosk quét thẻ/QR đặt tại cổng ra vào của 12 chi nhánh:
 \begin{itemize}
-    \item \textbf{Nhập liệu \& Kịch bản kiểm thử nhanh:} Kiểm tra hợp lệ tham số ngay tại giao diện (\texttt{MaHV} nguyên dương, định dạng thời gian \texttt{YYYY-MM-DDTHH:MM:SS}), chọn chi nhánh (\texttt{CN001}--\texttt{CN012}), mã thiết bị cửa (\texttt{GATE\_CN01\_01}) hoặc chọn nhanh các nút kịch bản mẫu kiểm thử vi phạm \texttt{RBTV20}, \texttt{RBTV71}, \texttt{RBTV71}.
+    \item \textbf{Nhập liệu \& Kịch bản kiểm thử nhanh:} Kiểm tra hợp lệ tham số ngay tại giao diện (\texttt{MaHV} nguyên dương, định dạng thời gian \texttt{YYYY-MM-DDTHH:MM:SS}), chọn chi nhánh (\texttt{CN001}--\texttt{CN012}), mã thiết bị cửa (\texttt{GATE\_CN01\_01}) hoặc chọn nhanh các nút kịch bản mẫu kiểm thử vi phạm \texttt{RBTV100}, \texttt{RBTV69}, \texttt{RBTV71}.
     \item \textbf{Thực thi KB01 \& Hiển thị kết quả trực quan:} Khi bấm \textbf{``Quét thẻ Check-in''} (\texttt{dbo.sp\_XuLyCheckIn}) hoặc \textbf{``Quét thẻ Check-out''} (\texttt{dbo.sp\_XuLyCheckOut}), thẻ trạng thái lớn phía bên phải đổi màu \textbf{Xanh lá (MỞ CỬA -- HỢP LỆ)} hoặc \textbf{Đỏ (TỪ CHỐI VÀO CỔNG)} kèm lý do vi phạm ràng buộc toàn vẹn cụ thể.
-    \item \textbf{Đo độ trễ song song (SQL vs Round-trip $<$ 50 ms):} Màn hình hiển thị tách bạch \textit{SQL Execution Time (SP)} trả về từ Stored Procedure, \textit{Client Round-trip Time} đo tại ứng dụng Python và nhãn đánh giá SLA không cho phép trạng thái giả (\textbf{ĐẠT (SQL \& RT $<$ 50ms)}, \textbf{ĐẠT SQL (RT $>=$ 50ms)}, \textbf{VƯỢT NGƯỠNG} hoặc \textbf{KHÔNG XÁC ĐỊNH} khi lỗi). Trong ảnh chụp thực nghiệm trên \texttt{FitLifeHub\_Dev} (Hình~6.1), lượt check-in hợp lệ của hội viên \texttt{MaHV = 30004} (\texttt{MaLog = 150242}) đạt \textbf{SQL = 1,501 ms} và \textbf{Round-trip = 3,80 ms} (\textbf{ĐẠT}), các lượt từ chối (\texttt{MaHV = 1} vi phạm RBTV69 đạt SQL = 3,627 ms / RT = 6,09 ms; \texttt{MaHV = 25} vi phạm RBTV20 khi khởi tạo kết nối lần đầu đạt SQL = 2,999 ms / RT = 67,08 ms) đều được lưu vết đầy đủ trong bảng nhật ký bên dưới.
+    \item \textbf{Đo độ trễ song song (SQL vs Round-trip $<$ 50 ms):} Màn hình hiển thị tách bạch \textit{SQL Execution Time (SP)} trả về từ Stored Procedure, \textit{Client Round-trip Time} đo tại ứng dụng Python và nhãn đánh giá SLA không cho phép trạng thái giả (\textbf{ĐẠT (SQL \& RT $<$ 50ms)}, \textbf{ĐẠT SQL (RT $>=$ 50ms)}, \textbf{VƯỢT NGƯỠNG} hoặc \textbf{KHÔNG XÁC ĐỊNH} khi lỗi). Trong ảnh chụp thực nghiệm trên \texttt{FitLifeHub\_Dev} (hình dưới), lượt check-in hợp lệ của hội viên \texttt{MaHV = 30004} (\texttt{MaLog = 150242}) đạt \textbf{SQL = 1,501 ms} và \textbf{Round-trip = 3,80 ms} (\textbf{ĐẠT}), các lượt từ chối (\texttt{MaHV = 1} vi phạm \texttt{RBTV69} đạt SQL = 3,627 ms / RT = 6,09 ms; \texttt{MaHV = 25} vi phạm \texttt{RBTV100} khi khởi tạo kết nối lần đầu đạt SQL = 2,999 ms / RT = 67,08 ms) đều được lưu vết đầy đủ trong bảng nhật ký bên dưới.
 \end{itemize}
 
 \begin{center}
     \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_tab1_checkin.png}
     \\[6pt]
-    \textit{Hình 6.1: Giao diện Tab 1 --- Kiosk Check-in/Check-out thực thi thực tế trên \texttt{FitLifeHub\_Dev} (\texttt{MaHV = 30004}: SQL = 1,501 ms, Round-trip = 3,80 ms $<$ 50 ms).}
+    \textit{Giao diện Tab 1 --- Kiosk Check-in/Check-out thực thi thực tế trên \texttt{FitLifeHub\_Dev} (\texttt{MaHV = 30004}: SQL = 1,501 ms, Round-trip = 3,80 ms $<$ 50 ms; nhãn nút mẫu trong ảnh theo bộ đánh số cũ \texttt{RBTV66/67/69} tương ứng \texttt{RBTV100/69/71} ở Chương~4).}
 \end{center}
 
 \subsubsection{Tab 2: Theo dõi Lưu lượng khách và Báo cáo Tỷ lệ lấp đầy theo khung giờ}
 Giao diện Tab 2 (\texttt{tab2\_occupancy.py}) phục vụ quản lý chi nhánh và ban điều hành giám sát lưu lượng thực tế thông qua hai kịch bản KB02 và KB03:
 \begin{itemize}
     \item \textbf{Bộ lọc đa chiều \& Kiểm tra hợp lệ:} Chọn một chi nhánh cụ thể hoặc toàn hệ thống 12 chi nhánh (\texttt{ALL}), khoảng ngày \textit{Từ ngày -- Đến ngày}, sức chứa thiết kế mỗi ca (nguyên dương, mặc định 200 lượt/ca) và khung giờ tra cứu trong ngày.
-    \item \textbf{Biểu đồ \& Bảng 3 chỉ số lấp đầy theo khung giờ (KB03):} Gọi \texttt{dbo.sp\_ThongKeTyLeLapDay} và vẽ biểu đồ cột so sánh 4 khung giờ kèm bảng chi tiết 4 chỉ số (\textit{Số lượt}, \textit{Tỷ trọng \%}, \textit{CS lượt/ca \%}, \textit{Hiện diện TB \%}). Trên dữ liệu từ ngày 02/10/2026 đến 31/10/2026 tại \texttt{CN001} (Hình~6.2, thời gian truy vấn client \textbf{102,32 ms}), khung giờ \textbf{Cao điểm (17h--20h)} đạt \textbf{144 lượt} (\textbf{45,86\%} tỷ trọng, \textbf{2,40\%} CS lượt/ca, \textbf{0,94\%} hiện diện TB), còn khung \textbf{Tối (20h--22h)} đạt \textbf{73 lượt} (\textbf{23,25\%} tỷ trọng, \textbf{1,22\%} CS lượt/ca, \textbf{1,27\%} hiện diện TB).
+    \item \textbf{Biểu đồ \& Bảng 3 chỉ số lấp đầy theo khung giờ (KB03):} Gọi \texttt{dbo.sp\_ThongKeTyLeLapDay} và vẽ biểu đồ cột so sánh 4 khung giờ kèm bảng chi tiết 4 chỉ số (\textit{Số lượt}, \textit{Tỷ trọng \%}, \textit{CS lượt/ca \%}, \textit{Hiện diện TB \%}). Trên dữ liệu từ ngày 02/10/2026 đến 31/10/2026 tại \texttt{CN001} (hình dưới, thời gian truy vấn client \textbf{102,32 ms}), khung giờ \textbf{Cao điểm (17h--20h)} đạt \textbf{144 lượt} (\textbf{45,86\%} tỷ trọng, \textbf{2,40\%} CS lượt/ca, \textbf{0,94\%} hiện diện TB), còn khung \textbf{Tối (20h--22h)} đạt \textbf{73 lượt} (\textbf{23,25\%} tỷ trọng, \textbf{1,22\%} CS lượt/ca, \textbf{1,27\%} hiện diện TB).
     \item \textbf{Danh sách hội viên check-in trong ngày (KB02):} Gọi \texttt{dbo.sp\_TraCuuCheckInTrongNgay} (thời gian truy vấn client \textbf{40,46 ms}) hiển thị chi tiết hội viên check-in hợp lệ ngày 02/10/2026 khung 17:00--20:00 tại \texttt{CN001} (trả về 24 lượt hợp lệ kèm hạng thành viên, giờ vào/ra và trạng thái tập).
 \end{itemize}
 
 \begin{center}
     \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_tab2_occupancy.png}
     \\[6pt]
-    \textit{Hình 6.2: Giao diện Tab 2 --- Biểu đồ công suất lượt/ca, bảng chỉ số KB03 (bao gồm Hiện diện TB \%) và danh sách check-in KB02 trên \texttt{FitLifeHub\_Dev}.}
+    \textit{Giao diện Tab 2 --- Biểu đồ công suất lượt/ca, bảng chỉ số KB03 (bao gồm Hiện diện TB \%) và danh sách check-in KB02 trên \texttt{FitLifeHub\_Dev}.}
 \end{center}
 
 \subsection{Giao diện chức năng Phân hệ Đặt lịch PT và Quản lý Nhân sự (Thành viên 2)}
