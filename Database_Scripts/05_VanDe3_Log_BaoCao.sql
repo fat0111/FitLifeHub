@@ -128,7 +128,7 @@ INCLUDE (MaHV, ThoiGianRa)
 ON ps_CheckIn_TheoThang (ThoiGianVao);
 GO
 
--- 6. Tái tạo Filtered Index IX_CHECK_IN_DangMo trên [PRIMARY] (phục vụ KB01 - RBTV12 & Check-out)
+-- 6. Tái tạo Filtered Index IX_CHECK_IN_DangMo trên [PRIMARY] (phục vụ KB01 - RBTV99 & Check-out)
 --    Đặt trên 1 B-tree duy nhất giúp truy vấn theo MaHV không phải probe qua 42 partition
 CREATE NONCLUSTERED INDEX IX_CHECK_IN_DangMo
 ON dbo.CHECK_IN (MaHV, ThoiGianVao DESC)
@@ -170,13 +170,13 @@ BEGIN
 
     IF @Ngay IS NULL
     BEGIN
-        RAISERROR(N'Lỗi: Tham số @Ngay không được NULL.', 16, 1);
+        RAISERROR(N'Lỗi: Tham số @Ngay không được NULL.', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 
     IF @KhungGioDen < @KhungGioTu
     BEGIN
-        RAISERROR(N'Lỗi: @KhungGioDen phải lớn hơn hoặc bằng @KhungGioTu.', 16, 1);
+        RAISERROR(N'Lỗi: @KhungGioDen phải lớn hơn hoặc bằng @KhungGioTu.', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 
@@ -291,19 +291,19 @@ BEGIN
 
     IF @TuNgay IS NULL OR @DenNgay IS NULL
     BEGIN
-        RAISERROR(N'Lỗi: @TuNgay và @DenNgay không được NULL.', 16, 1);
+        RAISERROR(N'Lỗi: @TuNgay và @DenNgay không được NULL.', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 
     IF @DenNgay < @TuNgay
     BEGIN
-        RAISERROR(N'Lỗi: @DenNgay phải lớn hơn hoặc bằng @TuNgay.', 16, 1);
+        RAISERROR(N'Lỗi: @DenNgay phải lớn hơn hoặc bằng @TuNgay.', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 
     IF @SucChuaMoiChiNhanh IS NULL OR @SucChuaMoiChiNhanh <= 0
     BEGIN
-        RAISERROR(N'Lỗi: @SucChuaMoiChiNhanh phải lớn hơn 0.', 16, 1);
+        RAISERROR(N'Lỗi: @SucChuaMoiChiNhanh phải lớn hơn 0.', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 

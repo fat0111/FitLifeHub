@@ -119,40 +119,40 @@ BEGIN
         BEGIN TRANSACTION;
 
         -- --------------------------------------------------------------------
-        -- 1. KIỂM TRA THAM SỐ ĐẦU VÀO & TÍNH HỢP LỆ VỀ THỜI GIAN (RBTV50 & Logic thực tế)
+        -- 1. KIỂM TRA THAM SỐ ĐẦU VÀO & TÍNH HỢP LỆ VỀ THỜI GIAN (RBTV53 & Logic thực tế)
         -- --------------------------------------------------------------------
         -- Chặn tham số đầu vào bị NULL
         IF (@MaHV IS NULL OR @MaNV IS NULL OR @MaCN IS NULL OR @MaDK IS NULL
             OR @ThoiGianBatDau IS NULL OR @ThoiGianKetThuc IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Thông tin đặt lịch (Hội viên, HLV, Chi nhánh, Gói tập, Thời gian) không được để trống.', 16, 1);
+            RAISERROR(N'Lỗi: Thông tin đặt lịch (Hội viên, HLV, Chi nhánh, Gói tập, Thời gian) không được để trống.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
         IF (@ThoiGianKetThuc <= @ThoiGianBatDau)
         BEGIN
-            RAISERROR(N'Lỗi: Thời gian kết thúc phải lớn hơn thời gian bắt đầu buổi tập.', 16, 1); -- RBTV50
+            RAISERROR(N'Lỗi: Thời gian kết thúc phải lớn hơn thời gian bắt đầu buổi tập.', 16, 1); -- RBTV53
         END;
 
         -- Chặn đặt lịch trong quá khứ
         IF (@ThoiGianBatDau <= SYSDATETIME())
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Thời gian bắt đầu buổi tập phải lớn hơn thời điểm hiện tại.', 16, 1);
+            RAISERROR(N'Lỗi: Thời gian bắt đầu buổi tập phải lớn hơn thời điểm hiện tại.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
         IF (CAST(@ThoiGianBatDau AS DATE) <> CAST(@ThoiGianKetThuc AS DATE))
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Buổi tập PT phải bắt đầu và kết thúc trong cùng một ngày.', 16, 1);
+            RAISERROR(N'Lỗi: Buổi tập PT phải bắt đầu và kết thúc trong cùng một ngày.', 16, 1); -- RBTV101
         END;
 
         -- Thời lượng mỗi buổi tập PT hợp lệ từ 30 phút (1800 giây) đến 180 phút (10800 giây)
         IF (DATEDIFF(SECOND, @ThoiGianBatDau, @ThoiGianKetThuc) < 1800
             OR DATEDIFF(SECOND, @ThoiGianBatDau, @ThoiGianKetThuc) > 10800)
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Thời lượng mỗi buổi tập PT phải từ 30 phút đến tối đa 180 phút (3 giờ).', 16, 1);
+            RAISERROR(N'Lỗi: Thời lượng mỗi buổi tập PT phải từ 30 phút đến tối đa 180 phút (3 giờ).', 16, 1); -- RBTV101
         END;
 
         -- --------------------------------------------------------------------
-        -- 2. KIỂM TRA HỘI VIÊN VÀ GÓI ĐĂNG KÝ (RBTV66, RBTV70, RBTV71)
+        -- 2. KIỂM TRA HỘI VIÊN VÀ GÓI ĐĂNG KÝ (RBTV20, RBTV74, RBTV75, RBTV76)
         -- --------------------------------------------------------------------
         -- Kiểm tra hội viên tồn tại và đang hoạt động
         IF NOT EXISTS (
@@ -160,7 +160,7 @@ BEGIN
             WHERE MaHV = @MaHV AND TrangThai = N'Hoạt động'
         )
         BEGIN
-            RAISERROR(N'Lỗi: Hội viên không tồn tại hoặc tài khoản đang bị khóa/ngừng hoạt động.', 16, 1); -- RBTV66
+            RAISERROR(N'Lỗi: Hội viên không tồn tại hoặc tài khoản đang bị khóa/ngừng hoạt động.', 16, 1); -- RBTV102
         END;
 
         -- Kiểm tra gói đăng ký MaDK: phải thuộc về đúng MaHV, còn hạn, đúng loại gói 'PT', SoBuoiConLai > 0
@@ -180,28 +180,28 @@ BEGIN
 
         IF (@TrangThaiDK IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi: Gói đăng ký không tồn tại hoặc không thuộc quyền sở hữu của hội viên này.', 16, 1); -- RBTV71
+            RAISERROR(N'Lỗi: Gói đăng ký không tồn tại hoặc không thuộc quyền sở hữu của hội viên này.', 16, 1); -- RBTV75
         END;
 
         IF (@LoaiGoi <> N'PT')
         BEGIN
-            RAISERROR(N'Lỗi: Gói dịch vụ đăng ký không phải là gói tập với Huấn luyện viên (PT).', 16, 1); -- RBTV70
+            RAISERROR(N'Lỗi: Gói dịch vụ đăng ký không phải là gói tập với Huấn luyện viên (PT).', 16, 1); -- RBTV74
         END;
 
         IF (@TrangThaiDK <> N'Đang hiệu lực')
         BEGIN
-            RAISERROR(N'Lỗi: Gói tập không ở trạng thái [Đang hiệu lực].', 16, 1); -- RBTV70
+            RAISERROR(N'Lỗi: Gói tập không ở trạng thái [Đang hiệu lực].', 16, 1); -- RBTV76
         END;
 
         DECLARE @NgayHen DATE = CAST(@ThoiGianBatDau AS DATE);
         IF (@NgayHen < @NgayBatDauGoi OR @NgayHen > @NgayKetThucGoi)
         BEGIN
-            RAISERROR(N'Lỗi: Thời điểm đặt lịch nằm ngoài thời hạn hiệu lực của gói tập.', 16, 1); -- RBTV70
+            RAISERROR(N'Lỗi: Thời điểm đặt lịch nằm ngoài thời hạn hiệu lực của gói tập.', 16, 1); -- RBTV76
         END;
 
         IF (@SoBuoiConLai IS NULL OR @SoBuoiConLai <= 0)
         BEGIN
-            RAISERROR(N'Lỗi: Gói tập PT đã hết số buổi khả dụng (SoBuoiConLai = 0).', 16, 1); -- RBTV70
+            RAISERROR(N'Lỗi: Gói tập PT đã hết số buổi khả dụng (SoBuoiConLai = 0).', 16, 1); -- RBTV76
         END;
 
         -- KIỂM TRA SỐ BUỔI KHẢ DỤNG THỰC TẾ:
@@ -214,11 +214,11 @@ BEGIN
 
         IF (@SoLichDangDat >= @SoBuoiConLai)
         BEGIN
-            RAISERROR(N'Lỗi: Số lượng lịch hẹn đang đặt đã đạt tối đa số buổi còn lại của gói tập.', 16, 1); -- RBTV70
+            RAISERROR(N'Lỗi: Số lượng lịch hẹn đang đặt đã đạt tối đa số buổi còn lại của gói tập.', 16, 1); -- RBTV76
         END;
 
         -- --------------------------------------------------------------------
-        -- 3. KIỂM TRA HUẤN LUYỆN VIÊN (RBTV72, RBTV73)
+        -- 3. KIỂM TRA HUẤN LUYỆN VIÊN (RBTV73, RBTV77)
         -- --------------------------------------------------------------------
         IF NOT EXISTS (
             SELECT 1 FROM NHAN_VIEN 
@@ -227,18 +227,18 @@ BEGIN
               AND TrangThai = N'Đang làm'
         )
         BEGIN
-            RAISERROR(N'Lỗi: Nhân viên không tồn tại, không phải là HLV hoặc không ở trạng thái [Đang làm].', 16, 1); -- RBTV72
+            RAISERROR(N'Lỗi: Nhân viên không tồn tại, không phải là HLV hoặc không ở trạng thái [Đang làm].', 16, 1); -- RBTV73, RBTV102
         END;
 
         -- Kiểm tra HLV có đang công tác tại chi nhánh được chọn tại thời điểm hẹn hay không (đã lọc ChucVu = N'HLV')
         DECLARE @MaCN_HLV VARCHAR(10) = dbo.fn_LayChiNhanhHLV(@MaNV, @ThoiGianBatDau);
         IF (@MaCN_HLV IS NULL OR @MaCN_HLV <> @MaCN)
         BEGIN
-            RAISERROR(N'Lỗi: Huấn luyện viên không công tác tại chi nhánh này vào thời điểm đặt lịch.', 16, 1); -- RBTV73
+            RAISERROR(N'Lỗi: Huấn luyện viên không công tác tại chi nhánh này vào thời điểm đặt lịch.', 16, 1); -- RBTV77
         END;
 
         -- --------------------------------------------------------------------
-        -- 4. KIỂM TRA CHI NHÁNH & GIỜ HOẠT ĐỘNG (RBTV74, RBTV75)
+        -- 4. KIỂM TRA CHI NHÁNH & GIỜ HOẠT ĐỘNG (RBTV78)
         -- --------------------------------------------------------------------
         DECLARE @GioMoCua TIME, @GioDongCua TIME, @TrangThaiCN NVARCHAR(20);
         SELECT 
@@ -250,7 +250,7 @@ BEGIN
 
         IF (@TrangThaiCN IS NULL OR @TrangThaiCN <> N'Hoạt động')
         BEGIN
-            RAISERROR(N'Lỗi: Chi nhánh không tồn tại hoặc đang tạm ngưng / đóng cửa.', 16, 1); -- RBTV74
+            RAISERROR(N'Lỗi: Chi nhánh không tồn tại hoặc đang tạm ngưng / đóng cửa.', 16, 1); -- RBTV78, RBTV102
         END;
 
         -- Kiểm tra chi nhánh có cung cấp dịch vụ PT tại thời điểm này không
@@ -265,7 +265,7 @@ BEGIN
               AND (cndv.NgayKetThuc IS NULL OR cndv.NgayKetThuc >= @NgayHen)
         )
         BEGIN
-            RAISERROR(N'Lỗi: Chi nhánh hiện không cung cấp dịch vụ Huấn luyện viên cá nhân (PT).', 16, 1); -- RBTV74
+            RAISERROR(N'Lỗi: Chi nhánh hiện không cung cấp dịch vụ Huấn luyện viên cá nhân (PT).', 16, 1); -- RBTV78
         END;
 
         -- Kiểm tra khung giờ hẹn phải nằm hoàn toàn trong giờ hoạt động của chi nhánh
@@ -274,7 +274,7 @@ BEGIN
 
         IF (@GioBatDau < @GioMoCua OR @GioKetThuc > @GioDongCua)
         BEGIN
-            RAISERROR(N'Lỗi: Khung giờ tập phải nằm trong giờ mở cửa của chi nhánh.', 16, 1); -- RBTV75
+            RAISERROR(N'Lỗi: Khung giờ tập phải nằm trong giờ mở cửa của chi nhánh.', 16, 1); -- RBTV78
         END;
 
         -- --------------------------------------------------------------------

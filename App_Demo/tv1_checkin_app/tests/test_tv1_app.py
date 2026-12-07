@@ -128,13 +128,13 @@ def test_sql_client_wrappers_pass_expected_params() -> None:
     "case_id,mahv,ket_qua,ly_do,expected_badge",
     [
         ("1_checkin_success", "30001", "Hợp lệ", "Hợp lệ: Cho phép mở cửa kiểm soát tại FitLife Hub Quận 1.", "HỢP LỆ"),
-        ("2_member_not_found", "9999999", "Từ chối", "Từ chối (RBTV66): Mã hội viên không tồn tại trong hệ thống.", "TỪ CHỐI"),
-        ("3_member_inactive", "25", "Từ chối", "Từ chối (RBTV66): Tài khoản hội viên đang ở trạng thái \"Ngưng\".", "TỪ CHỐI"),
-        ("4_package_expired", "70001", "Từ chối", "Từ chối (RBTV67): Hội viên không có gói Gym/Yoga còn hiệu lực.", "TỪ CHỐI"),
-        ("5_branch_inactive", "30001", "Từ chối", "Từ chối (RBTV68): Chi nhánh hiện đang ở trạng thái \"Tạm ngưng\".", "TỪ CHỐI"),
-        ("6_branch_no_service", "30001", "Từ chối", "Từ chối (RBTV68): Chi nhánh không cung cấp dịch vụ tương ứng.", "TỪ CHỐI"),
-        ("7_outside_hours", "30002", "Từ chối", "Từ chối (RBTV69): Ngoài khung giờ hoạt động của chi nhánh.", "TỪ CHỐI"),
-        ("8_already_open", "30001", "Từ chối", "Từ chối (RBTV12): Hội viên đang có lượt check-in hợp lệ chưa check-out.", "TỪ CHỐI"),
+        ("2_member_not_found", "9999999", "Từ chối", "Từ chối: Mã hội viên không tồn tại trong hệ thống.", "TỪ CHỐI"),
+        ("3_member_inactive", "25", "Từ chối", "Từ chối: Tài khoản hội viên đang ở trạng thái \"Ngưng\".", "TỪ CHỐI"),
+        ("4_package_expired", "70001", "Từ chối", "Từ chối: Hội viên không có gói Gym/Yoga còn hiệu lực.", "TỪ CHỐI"),
+        ("5_branch_inactive", "30001", "Từ chối", "Từ chối: Chi nhánh hiện đang ở trạng thái \"Tạm ngưng\".", "TỪ CHỐI"),
+        ("6_branch_no_service", "30001", "Từ chối", "Từ chối: Chi nhánh không cung cấp dịch vụ tương ứng.", "TỪ CHỐI"),
+        ("7_outside_hours", "30002", "Từ chối", "Từ chối: Ngoài khung giờ hoạt động của chi nhánh.", "TỪ CHỐI"),
+        ("8_already_open", "30001", "Từ chối", "Từ chối: Hội viên đang có lượt check-in hợp lệ chưa check-out.", "TỪ CHỐI"),
     ],
 )
 def test_tab1_checkin_cases_1_to_8(
@@ -174,7 +174,7 @@ def test_tab1_checkin_cases_1_to_8(
     [
         ("Thành công", "Check-out thành công. Thời gian tập: 90 phút.", "CHECK-OUT THÀNH CÔNG"),
         ("Từ chối", "Không tìm thấy lượt check-in hợp lệ đang mở của hội viên.", "KHÔNG HỢP LỆ"),
-        ("Từ chối", "Từ chối (RBTV49): Thời gian check-out không được nhỏ hơn thời gian check-in.", "KHÔNG HỢP LỆ"),
+        ("Từ chối", "Từ chối: Thời gian check-out không được nhỏ hơn thời gian check-in.", "KHÔNG HỢP LỆ"),
     ],
 )
 def test_tab1_checkout_cases_9_to_11(

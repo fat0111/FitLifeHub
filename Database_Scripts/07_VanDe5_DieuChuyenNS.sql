@@ -43,7 +43,7 @@ GO
 
 -- ----------------------------------------------------------------------------
 -- TRIGGER 1: trg_SauKhiSuDungPT trên bảng LICH_SU_SU_DUNG_PT (AFTER INSERT)
--- Mục đích: Giải quyết RBTV65
+-- Mục đích: Giải quyết RBTV68
 --   - Khi một buổi tập PT được xác nhận hoàn thành (INSERT vào LICH_SU_SU_DUNG_PT),
 --     tự động trừ số buổi còn lại: DANG_KY_GOI.SoBuoiConLai = SoBuoiConLai - SoBuoiSuDung.
 --   - Nếu số buổi trừ vượt quá số buổi hiện có (SoBuoiConLai < 0) -> ROLLBACK và quăng lỗi.
@@ -59,7 +59,7 @@ BEGIN
     -- Kiểm tra nếu không có dòng nào được thêm thì kết thúc
     IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
 
-    -- BƯỚC 1: Kiểm tra tính hợp lệ về số buổi khả dụng (RBTV65)
+    -- BƯỚC 1: Kiểm tra tính hợp lệ về số buổi khả dụng (RBTV68)
     -- Gom nhóm theo MaDK để hỗ trợ xử lý nhiều dòng cùng lúc (Set-based Execution)
     IF EXISTS (
         SELECT 1
@@ -73,7 +73,7 @@ BEGIN
            OR (dk.SoBuoiConLai - i.TongBuoiDung) < 0
     )
     BEGIN
-        RAISERROR(N'Lỗi: Số buổi sử dụng vượt quá số buổi khả dụng còn lại của gói tập.', 16, 1); -- RBTV65
+        RAISERROR(N'Lỗi: Số buổi sử dụng vượt quá số buổi khả dụng còn lại của gói tập.', 16, 1); -- RBTV68
         ROLLBACK TRANSACTION;
         RETURN;
     END;
@@ -100,7 +100,7 @@ GO
 
 -- ----------------------------------------------------------------------------
 -- TRIGGER 2: trg_DongBoCongTac trên bảng LICH_SU_CONG_TAC (AFTER INSERT, UPDATE)
--- Mục đích: Giải quyết RBTV78
+-- Mục đích: Giải quyết RBTV81
 --   - Khi có quyết định điều chuyển nhân sự mới (thêm hoặc cập nhật bản ghi trong
 --     LICH_SU_CONG_TAC có NgayKetThuc IS NULL - đợt công tác hiện hành),
 --     tự động đồng bộ MaCNHienTai, ChucVu, LuongCoBan sang bảng NHAN_VIEN.
@@ -148,10 +148,10 @@ GO
 -- ----------------------------------------------------------------------------
 -- THỦ TỤC 1: sp_HoanThanhBuoiPT (Kịch bản 5 - KB05)
 -- Mục đích: Xác nhận buổi tập PT đã hoàn thành thực tế
---   - Kiểm tra RBTV76: Lịch hẹn phải ở trạng thái N'Đã đặt'.
---   - Kiểm tra RBTV77: Thời điểm xác nhận phải >= ThoiGianBatDau của buổi tập.
+--   - Kiểm tra RBTV79: Lịch hẹn phải ở trạng thái N'Đã đặt'.
+--   - Kiểm tra RBTV80: Thời điểm xác nhận phải >= ThoiGianBatDau của buổi tập.
 --   - Cập nhật LICH_HEN_PT.TrangThai = N'Đã hoàn thành'.
---   - Thêm bản ghi vào LICH_SU_SU_DUNG_PT -> tự động kích hoạt trg_SauKhiSuDungPT trừ buổi (RBTV65).
+--   - Thêm bản ghi vào LICH_SU_SU_DUNG_PT -> tự động kích hoạt trg_SauKhiSuDungPT trừ buổi (RBTV68).
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_HoanThanhBuoiPT
     @MaLich         BIGINT,
@@ -168,7 +168,7 @@ BEGIN
         -- 1. Kiểm tra tham số đầu vào (chống NULL và RBTV28)
         IF (@MaLich IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Mã lịch hẹn PT không được để trống.', 16, 1);
+            RAISERROR(N'Lỗi: Mã lịch hẹn PT không được để trống.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
         IF (@SoBuoiSuDung IS NULL OR @SoBuoiSuDung <= 0)
@@ -176,7 +176,7 @@ BEGIN
             RAISERROR(N'Lỗi: Số buổi sử dụng phải lớn hơn 0.', 16, 1); -- RBTV28
         END;
 
-        -- 2. Kiểm tra sự tồn tại và trạng thái của lịch hẹn (RBTV76)
+        -- 2. Kiểm tra sự tồn tại và trạng thái của lịch hẹn (RBTV79)
         DECLARE @TrangThaiLH NVARCHAR(20);
         DECLARE @ThoiGianBatDau DATETIME2;
         DECLARE @MaDK BIGINT;
@@ -194,19 +194,19 @@ BEGIN
 
         IF (@TrangThaiLH IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi: Lịch hẹn PT không tồn tại.', 16, 1); -- RBTV76
+            RAISERROR(N'Lỗi: Lịch hẹn PT không tồn tại.', 16, 1); -- RBTV79
         END;
 
         IF (@TrangThaiLH <> N'Đã đặt')
         BEGIN
-            RAISERROR(N'Lỗi: Chỉ có thể xác nhận hoàn thành cho lịch hẹn đang ở trạng thái [Đã đặt].', 16, 1); -- RBTV76
+            RAISERROR(N'Lỗi: Chỉ có thể xác nhận hoàn thành cho lịch hẹn đang ở trạng thái [Đã đặt].', 16, 1); -- RBTV79
         END;
 
-        -- 3. Kiểm tra thời điểm xác nhận (RBTV77)
+        -- 3. Kiểm tra thời điểm xác nhận (RBTV80)
         -- Thời điểm xác nhận phải sau hoặc bằng thời điểm bắt đầu buổi tập
         IF (SYSDATETIME() < @ThoiGianBatDau)
         BEGIN
-            RAISERROR(N'Lỗi: Không thể xác nhận hoàn thành khi buổi tập chưa diễn ra (thời điểm xác nhận phải sau hoặc bằng thời gian bắt đầu).', 16, 1); -- RBTV77
+            RAISERROR(N'Lỗi: Không thể xác nhận hoàn thành khi buổi tập chưa diễn ra (thời điểm xác nhận phải sau hoặc bằng thời gian bắt đầu).', 16, 1); -- RBTV80
         END;
 
         -- 4. Cập nhật trạng thái lịch hẹn sang N'Đã hoàn thành'
@@ -215,7 +215,7 @@ BEGIN
         WHERE MaLich = @MaLich;
 
         -- 5. Ghi nhận vào LICH_SU_SU_DUNG_PT
-        -- Thao tác INSERT này sẽ tự động kích hoạt Trigger trg_SauKhiSuDungPT để trừ số buổi (RBTV65)
+        -- Thao tác INSERT này sẽ tự động kích hoạt Trigger trg_SauKhiSuDungPT để trừ số buổi (RBTV68)
         INSERT INTO LICH_SU_SU_DUNG_PT (
             ThoiDiemXacNhan,
             SoBuoiSuDung,
@@ -263,10 +263,10 @@ GO
 -- ----------------------------------------------------------------------------
 -- THỦ TỤC 2: sp_DieuChuyenNhanSu (Kịch bản 6 - KB06 nhánh 1)
 -- Mục đích: Luân chuyển nhân sự sang chi nhánh mới, cập nhật chức vụ/mức lương mới
---   - Kiểm tra RBTV79: NgayChuyen >= NgayVaoLam.
+--   - Kiểm tra RBTV82: NgayChuyen >= NgayVaoLam.
 --   - Kiểm tra RBTV09, RBTV10: Đóng đợt công tác hiện tại (NgayKetThuc = NgayChuyen - 1 ngày).
 --   - Kiểm tra RBTV11: Đảm bảo chi nhánh mới chưa có Quản lý chi nhánh nếu ChucVuMoi = 'Quản lý chi nhánh'.
---   - Mở đợt công tác mới trong LICH_SU_CONG_TAC -> Trigger trg_DongBoCongTac tự đồng bộ sang NHAN_VIEN (RBTV78).
+--   - Mở đợt công tác mới trong LICH_SU_CONG_TAC -> Trigger trg_DongBoCongTac tự đồng bộ sang NHAN_VIEN (RBTV81).
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_DieuChuyenNhanSu
     @MaNV           BIGINT,
@@ -286,7 +286,7 @@ BEGIN
         IF (@MaNV IS NULL OR @MaCNMoi IS NULL OR @ChucVuMoi IS NULL
             OR @LuongCoBanMoi IS NULL OR @NgayChuyen IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Thông tin điều chuyển nhân sự không được để trống.', 16, 1);
+            RAISERROR(N'Lỗi: Thông tin điều chuyển nhân sự không được để trống.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
         -- 1. Kiểm tra nhân viên tồn tại và đang làm việc
@@ -300,12 +300,12 @@ BEGIN
 
         IF (@TrangThaiNV IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Nhân viên không tồn tại trong hệ thống.', 16, 1);
+            RAISERROR(N'Lỗi: Nhân viên không tồn tại trong hệ thống.', 16, 1); -- Toàn vẹn khóa ngoại (FK)
         END;
 
         IF (@TrangThaiNV <> N'Đang làm')
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Không thể điều chuyển nhân sự đã tạm nghỉ hoặc nghỉ việc.', 16, 1);
+            RAISERROR(N'Lỗi: Không thể điều chuyển nhân sự đã tạm nghỉ hoặc nghỉ việc.', 16, 1); -- RBTV103
         END;
 
         -- 2. Kiểm tra chi nhánh mới
@@ -314,13 +314,13 @@ BEGIN
             WHERE MaCN = @MaCNMoi AND TrangThai = N'Hoạt động'
         )
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Chi nhánh mới không tồn tại hoặc không ở trạng thái [Hoạt động].', 16, 1);
+            RAISERROR(N'Lỗi: Chi nhánh mới không tồn tại hoặc không ở trạng thái [Hoạt động].', 16, 1); -- RBTV103
         END;
 
         -- 3. Kiểm tra chức vụ và mức lương hợp lệ
         IF (@ChucVuMoi NOT IN (N'HLV', N'Lễ tân', N'Quản lý chi nhánh', N'Nhân viên bán hàng'))
         BEGIN
-            RAISERROR(N'Lỗi nghiệp vụ: Chức vụ mới không hợp lệ.', 16, 1);
+            RAISERROR(N'Lỗi: Chức vụ mới không hợp lệ.', 16, 1); -- RBTV45
         END;
 
         IF (@LuongCoBanMoi <= 0)
@@ -328,10 +328,10 @@ BEGIN
             RAISERROR(N'Lỗi: Lương cơ bản mới phải lớn hơn 0.', 16, 1); -- RBTV29
         END;
 
-        -- 4. Kiểm tra ngày chuyển công tác (RBTV79)
+        -- 4. Kiểm tra ngày chuyển công tác (RBTV82)
         IF (@NgayChuyen < @NgayVaoLam)
         BEGIN
-            RAISERROR(N'Lỗi: Ngày điều chuyển không được sớm hơn ngày vào làm của nhân viên.', 16, 1); -- RBTV79
+            RAISERROR(N'Lỗi: Ngày điều chuyển không được sớm hơn ngày vào làm của nhân viên.', 16, 1); -- RBTV82
         END;
 
         -- 5. Kiểm tra đợt công tác hiện tại (RBTV09, RBTV10)
@@ -360,7 +360,7 @@ BEGIN
 
             IF (@MaCNMoi = @MaCNHienTai AND @ChucVuMoi = @ChucVuHienTai AND @LuongCoBanMoi = @LuongHienTai)
             BEGIN
-                RAISERROR(N'Lỗi nghiệp vụ: Thông tin điều chuyển (Chi nhánh, Chức vụ, Lương) không có sự thay đổi.', 16, 1);
+                RAISERROR(N'Lỗi: Thông tin điều chuyển (Chi nhánh, Chức vụ, Lương) không có sự thay đổi.', 16, 1); -- Kiểm tra tham số đầu vào
             END;
         END;
 
@@ -389,7 +389,7 @@ BEGIN
         END;
 
         -- 8. Mở đợt công tác mới
-        -- Thao tác INSERT này sẽ tự động kích hoạt Trigger trg_DongBoCongTac để cập nhật bảng NHAN_VIEN (RBTV78)
+        -- Thao tác INSERT này sẽ tự động kích hoạt Trigger trg_DongBoCongTac để cập nhật bảng NHAN_VIEN (RBTV81)
         INSERT INTO LICH_SU_CONG_TAC (
             ChucVu,
             LuongCoBan,
@@ -457,13 +457,13 @@ BEGIN
     -- 1. Kiểm tra tham số tháng, năm và tỷ lệ hoa hồng
     IF (@Thang IS NULL OR @Nam IS NULL OR @Thang < 1 OR @Thang > 12 OR @Nam < 2000 OR @Nam > 2100)
     BEGIN
-        RAISERROR(N'Lỗi tham số: Tháng phải từ 1 đến 12 và Năm phải hợp lệ.', 16, 1);
+        RAISERROR(N'Lỗi: Tháng phải từ 1 đến 12 và Năm phải hợp lệ.', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 
     IF (@TyLeHoaHong IS NULL OR @TyLeHoaHong < 0 OR @TyLeHoaHong > 1)
     BEGIN
-        RAISERROR(N'Lỗi tham số: Tỷ lệ hoa hồng phải nằm trong khoảng từ 0 đến 1 (VD: 0.15 cho 15%%).', 16, 1);
+        RAISERROR(N'Lỗi: Tỷ lệ hoa hồng phải nằm trong khoảng từ 0 đến 1 (VD: 0.15 cho 15%%).', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 
@@ -624,15 +624,15 @@ GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 
--- Case 4.1: Xác nhận hoàn thành lại một lịch hẹn đã hoàn thành (Kỳ vọng lỗi RBTV76)
+-- Case 4.1: Xác nhận hoàn thành lại một lịch hẹn đã hoàn thành (Kỳ vọng lỗi RBTV79)
 BEGIN TRY
     EXEC dbo.sp_HoanThanhBuoiPT @MaLich = 1, @SoBuoiSuDung = 1;
 END TRY
 BEGIN CATCH
-    PRINT N'[Thành công bắt lỗi RBTV76]: ' + ERROR_MESSAGE();
+    PRINT N'[Thành công bắt lỗi RBTV79]: ' + ERROR_MESSAGE();
 END CATCH;
 
--- Case 4.2: Điều chuyển trước ngày vào làm của nhân viên (Kỳ vọng lỗi RBTV79)
+-- Case 4.2: Điều chuyển trước ngày vào làm của nhân viên (Kỳ vọng lỗi RBTV82)
 BEGIN TRY
     EXEC dbo.sp_DieuChuyenNhanSu 
         @MaNV = 13, 
@@ -642,7 +642,7 @@ BEGIN TRY
         @NgayChuyen = '2020-01-01'; -- Ngày vào làm trong Seed Data là 2022-01-15
 END TRY
 BEGIN CATCH
-    PRINT N'[Thành công bắt lỗi RBTV79]: ' + ERROR_MESSAGE();
+    PRINT N'[Thành công bắt lỗi RBTV82]: ' + ERROR_MESSAGE();
 END CATCH;
 GO
 

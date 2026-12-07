@@ -4,7 +4,7 @@
 
 - **Tab 1 — Kiosk Check-in / Check-out (`tab1_checkin.py`):**
   - Gọi `dbo.sp_XuLyCheckIn` và `dbo.sp_XuLyCheckOut`.
-  - Hiển thị trạng thái **Mở cửa (Xanh = Hợp lệ)** hoặc **Từ chối (Đỏ + Lý do chi tiết RBTV12, RBTV66–69)**.
+  - Hiển thị trạng thái **Mở cửa (Xanh = Hợp lệ)** hoặc **Từ chối (Đỏ + Lý do chi tiết RBTV99, RBTV20, RBTV71–72)**.
   - Tách bạch rõ **SQL Execution Time (SP)** (từ `SYSUTCDATETIME()` bên trong Stored Procedure), **Client Round-trip Time**, và đánh giá SLA `< 50ms` (chỉ báo ĐẠT khi SQL thực sự `< 50ms`, không hiển thị ĐẠT giả khi lỗi).
 - **Tab 2 — Lưu lượng & Tỷ lệ lấp đầy (`tab2_occupancy.py`):**
   - Gọi `dbo.sp_TraCuuCheckInTrongNgay` (KB02) và `dbo.sp_ThongKeTyLeLapDay` (KB03).
