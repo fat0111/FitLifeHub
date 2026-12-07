@@ -1,9 +1,173 @@
 \subsection{Tổng quan chiến lược thiết kế vật lý và Dữ liệu thử nghiệm}
 
 \subsubsection{Ma trận tham chiếu truy vấn (10 kịch bản và 20 bảng)}
+Trước khi quyết định chỉ mục, phân vùng dữ liệu và cơ chế khóa cho từng phân hệ, nhóm tổng hợp 10 kịch bản truy vấn nghiệp vụ cốt lõi (\texttt{KB01}--\texttt{KB10}) gắn với tần suất sử dụng thực tế của hệ thống FitLife Hub:
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{| C{1.3cm} | p{4.8cm} | Y | C{2.3cm} |}
+\hline
+\textbf{Mã KB} & \textbf{Tên kịch bản nghiệp vụ} & \textbf{Thủ tục / Hàm cài đặt chính} & \textbf{Tần suất} \\
+\hline
+KB01 & Xác thực Check-in / Check-out giờ cao điểm & \texttt{sp\_XuLyCheckIn}, \texttt{sp\_XuLyCheckOut} & Rất cao \\
+\hline
+KB02 & Tra cứu danh sách Check-in trong ngày & \texttt{sp\_TraCuuCheckInTrongNgay} & Cao \\
+\hline
+KB03 & Thống kê tỷ lệ lấp đầy theo khung giờ & \texttt{sp\_ThongKeTyLeLapDay} & Thấp \\
+\hline
+KB04 & Đặt lịch PT (có tranh chấp đồng thời) & \texttt{sp\_DatLichPT}, \texttt{fn\_LayChiNhanhHLV} & Cao \\
+\hline
+KB05 & Xác nhận hoàn thành buổi tập PT & \texttt{sp\_HoanThanhBuoiPT}, \texttt{trg\_SauKhiSuDungPT} & Trung bình \\
+\hline
+KB06 & Điều chuyển nhân sự và tính hoa hồng PT & \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT} & Thấp \\
+\hline
+KB07 & Lập hóa đơn, thanh toán và đồng bộ Loyalty & \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong} & Cao \\
+\hline
+KB08 & Báo cáo doanh thu và Top gói dịch vụ & \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay} & Trung bình \\
+\hline
+KB09 & Giao dịch xuất/nhập kho và cảnh báo tồn kho & \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{trg\_CapNhatTonKho} & Trung bình \\
+\hline
+KB10 & Thống kê hội viên sắp hết hạn và phân bổ hạng & \texttt{sp\_ThongKeHoiVienSapHetHan}, \texttt{sp\_ThongKePhanBoHangHoiVien} & Thấp \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Danh mục 10 kịch bản truy vấn chính và tần suất thực thi}
+\end{table}
+
+Dựa trên luồng đọc (\texttt{R}) và ghi (\texttt{W}) của từng thủ tục và trigger tương ứng, ma trận tham chiếu giữa 20 bảng quan hệ và 10 kịch bản truy vấn được lập như sau:
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{| p{3.6cm} | *{10}{Y|} }
+\hline
+\textbf{Bảng quan hệ (20 bảng)} & \textbf{KB01} & \textbf{KB02} & \textbf{KB03} & \textbf{KB04} & \textbf{KB05} & \textbf{KB06} & \textbf{KB07} & \textbf{KB08} & \textbf{KB09} & \textbf{KB10} \\
+\hline
+\texttt{HANG\_HOI\_VIEN} & -- & R & -- & -- & -- & -- & R & -- & -- & R \\
+\hline
+\texttt{CHI\_NHANH} & R & R & R & R & -- & R & R & R & R & -- \\
+\hline
+\texttt{DICH\_VU} & R & -- & -- & R & -- & -- & -- & -- & -- & -- \\
+\hline
+\texttt{SAN\_PHAM} & -- & -- & -- & -- & -- & -- & R & R & R & -- \\
+\hline
+\texttt{GOI\_DICH\_VU} & R & -- & -- & R & -- & R & R & R & -- & R \\
+\hline
+\texttt{CHI\_NHANH\_DICH\_VU} & R & -- & -- & R & -- & -- & -- & -- & -- & -- \\
+\hline
+\texttt{NHAN\_VIEN} & -- & -- & -- & R & -- & R/W & R & -- & R & -- \\
+\hline
+\texttt{LICH\_SU\_CONG\_TAC} & -- & -- & -- & R & -- & R/W & -- & -- & R & -- \\
+\hline
+\texttt{HOI\_VIEN} & R & R & -- & R & -- & -- & R/W & -- & -- & R \\
+\hline
+\texttt{TON\_KHO} & -- & -- & -- & -- & -- & -- & -- & -- & R/W & -- \\
+\hline
+\texttt{HOA\_DON} & -- & -- & -- & -- & -- & -- & R/W & R & R & -- \\
+\hline
+\texttt{CHI\_TIET\_HOA\_DON} & -- & -- & -- & -- & -- & -- & R/W & R & R & -- \\
+\hline
+\texttt{THANH\_TOAN} & -- & -- & -- & -- & -- & -- & R/W & -- & -- & -- \\
+\hline
+\texttt{DANG\_KY\_GOI} & R & -- & -- & R & R/W & R & R/W & -- & -- & R \\
+\hline
+\texttt{CHECK\_IN} & R/W & R & R & -- & -- & -- & -- & -- & -- & R \\
+\hline
+\texttt{LICH\_HEN\_PT} & -- & -- & -- & R/W & R/W & R & -- & -- & -- & -- \\
+\hline
+\texttt{LICH\_SU\_SU\_DUNG\_PT} & -- & -- & -- & -- & W & R & -- & -- & -- & -- \\
+\hline
+\texttt{LICH\_SU\_KHO} & -- & -- & -- & -- & -- & -- & -- & -- & R/W & -- \\
+\hline
+\texttt{LICH\_SU\_DIEM} & -- & -- & -- & -- & -- & -- & W & -- & -- & -- \\
+\hline
+\texttt{LICH\_SU\_HANG} & -- & -- & -- & -- & -- & -- & R/W & -- & -- & -- \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Ma trận tham chiếu truy vấn (10 kịch bản $\times$ 20 bảng; R: Đọc, W: Ghi)}
+\end{table}
 
 \subsubsection{Nhận xét các bảng điểm nóng và định hướng tối ưu}
+Từ ma trận tham chiếu kết hợp đặc thù tăng trưởng dữ liệu của chuỗi 12 chi nhánh, nhóm xác định 6 nhóm bảng điểm nóng cần ưu tiên tối ưu vật lý:
+\begin{itemize}
+    \item \textbf{\texttt{CHECK\_IN} (tần suất ghi rất cao, dữ liệu phình to nhanh nhất):} Tham gia ở 4 kịch bản (\texttt{KB01}, \texttt{KB02}, \texttt{KB03}, \texttt{KB10}). Định hướng là không cài Trigger trên \texttt{CHECK\_IN} để giữ tốc độ ghi giờ cao điểm dưới 50\,ms, đồng thời phân vùng bảng theo thời gian (\texttt{ThoiGianVao}) và tạo chỉ mục bao phủ phục vụ báo cáo tỷ lệ lấp đầy.
+    \item \textbf{\texttt{DANG\_KY\_GOI} (điểm giao của 6/10 kịch bản):} Được đọc liên tục khi quét thẻ vào cổng (\texttt{KB01}), đặt lịch PT (\texttt{KB04}), trừ buổi tập (\texttt{KB05}), kích hoạt gói (\texttt{KB07}) và lọc hội viên sắp hết hạn (\texttt{KB10}). Nhóm áp dụng Filtered Covering Index trên điều kiện \texttt{TrangThai = N'Đang hiệu lực'} để thu gọn kích thước cây chỉ mục và loại bỏ thao tác \textit{Key Lookup}.
+    \item \textbf{\texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON} và \texttt{THANH\_TOAN}:} Vừa chịu tải ghi cao tại quầy thu ngân (\texttt{KB07}), vừa phục vụ tổng hợp doanh thu nhiều tháng (\texttt{KB08}) và đối chiếu xuất kho (\texttt{KB09}). Nhóm phân vùng \texttt{HOA\_DON} theo quý, dùng chỉ mục bao phủ cho báo cáo doanh thu và gom logic đồng bộ Loyalty vào một Trigger duy nhất trên \texttt{THANH\_TOAN}.
+    \item \textbf{\texttt{HOI\_VIEN}:} Xuất hiện ở 5 kịch bản; để tránh quét lại 12 tháng hóa đơn mỗi lần xét hạng, hệ thống áp dụng phi chuẩn hóa có kiểm soát bằng cách lưu trực tiếp \texttt{DiemTichLuy}, \texttt{TongChiTieuNam} và \texttt{MaHang} để cập nhật theo độ phức tạp $O(1)$ và thống kê phân bổ hạng trực tiếp trên bảng này.
+    \item \textbf{\texttt{LICH\_HEN\_PT} và \texttt{LICH\_SU\_CONG\_TAC}:} Chịu tranh chấp đồng thời khi đặt lịch PT (\texttt{KB04}) và nối theo dải ngày khi tính hoa hồng (\texttt{KB06}). Giải pháp kết hợp mức cô lập \texttt{SERIALIZABLE} + gợi ý khóa \texttt{UPDLOCK, HOLDLOCK} cùng các chỉ mục bao phủ theo \texttt{MaNV} và khoảng thời gian.
+    \item \textbf{\texttt{LICH\_SU\_KHO} và \texttt{TON\_KHO}:} Phục vụ đối chiếu xuất/nhập kho không âm và truy xuất lịch sử giao dịch theo chi nhánh, sản phẩm và thời gian (\texttt{KB09}). Nhóm bố trí 2 Composite Covering Index và 1 Trigger tập hợp (\texttt{trg\_CapNhatTonKho}) để đảm bảo tính nhất quán tồn kho.
+\end{itemize}
 
-\subsubsection{Quy trình phát sinh dữ liệu lớn (>= 70.000 dòng/bảng)}
+\subsubsection{Quy trình phát sinh dữ liệu lớn (\texorpdfstring{$\ge 70.000$}{>= 70.000} dòng/bảng)}
+Để phục vụ kiểm chứng hiệu năng Index, Partition và khóa giao dịch trong điều kiện gần thực tế, nhóm xây dựng tệp \texttt{Database\_Scripts/02\_Seed\_Data.sql} chứa thủ tục \texttt{dbo.sp\_Seed\_FitLifeHub\_BigData}. Quy trình phát sinh dữ liệu được tổ chức theo các nguyên tắc kỹ thuật sau:
+\begin{enumerate}
+    \item \textbf{Đảm bảo khả năng tái lập và toàn vẹn khóa ngoại:} Trước khi nạp, thủ tục tạm tắt toàn bộ Trigger trên các bảng (\texttt{DISABLE TRIGGER ALL}) nhằm tránh chi phí kích hoạt dây chuyền khi nạp dữ liệu lịch sử, xóa dữ liệu cũ theo thứ tự ngược phân cấp khóa ngoại (từ bảng nhật ký/giao dịch đến bảng danh mục) và đặt lại bộ đếm tự tăng bằng \texttt{DBCC CHECKIDENT(..., RESEED, 0)}. Sau khi nạp hoàn tất, toàn bộ Trigger được bật lại.
+    \item \textbf{Nạp theo tập hợp (Set-based) với Tally Table:} Thay vì dùng vòng lặp \texttt{WHILE} chèn từng dòng gây chậm, script khởi tạo bảng tạm \texttt{\#Nums} gồm 150.000 số nguyên liên tiếp thông qua CTE tích Đề-các (\texttt{E1} $\rightarrow$ \texttt{E2} $\rightarrow$ \texttt{E4} $\rightarrow$ \texttt{E6}) với khóa chính phân cụm. Mọi bảng dữ liệu lớn đều được sinh bằng một lệnh \texttt{INSERT ... SELECT} từ \texttt{\#Nums} kết hợp các hàm đồng dư để phân bổ đều chi nhánh, thời gian, trạng thái và giá trị tiền.
+    \item \textbf{Tuân thủ ràng buộc tĩnh và chuẩn bị sẵn kịch bản kiểm thử:} Dữ liệu sinh ra bảo đảm đầy đủ các ràng buộc \texttt{CHECK}, \texttt{UNIQUE} và \texttt{FOREIGN KEY} trong \texttt{01\_Create\_Schema.sql}, đồng thời chủ động tạo sẵn các trường hợp nghiệp vụ cần kiểm thử: 120 HLV có lịch sử công tác tại chi nhánh khác trong giai đoạn 2022--2023 trước khi chuyển về chi nhánh hiện tại từ 2024, một số sản phẩm có \texttt{SoLuongTon <= MucTonToiThieu} tại các chi nhánh, và 5.000 gói đăng ký có ngày kết thúc trong vòng 1--14 ngày tính từ thời điểm nạp dữ liệu.
+    \item \textbf{Trình tự nạp 4 nhóm bảng:} (1) 5 bảng danh mục gốc $\rightarrow$ (2) 5 bảng danh mục chi nhánh, nhân sự, hội viên và tồn kho $\rightarrow$ (3) 6 bảng giao dịch lớn $\rightarrow$ (4) 4 bảng nhật ký phụ thuộc.
+\end{enumerate}
 
 \subsubsection{Bảng thống kê quy mô dữ liệu 20 bảng trong cơ sở dữ liệu}
+Kết quả kiểm đếm thực tế sau khi thực thi \texttt{02\_Seed\_Data.sql} trên Microsoft SQL Server (tổng cộng \textbf{931.087 bản ghi} trên toàn bộ 20 bảng, trong đó 11 bảng nghiệp vụ và nhật ký lớn đều đạt từ \textbf{70.000 đến 150.000 dòng}) được tổng hợp ở bảng và hình minh chứng dưới đây.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{| C{1.0cm} | p{4.6cm} | Y | C{3.0cm} |}
+\hline
+\textbf{STT} & \textbf{Tên bảng} & \textbf{Phân nhóm} & \textbf{Số lượng dòng} \\
+\hline
+1 & \texttt{HANG\_HOI\_VIEN} & 1. Danh mục gốc & 3 \\
+\hline
+2 & \texttt{CHI\_NHANH} & 1. Danh mục gốc & 12 \\
+\hline
+3 & \texttt{DICH\_VU} & 1. Danh mục gốc & 5 \\
+\hline
+4 & \texttt{SAN\_PHAM} & 1. Danh mục gốc & 30 \\
+\hline
+5 & \texttt{GOI\_DICH\_VU} & 1. Danh mục gốc & 16 \\
+\hline
+6 & \texttt{CHI\_NHANH\_DICH\_VU} & 2. Danh mục \& Hồ sơ & 60 \\
+\hline
+7 & \texttt{NHAN\_VIEN} & 2. Danh mục \& Hồ sơ & 240 \\
+\hline
+8 & \texttt{LICH\_SU\_CONG\_TAC} & 2. Danh mục \& Hồ sơ & 360 \\
+\hline
+9 & \texttt{HOI\_VIEN} & 2. Danh mục \& Hồ sơ & 70.000 \\
+\hline
+10 & \texttt{TON\_KHO} & 2. Danh mục \& Hồ sơ & 360 \\
+\hline
+11 & \texttt{HOA\_DON} & 3. Giao dịch lớn & 80.000 \\
+\hline
+12 & \texttt{CHI\_TIET\_HOA\_DON} & 3. Giao dịch lớn & 120.000 \\
+\hline
+13 & \texttt{THANH\_TOAN} & 3. Giao dịch lớn & 80.000 \\
+\hline
+14 & \texttt{DANG\_KY\_GOI} & 3. Giao dịch lớn & 75.000 \\
+\hline
+15 & \texttt{CHECK\_IN} & 3. Giao dịch lớn & 150.000 \\
+\hline
+16 & \texttt{LICH\_HEN\_PT} & 3. Giao dịch lớn & 75.000 \\
+\hline
+17 & \texttt{LICH\_SU\_SU\_DUNG\_PT} & 4. Nhật ký phụ thuộc & 70.000 \\
+\hline
+18 & \texttt{LICH\_SU\_KHO} & 4. Nhật ký phụ thuộc & 70.001* \\
+\hline
+19 & \texttt{LICH\_SU\_DIEM} & 4. Nhật ký phụ thuộc & 70.000 \\
+\hline
+20 & \texttt{LICH\_SU\_HANG} & 4. Nhật ký phụ thuộc & 70.000 \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Thống kê quy mô dữ liệu thực tế của 20 bảng (*\texttt{LICH\_SU\_KHO} gồm 70.000 dòng khởi tạo và 1 giao dịch nhập kho thử nghiệm)}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{images/tv4_bigdata_scale.png}
+\par\vspace{6pt}
+\textit{Kết quả kiểm đếm số lượng bản ghi thực tế của 20 bảng trên SQL Server}
+\end{figure}
