@@ -13,15 +13,15 @@ GO
    MÔ TẢ       :
      - Thiết kế Index tối ưu xác thực vào cổng (DANG_KY_GOI, CHI_NHANH_DICH_VU, CHECK_IN)
      - KHÔNG cài Trigger trên bảng CHECK_IN để tối đa hóa thông lượng INSERT
-     - Cài đặt KB01: sp_XuLyCheckIn (RBTV12, RBTV66-69) & sp_XuLyCheckOut (RBTV49)
-     - Ghi chú RBTV26 & RBTV49: Đã được cài đặt sẵn trong 01_Create_Schema.sql
+     - Cài đặt KB01: sp_XuLyCheckIn (RBTV99, RBTV20-69) & sp_XuLyCheckOut (RBTV52)
+     - Ghi chú RBTV26 & RBTV52: Đã được cài đặt sẵn trong 01_Create_Schema.sql
 ============================================================================ */
 
 -- ============================================================================
 -- PHẦN 1: PARTITION & INDEX
 -- ============================================================================
 
--- 1. Index 1 (Tối ưu xác thực vào cổng < 50ms - RBTV67):
+-- 1. Index 1 (Tối ưu xác thực vào cổng < 50ms - RBTV71):
 --    Filtered Covering Index chỉ lập chỉ mục cho các đăng ký gói đang hiệu lực,
 --    loại bỏ hoàn toàn các gói Hết hạn / Đã hủy / Tạm dừng khỏi cây B-Tree.
 IF EXISTS (
@@ -38,7 +38,7 @@ INCLUDE (MaGoi)
 WHERE TrangThai = N'Đang hiệu lực';
 GO
 
--- 2. Index 2 (Tối ưu kiểm tra dịch vụ cung cấp tại chi nhánh - RBTV68):
+-- 2. Index 2 (Tối ưu kiểm tra dịch vụ cung cấp tại chi nhánh - RBTV70):
 --    Composite Index trên (MaCN, MaDV, NgayBatDau, NgayKetThuc) giúp Index Seek
 --    trực tiếp khi kiểm tra chi nhánh có cung cấp dịch vụ Gym/Yoga tại ngày quét.
 IF EXISTS (
@@ -53,7 +53,7 @@ CREATE NONCLUSTERED INDEX IX_CHI_NHANH_DICH_VU_KiemTraDichVu
 ON dbo.CHI_NHANH_DICH_VU (MaCN, MaDV, NgayBatDau, NgayKetThuc);
 GO
 
--- 3. Filtered Index hỗ trợ kiểm tra RBTV12 & sp_XuLyCheckOut tức thì (< 1ms):
+-- 3. Filtered Index hỗ trợ kiểm tra RBTV99 & sp_XuLyCheckOut tức thì (< 1ms):
 --    Chỉ lưu các lượt check-in hợp lệ đang mở (ThoiGianRa IS NULL),
 --    tránh quét hàng trăm nghìn dòng lịch sử đã check-out.
 IF EXISTS (
@@ -79,7 +79,7 @@ GO
 --   TUYỆT ĐỐI KHÔNG cài Trigger trên bảng CHECK_IN nhằm tối đa hóa thông lượng ghi
 --   (INSERT) trong khung giờ cao điểm (17:00 - 20:00, > 10.000 lượt), tránh giữ khóa
 --   (Lock) lâu trên trang dữ liệu làm vượt ngưỡng < 50ms.
---   Toàn bộ 5 RBTV động (RBTV12, RBTV66, RBTV67, RBTV68, RBTV69) được xử lý tập
+--   Toàn bộ 5 RBTV động (RBTV99, RBTV20, RBTV71, RBTV70, RBTV71) được xử lý tập
 --   trung trong Stored Procedure sp_XuLyCheckIn.
 
 
@@ -94,9 +94,9 @@ GO
 --        @MaCN         : Mã chi nhánh đặt cổng kiểm soát
 --        @MaThietBi    : Mã thiết bị/cửa kiểm soát (tùy chọn)
 --        @ThoiGianQuet : Thời điểm quét thẻ (mặc định SYSDATETIME())
---      Kiểm tra RBTV66, RBTV69, RBTV68, RBTV12, RBTV67; luôn ghi log vào CHECK_IN
+--      Kiểm tra RBTV20, RBTV71, RBTV70, RBTV99, RBTV71; luôn ghi log vào CHECK_IN
 --      (trừ trường hợp MaHV/MaCN không tồn tại vì vi phạm khóa ngoại FK).
---      Kiểm soát đồng thời RBTV12 bằng Transaction ngắn + UPDLOCK, HOLDLOCK.
+--      Kiểm soát đồng thời RBTV99 bằng Transaction ngắn + UPDLOCK, HOLDLOCK.
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_XuLyCheckIn
     @MaHV          BIGINT,
@@ -129,7 +129,7 @@ BEGIN
     -- Bước 0: Kiểm tra tham số đầu vào cơ bản
     IF @MaHV IS NULL OR @MaHV <= 0 OR @MaCN IS NULL OR LTRIM(RTRIM(@MaCN)) = ''
     BEGIN
-        SET @LyDo = N'Từ chối: Tham số @MaHV hoặc @MaCN không hợp lệ.';
+        SET @LyDo = N'Từ chối: Tham số @MaHV hoặc @MaCN không hợp lệ.'; -- Kiểm tra tham số đầu vào
         SELECT
             CAST(NULL AS BIGINT)        AS MaCheckIn,
             @MaHV                       AS MaHV,
@@ -148,7 +148,7 @@ BEGIN
     -- Thứ tự khóa chuẩn để tránh deadlock:
     --   1. HOI_VIEN (HOLDLOCK - Shared lock giữ tới COMMIT)
     --   2. CHI_NHANH (HOLDLOCK - Shared lock giữ tới COMMIT)
-    --   3. CHECK_IN (UPDLOCK, HOLDLOCK cho RBTV12 -> X khi INSERT)
+    --   3. CHECK_IN (UPDLOCK, HOLDLOCK cho RBTV99 -> X khi INSERT)
     --   4. DANG_KY_GOI / GOI_DICH_VU / DICH_VU / CHI_NHANH_DICH_VU (HOLDLOCK)
     -- Lưu ý: Shared lock (HOLDLOCK) trên CHI_NHANH cho phép hàng nghìn lượt check-in
     -- cùng chi nhánh chạy song song không nghẽn nhau, đồng thời chặn UPDATE trạng thái
@@ -156,7 +156,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- Bước 1: Kiểm tra tồn tại & trạng thái Hội viên (RBTV66) với HOLDLOCK trong transaction
+        -- Bước 1: Kiểm tra tồn tại & trạng thái Hội viên (RBTV20) với HOLDLOCK trong transaction
         SELECT
             @HoTenHV      = HoTen,
             @TrangThaiHV  = TrangThai,
@@ -167,7 +167,7 @@ BEGIN
         IF @HoTenHV IS NULL
         BEGIN
             ROLLBACK TRANSACTION;
-            SET @LyDo = N'Từ chối (RBTV66): Mã hội viên không tồn tại trong hệ thống.';
+            SET @LyDo = N'Từ chối: Mã hội viên không tồn tại trong hệ thống.'; -- Toàn vẹn khóa ngoại (FK)
             SELECT
                 CAST(NULL AS BIGINT)        AS MaCheckIn,
                 @MaHV                       AS MaHV,
@@ -182,7 +182,7 @@ BEGIN
             RETURN;
         END;
 
-        -- Bước 2: Kiểm tra tồn tại & trạng thái Chi nhánh (RBTV68, RBTV69) với HOLDLOCK trong transaction
+        -- Bước 2: Kiểm tra tồn tại & trạng thái Chi nhánh (RBTV70, RBTV71) với HOLDLOCK trong transaction
         SELECT
             @TenCN       = TenCN,
             @TrangThaiCN = TrangThai,
@@ -194,7 +194,7 @@ BEGIN
         IF @TenCN IS NULL
         BEGIN
             ROLLBACK TRANSACTION;
-            SET @LyDo = N'Từ chối (RBTV68): Mã chi nhánh không tồn tại trong hệ thống.';
+            SET @LyDo = N'Từ chối: Mã chi nhánh không tồn tại trong hệ thống.'; -- Toàn vẹn khóa ngoại (FK)
             SELECT
                 CAST(NULL AS BIGINT)        AS MaCheckIn,
                 @MaHV                       AS MaHV,
@@ -213,28 +213,28 @@ BEGIN
         IF @TrangThaiHV <> N'Hoạt động'
         BEGIN
             SET @KetQuaXacThuc = N'Từ chối';
-            SET @LyDo = N'Từ chối (RBTV66): Tài khoản hội viên đang ở trạng thái "' + @TrangThaiHV + N'".';
+            SET @LyDo = N'Từ chối: Tài khoản hội viên đang ở trạng thái "' + @TrangThaiHV + N'".'; -- RBTV100
         END
         ELSE IF @QuetLuc < @NgayDangKyHV
         BEGIN
             SET @KetQuaXacThuc = N'Từ chối';
-            SET @LyDo = N'Từ chối (RBTV69): Thời điểm check-in trước ngày đăng ký hội viên.';
+            SET @LyDo = N'Từ chối: Thời điểm check-in trước ngày đăng ký hội viên.'; -- RBTV72
         END
         ELSE IF @TrangThaiCN <> N'Hoạt động'
         BEGIN
             SET @KetQuaXacThuc = N'Từ chối';
-            SET @LyDo = N'Từ chối (RBTV68): Chi nhánh hiện đang ở trạng thái "' + @TrangThaiCN + N'".';
+            SET @LyDo = N'Từ chối: Chi nhánh hiện đang ở trạng thái "' + @TrangThaiCN + N'".'; -- RBTV100
         END
         ELSE IF @GioQuet < @GioMoCua OR @GioQuet > @GioDongCua
         BEGIN
             SET @KetQuaXacThuc = N'Từ chối';
-            SET @LyDo = N'Từ chối (RBTV69): Ngoài khung giờ hoạt động của chi nhánh ('
+            SET @LyDo = N'Từ chối: Ngoài khung giờ hoạt động của chi nhánh (' -- RBTV71
                       + CONVERT(VARCHAR(5), @GioMoCua, 108) + N' - '
                       + CONVERT(VARCHAR(5), @GioDongCua, 108) + N').';
         END
         ELSE
         BEGIN
-            -- Bước 7: Kiểm tra RBTV12 với UPDLOCK + HOLDLOCK trên Filtered Index IX_CHECK_IN_DangMo
+            -- Bước 7: Kiểm tra RBTV99 với UPDLOCK + HOLDLOCK trên Filtered Index IX_CHECK_IN_DangMo
             --         Chặn 2 session đồng thời cùng tạo 2 lượt hợp lệ đang mở cho cùng @MaHV
             IF EXISTS (
                 SELECT 1
@@ -245,11 +245,11 @@ BEGIN
             )
             BEGIN
                 SET @KetQuaXacThuc = N'Từ chối';
-                SET @LyDo = N'Từ chối (RBTV12): Hội viên đang có lượt check-in hợp lệ chưa check-out.';
+                SET @LyDo = N'Từ chối: Hội viên đang có lượt check-in hợp lệ chưa check-out.'; -- RBTV99
             END
             ELSE
             BEGIN
-                -- Bước 8 & 9: Kiểm tra RBTV67 (gói Gym/Yoga hiệu lực) & RBTV68 (chi nhánh cung cấp dịch vụ)
+                -- Bước 8 & 9: Kiểm tra RBTV71 (gói Gym/Yoga hiệu lực) & RBTV70 (chi nhánh cung cấp dịch vụ)
                 --             Giữ HOLDLOCK bảo đảm hiệu lực gói/dịch vụ ổn định cho tới khi INSERT hoàn tất
                 DECLARE @CoGoiHopLe BIT = 0;
                 DECLARE @CoDichVuCN BIT = 0;
@@ -296,13 +296,13 @@ BEGIN
                 IF @CoGoiHopLe = 0
                 BEGIN
                     SET @KetQuaXacThuc = N'Từ chối';
-                    SET @LyDo = N'Từ chối (RBTV67): Hội viên không có gói Gym/Yoga còn hiệu lực vào ngày '
+                    SET @LyDo = N'Từ chối: Hội viên không có gói Gym/Yoga còn hiệu lực vào ngày ' -- RBTV69
                               + CONVERT(VARCHAR(10), @NgayQuet, 103) + N'.';
                 END
                 ELSE IF @CoDichVuCN = 0
                 BEGIN
                     SET @KetQuaXacThuc = N'Từ chối';
-                    SET @LyDo = N'Từ chối (RBTV68): Chi nhánh ' + @TenCN + N' không cung cấp dịch vụ tương ứng với gói tập của hội viên.';
+                    SET @LyDo = N'Từ chối: Chi nhánh ' + @TenCN + N' không cung cấp dịch vụ tương ứng với gói tập của hội viên.'; -- RBTV70
                 END
                 ELSE
                 BEGIN
@@ -367,7 +367,7 @@ GO
 --      Tham số:
 --        @MaHV       : Mã hội viên quét thẻ ra về
 --        @ThoiGianRa : Thời điểm check-out (mặc định SYSDATETIME())
---      Tìm lượt check-in hợp lệ đang mở gần nhất và cập nhật đúng 1 dòng (RBTV49)
+--      Tìm lượt check-in hợp lệ đang mở gần nhất và cập nhật đúng 1 dòng (RBTV52)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_XuLyCheckOut
     @MaHV        BIGINT,
@@ -394,7 +394,7 @@ BEGIN
             CAST(NULL AS DATETIME2)     AS ThoiGianVao,
             @RaLuc                      AS ThoiGianRa,
             N'Từ chối'                  AS KetQua,
-            N'Từ chối: Mã hội viên không hợp lệ.' AS ThongBao,
+            N'Từ chối: Mã hội viên không hợp lệ.' AS ThongBao, -- Kiểm tra tham số đầu vào
             CAST(DATEDIFF(MICROSECOND, @StartTime, SYSDATETIME()) / 1000.0 AS DECIMAL(10, 3)) AS ThoiGianXuLyMs;
         RETURN;
     END;
@@ -413,7 +413,7 @@ BEGIN
             CAST(NULL AS DATETIME2)     AS ThoiGianVao,
             @RaLuc                      AS ThoiGianRa,
             N'Thất bại'                 AS KetQua,
-            N'Lỗi: Mã hội viên không tồn tại trong hệ thống.' AS ThongBao,
+            N'Lỗi: Mã hội viên không tồn tại trong hệ thống.' AS ThongBao, -- Toàn vẹn khóa ngoại (FK)
             CAST(DATEDIFF(MICROSECOND, @StartTime, SYSDATETIME()) / 1000.0 AS DECIMAL(10, 3)) AS ThoiGianXuLyMs;
         RETURN;
     END;
@@ -443,12 +443,12 @@ BEGIN
                 CAST(NULL AS DATETIME2)   AS ThoiGianVao,
                 @RaLuc                    AS ThoiGianRa,
                 N'Từ chối'                AS KetQua,
-                N'Không tìm thấy lượt check-in hợp lệ đang mở của hội viên.' AS ThongBao,
+                N'Không tìm thấy lượt check-in hợp lệ đang mở của hội viên.' AS ThongBao, -- RBTV99
                 CAST(DATEDIFF(MICROSECOND, @StartTime, SYSDATETIME()) / 1000.0 AS DECIMAL(10, 3)) AS ThoiGianXuLyMs;
             RETURN;
         END;
 
-        -- Kiểm tra RBTV49: ThoiGianRa >= ThoiGianVao
+        -- Kiểm tra RBTV52: ThoiGianRa >= ThoiGianVao
         IF @RaLuc < @ThoiGianVao
         BEGIN
             ROLLBACK TRANSACTION;
@@ -460,7 +460,7 @@ BEGIN
                 @ThoiGianVao         AS ThoiGianVao,
                 @RaLuc               AS ThoiGianRa,
                 N'Từ chối'           AS KetQua,
-                N'Từ chối (RBTV49): Thời gian check-out không được nhỏ hơn thời gian check-in.' AS ThongBao,
+                N'Từ chối: Thời gian check-out không được nhỏ hơn thời gian check-in.' AS ThongBao, -- RBTV52
                 CAST(DATEDIFF(MICROSECOND, @StartTime, SYSDATETIME()) / 1000.0 AS DECIMAL(10, 3)) AS ThoiGianXuLyMs;
             RETURN;
         END;
@@ -517,12 +517,12 @@ GO
 
 -- 1. Kiểm thử các RBTV cốt lõi
 EXEC dbo.sp_XuLyCheckIn  @MaHV = 30001, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00';
-EXEC dbo.sp_XuLyCheckIn  @MaHV = 30001, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:35:00'; -- RBTV12
-EXEC dbo.sp_XuLyCheckOut @MaHV = 30001, @ThoiGianRa = '2026-12-05T18:00:00'; -- RBTV49
+EXEC dbo.sp_XuLyCheckIn  @MaHV = 30001, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:35:00'; -- RBTV99
+EXEC dbo.sp_XuLyCheckOut @MaHV = 30001, @ThoiGianRa = '2026-12-05T18:00:00'; -- RBTV52
 EXEC dbo.sp_XuLyCheckOut @MaHV = 30001, @ThoiGianRa = '2026-12-05T20:00:00'; -- Hợp lệ
-EXEC dbo.sp_XuLyCheckIn  @MaHV = 25,    @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV66
-EXEC dbo.sp_XuLyCheckIn  @MaHV = 1,     @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV67
-EXEC dbo.sp_XuLyCheckIn  @MaHV = 30002, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T23:15:00'; -- RBTV69
+EXEC dbo.sp_XuLyCheckIn  @MaHV = 25,    @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV20
+EXEC dbo.sp_XuLyCheckIn  @MaHV = 1,     @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV71
+EXEC dbo.sp_XuLyCheckIn  @MaHV = 30002, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T23:15:00'; -- RBTV71
 GO
 
 SET STATISTICS TIME OFF;

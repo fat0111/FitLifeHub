@@ -49,9 +49,9 @@ GO
 -- ============================================================================
 
 -- 1. Trigger trg_CapNhatTonKho trên bảng LICH_SU_KHO (AFTER INSERT):
---    Gom 2 ràng buộc toàn vẹn RBTV86 & RBTV87 vào 1 Trigger duy nhất xử lý theo tập hợp (Set-based):
---    + RBTV86: Kiểm tra tồn kho không âm (TON_KHO.SoLuongTon + Tồn biến động < 0 -> ROLLBACK)
---    + RBTV87: Tự động đồng bộ dữ liệu dẫn xuất TON_KHO.SoLuongTon và NgayCapNhat = SYSDATETIME()
+--    Gom 2 ràng buộc toàn vẹn RBTV38 & RBTV90 vào 1 Trigger duy nhất xử lý theo tập hợp (Set-based):
+--    + RBTV38: Kiểm tra tồn kho không âm (TON_KHO.SoLuongTon + Tồn biến động < 0 -> ROLLBACK)
+--    + RBTV90: Tự động đồng bộ dữ liệu dẫn xuất TON_KHO.SoLuongTon và NgayCapNhat = SYSDATETIME()
 CREATE OR ALTER TRIGGER dbo.trg_CapNhatTonKho
 ON dbo.LICH_SU_KHO
 AFTER INSERT
@@ -71,12 +71,12 @@ BEGIN
         WHERE tk.MaSP IS NULL
     )
     BEGIN
-        RAISERROR(N'Lỗi RBTV86/RBTV87: Sản phẩm chưa được khởi tạo danh mục tồn kho tại chi nhánh này.', 16, 1);
+        RAISERROR(N'Lỗi: Sản phẩm chưa được khởi tạo danh mục tồn kho tại chi nhánh này.', 16, 1); -- RBTV38/RBTV90
         ROLLBACK TRANSACTION;
         RETURN;
     END;
 
-    -- 2. RBTV86: Kiểm tra nếu số lượng tồn sau khi cộng/trừ biến động bị âm (< 0)
+    -- 2. RBTV38: Kiểm tra nếu số lượng tồn sau khi cộng/trừ biến động bị âm (< 0)
     --    Gom nhóm theo (MaCN, MaSP) để đảm bảo an toàn cả khi INSERT nhiều dòng cùng lúc
     IF EXISTS (
         SELECT 1
@@ -90,12 +90,12 @@ BEGIN
         WHERE tk.SoLuongTon + delta.TongThayDoi < 0
     )
     BEGIN
-        RAISERROR(N'Lỗi RBTV86: Không đủ số lượng tồn kho tại chi nhánh để thực hiện giao dịch xuất/điều chỉnh.', 16, 1);
+        RAISERROR(N'Lỗi: Không đủ số lượng tồn kho tại chi nhánh để thực hiện giao dịch xuất/điều chỉnh.', 16, 1); -- RBTV38
         ROLLBACK TRANSACTION;
         RETURN;
     END;
 
-    -- 3. RBTV87: Tự động cập nhật số lượng tồn kho hiện tại và thời gian cập nhật
+    -- 3. RBTV90: Tự động cập nhật số lượng tồn kho hiện tại và thời gian cập nhật
     UPDATE tk
     SET tk.SoLuongTon  = tk.SoLuongTon + delta.TongThayDoi,
         tk.NgayCapNhat = SYSDATETIME()
@@ -119,8 +119,8 @@ GO
 -- ----------------------------------------------------------------------------
 
 -- 1.1. Thủ tục sp_GiaoDichKho:
---      Thực hiện giao dịch Nhập / Xuất / Điều chỉnh kho, kiểm tra RBTV88 & RBTV89,
---      và chèn vào LICH_SU_KHO để kích hoạt Trigger trg_CapNhatTonKho (RBTV86, RBTV87).
+--      Thực hiện giao dịch Nhập / Xuất / Điều chỉnh kho, kiểm tra RBTV91 & RBTV92,
+--      và chèn vào LICH_SU_KHO để kích hoạt Trigger trg_CapNhatTonKho (RBTV38, RBTV90).
 CREATE OR ALTER PROCEDURE dbo.sp_GiaoDichKho
     @MaCN            VARCHAR(10),
     @MaSP            VARCHAR(10),
@@ -138,10 +138,10 @@ BEGIN
     DECLARE @NgayGD     DATE      = CAST(@ThoiDiemGD AS DATE);
 
     BEGIN TRY
-        -- Kiểm tra miền giá trị loại giao dịch và dấu số lượng thay đổi (RBTV39, RBTV56, RBTV57)
+        -- Kiểm tra miền giá trị loại giao dịch và dấu số lượng thay đổi (RBTV39, RBTV59, RBTV60)
         IF @LoaiGiaoDich NOT IN (N'Nhập', N'Xuất', N'Điều chỉnh')
         BEGIN
-            RAISERROR(N'Lỗi RBTV39: Loại giao dịch kho chỉ nhận giá trị ''Nhập'', ''Xuất'' hoặc ''Điều chỉnh''.', 16, 1);
+            RAISERROR(N'Lỗi: Loại giao dịch kho chỉ nhận giá trị ''Nhập'', ''Xuất'' hoặc ''Điều chỉnh''.', 16, 1); -- RBTV39
             RETURN;
         END;
 
@@ -149,28 +149,28 @@ BEGIN
             OR (@LoaiGiaoDich = N'Xuất' AND @SoLuongThayDoi >= 0)
             OR (@LoaiGiaoDich = N'Điều chỉnh' AND @SoLuongThayDoi = 0)
         BEGIN
-            RAISERROR(N'Lỗi RBTV56: Dấu của SoLuongThayDoi không khớp với LoaiGiaoDich (Nhập > 0, Xuất < 0, Điều chỉnh <> 0).', 16, 1);
+            RAISERROR(N'Lỗi: Dấu của SoLuongThayDoi không khớp với LoaiGiaoDich (Nhập > 0, Xuất < 0, Điều chỉnh <> 0).', 16, 1); -- RBTV59
             RETURN;
         END;
 
         IF @LoaiGiaoDich IN (N'Nhập', N'Điều chỉnh') AND @MaHD IS NOT NULL
         BEGIN
-            RAISERROR(N'Lỗi RBTV57: Giao dịch Nhập hoặc Điều chỉnh kho không được gắn với Mã hóa đơn (MaHD phải là NULL).', 16, 1);
+            RAISERROR(N'Lỗi: Giao dịch Nhập hoặc Điều chỉnh kho không được gắn với Mã hóa đơn (MaHD phải là NULL).', 16, 1); -- RBTV60
             RETURN;
         END;
 
         -- Kiểm tra sản phẩm tồn tại và đang kinh doanh (đối với Nhập/Xuất bán hàng)
         IF NOT EXISTS (SELECT 1 FROM dbo.SAN_PHAM WHERE MaSP = @MaSP)
         BEGIN
-            RAISERROR(N'Lỗi: Mã sản phẩm không tồn tại trong hệ thống.', 16, 1);
+            RAISERROR(N'Lỗi: Mã sản phẩm không tồn tại trong hệ thống.', 16, 1); -- Toàn vẹn khóa ngoại (FK)
             RETURN;
         END;
 
-        -- Các kiểm tra phụ thuộc dữ liệu (RBTV89, RBTV88) được đặt TRONG giao dịch để tránh tranh chấp
+        -- Các kiểm tra phụ thuộc dữ liệu (RBTV92, RBTV91) được đặt TRONG giao dịch để tránh tranh chấp
         -- đồng thời (2 phiên cùng xuất kho cho 1 hóa đơn). Lỗi RAISERROR trong khối TRY sẽ nhảy sang CATCH và ROLLBACK.
         BEGIN TRANSACTION;
 
-        -- RBTV89 (Thẩm quyền nhân viên kho):
+        -- RBTV92 (Thẩm quyền nhân viên kho):
         -- Nhân viên thực hiện giao dịch (@MaNV) phải đang làm việc tại chính chi nhánh @MaCN phát sinh giao dịch
         IF NOT EXISTS (
             SELECT 1
@@ -185,11 +185,11 @@ BEGIN
               AND (lsct.NgayKetThuc IS NULL OR lsct.NgayKetThuc >= @NgayGD)
         )
         BEGIN
-            RAISERROR(N'Lỗi RBTV89: Nhân viên thực hiện giao dịch kho không làm việc tại chi nhánh phát sinh giao dịch ở thời điểm hiện tại.', 16, 1);
+            RAISERROR(N'Lỗi: Nhân viên thực hiện giao dịch kho không làm việc tại chi nhánh phát sinh giao dịch ở thời điểm hiện tại.', 16, 1); -- RBTV92
             RETURN;
         END;
 
-        -- RBTV88 (Đối chiếu xuất kho bán hàng):
+        -- RBTV91 (Đối chiếu xuất kho bán hàng):
         -- Khi LoaiGiaoDich = N'Xuất' và có đính kèm @MaHD, sản phẩm @MaSP, chi nhánh @MaCN
         -- và số lượng xuất ABS(@SoLuongThayDoi) phải khớp chính xác với dòng chi tiết trong CHI_TIET_HOA_DON của hóa đơn đã thanh toán đó.
         IF @LoaiGiaoDich = N'Xuất' AND @MaHD IS NOT NULL
@@ -206,7 +206,7 @@ BEGIN
                   AND cthd.SoLuong   = ABS(@SoLuongThayDoi)
             )
             BEGIN
-                RAISERROR(N'Lỗi RBTV88: Giao dịch xuất kho theo hóa đơn không khớp với chi nhánh, trạng thái thanh toán, mã sản phẩm hoặc số lượng trên CHI_TIET_HOA_DON.', 16, 1);
+                RAISERROR(N'Lỗi: Giao dịch xuất kho theo hóa đơn không khớp với chi nhánh, trạng thái thanh toán, mã sản phẩm hoặc số lượng trên CHI_TIET_HOA_DON.', 16, 1); -- RBTV91
                 RETURN;
             END;
 
@@ -222,12 +222,12 @@ BEGIN
                   AND LoaiGiaoDich = N'Xuất'
             )
             BEGIN
-                RAISERROR(N'Lỗi RBTV88: Sản phẩm trong hóa đơn này đã được xuất kho trước đó.', 16, 1);
+                RAISERROR(N'Lỗi: Sản phẩm trong hóa đơn này đã được xuất kho trước đó.', 16, 1); -- RBTV104
                 RETURN;
             END;
         END;
 
-        -- Chèn giao dịch vào LICH_SU_KHO (kích hoạt Trigger trg_CapNhatTonKho kiểm tra RBTV86 và cập nhật RBTV87)
+        -- Chèn giao dịch vào LICH_SU_KHO (kích hoạt Trigger trg_CapNhatTonKho kiểm tra RBTV38 và cập nhật RBTV90)
         INSERT INTO dbo.LICH_SU_KHO (
             LoaiGiaoDich,
             SoLuongThayDoi,
@@ -353,7 +353,7 @@ BEGIN
 
     IF @CheDo NOT IN (0, 1, 2)
     BEGIN
-        RAISERROR(N'Lỗi: @CheDo chỉ nhận 0 (cả 2 nhóm), 1 (sắp hết hạn) hoặc 2 (không đi tập).', 16, 1);
+        RAISERROR(N'Lỗi: @CheDo chỉ nhận 0 (cả 2 nhóm), 1 (sắp hết hạn) hoặc 2 (không đi tập).', 16, 1); -- Kiểm tra tham số đầu vào
         RETURN;
     END;
 
@@ -515,8 +515,8 @@ EXEC dbo.sp_GiaoDichKho
     @GhiChu         = N'Nhập bổ sung hàng dưới định mức tại CN001';
 GO
 
--- 3. Kiểm thử RBTV86 - Chặn xuất/điều chỉnh vượt quá số lượng tồn kho (Gây tồn kho âm -> ROLLBACK):
-PRINT N'--- [TEST 3] Kiểm thử RBTV86: Cố tình điều chỉnh giảm vượt tồn kho hiện tại ---';
+-- 3. Kiểm thử RBTV38 - Chặn xuất/điều chỉnh vượt quá số lượng tồn kho (Gây tồn kho âm -> ROLLBACK):
+PRINT N'--- [TEST 3] Kiểm thử RBTV38: Cố tình điều chỉnh giảm vượt tồn kho hiện tại ---';
 BEGIN TRY
     EXEC dbo.sp_GiaoDichKho
         @MaCN           = 'CN001',
@@ -525,15 +525,15 @@ BEGIN TRY
         @LoaiGiaoDich   = N'Điều chỉnh',
         @SoLuongThayDoi = -999999,
         @MaHD           = NULL,
-        @GhiChu         = N'Test chặn tồn kho âm RBTV86';
+        @GhiChu         = N'Test chặn tồn kho âm RBTV38';
 END TRY
 BEGIN CATCH
-    PRINT N'-> [PASS RBTV86] Đã chặn thành công giao dịch làm âm kho: ' + ERROR_MESSAGE();
+    PRINT N'-> [PASS RBTV38] Đã chặn thành công giao dịch làm âm kho: ' + ERROR_MESSAGE();
 END CATCH;
 GO
 
--- 4. Kiểm thử RBTV89 - Chặn nhân viên chi nhánh khác thực hiện giao dịch kho tại CN001:
-PRINT N'--- [TEST 4] Kiểm thử RBTV89: Nhân viên CN002 (MaNV = 182) thao tác kho tại CN001 ---';
+-- 4. Kiểm thử RBTV92 - Chặn nhân viên chi nhánh khác thực hiện giao dịch kho tại CN001:
+PRINT N'--- [TEST 4] Kiểm thử RBTV92: Nhân viên CN002 (MaNV = 182) thao tác kho tại CN001 ---';
 BEGIN TRY
     EXEC dbo.sp_GiaoDichKho
         @MaCN           = 'CN001',
@@ -542,15 +542,15 @@ BEGIN TRY
         @LoaiGiaoDich   = N'Nhập',
         @SoLuongThayDoi = 10,
         @MaHD           = NULL,
-        @GhiChu         = N'Test chặn sai thẩm quyền chi nhánh RBTV89';
+        @GhiChu         = N'Test chặn sai thẩm quyền chi nhánh RBTV92';
 END TRY
 BEGIN CATCH
-    PRINT N'-> [PASS RBTV89] Đã chặn thành công nhân viên sai chi nhánh: ' + ERROR_MESSAGE();
+    PRINT N'-> [PASS RBTV92] Đã chặn thành công nhân viên sai chi nhánh: ' + ERROR_MESSAGE();
 END CATCH;
 GO
 
--- 4b. Kiểm thử RBTV88 - Xuất kho theo hóa đơn #40001 (CN005, SP011, SL = 1, NV 185) nhưng sai số lượng:
-PRINT N'--- [TEST 4b] Kiểm thử RBTV88: Xuất 2 sản phẩm trong khi hóa đơn #40001 chỉ bán 1 ---';
+-- 4b. Kiểm thử RBTV91 - Xuất kho theo hóa đơn #40001 (CN005, SP011, SL = 1, NV 185) nhưng sai số lượng:
+PRINT N'--- [TEST 4b] Kiểm thử RBTV91: Xuất 2 sản phẩm trong khi hóa đơn #40001 chỉ bán 1 ---';
 BEGIN TRY
     EXEC dbo.sp_GiaoDichKho
         @MaCN           = 'CN005',
@@ -559,15 +559,15 @@ BEGIN TRY
         @LoaiGiaoDich   = N'Xuất',
         @SoLuongThayDoi = -2,
         @MaHD           = 40001,
-        @GhiChu         = N'Test chặn xuất sai số lượng RBTV88';
+        @GhiChu         = N'Test chặn xuất sai số lượng RBTV91';
 END TRY
 BEGIN CATCH
-    PRINT N'-> [PASS RBTV88] Đã chặn xuất kho lệch hóa đơn: ' + ERROR_MESSAGE();
+    PRINT N'-> [PASS RBTV91] Đã chặn xuất kho lệch hóa đơn: ' + ERROR_MESSAGE();
 END CATCH;
 GO
 
--- 4c. Kiểm thử RBTV88 - Xuất kho lặp lại cho hóa đơn #40001 (đã xuất sẵn trong dữ liệu mẫu):
-PRINT N'--- [TEST 4c] Kiểm thử RBTV88: Xuất kho trùng lần 2 cho hóa đơn #40001 ---';
+-- 4c. Kiểm thử RBTV91 - Xuất kho lặp lại cho hóa đơn #40001 (đã xuất sẵn trong dữ liệu mẫu):
+PRINT N'--- [TEST 4c] Kiểm thử RBTV91: Xuất kho trùng lần 2 cho hóa đơn #40001 ---';
 BEGIN TRY
     EXEC dbo.sp_GiaoDichKho
         @MaCN           = 'CN005',
@@ -576,10 +576,10 @@ BEGIN TRY
         @LoaiGiaoDich   = N'Xuất',
         @SoLuongThayDoi = -1,
         @MaHD           = 40001,
-        @GhiChu         = N'Test chặn xuất trùng RBTV88';
+        @GhiChu         = N'Test chặn xuất trùng RBTV91';
 END TRY
 BEGIN CATCH
-    PRINT N'-> [PASS RBTV88] Đã chặn xuất kho trùng hóa đơn: ' + ERROR_MESSAGE();
+    PRINT N'-> [PASS RBTV91] Đã chặn xuất kho trùng hóa đơn: ' + ERROR_MESSAGE();
 END CATCH;
 GO
 

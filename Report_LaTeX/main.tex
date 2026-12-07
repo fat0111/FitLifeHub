@@ -82,7 +82,7 @@
     {\large \textbf{TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN}}\\[4pt]
     {\large \textbf{KHOA CÔNG NGHỆ THÔNG TIN}}\\[1.2cm]
 
-    \includegraphics[width=3.6cm]{hcmus-logo.png}\\[1.2cm]
+    \includegraphics[width=3.6cm]{images/hcmus-logo.png}\\[1.2cm]
 
     {\LARGE \textbf{ĐỒ ÁN THỰC HÀNH}}\\[8pt]
     {\large Học phần: CSC12002 -- Cơ sở dữ liệu nâng cao}\\[5pt]
@@ -285,7 +285,7 @@ Tần suất giao dịch cao không tự động đồng nghĩa với truy vấn
 
 \vspace{1em}
 \begin{center}
-    \includegraphics[width=\textwidth]{ER.jpg}
+    \includegraphics[width=\textwidth]{images/ER.jpg}
     \\[6pt]
     \textit{Hình 3.1: Mô hình thực thể kết hợp (ERD) hệ thống FitLife Hub}
 \end{center}
@@ -2605,6 +2605,118 @@ HOI\_VIEN & + & $-$ & +(TongChiTieuNam, MaHang) \\
 HOA\_DON & + & + & +(MaHV, NgayLap, ThanhTien, TrangThai) \\
 \hline
 HANG\_HOI\_VIEN & + & $-$ & +(ChiTieuToiThieu) \\
+\hline
+\end{tabularx}
+\end{small}
+
+\subsubsection{E. Ràng buộc bổ sung ở mức cài đặt nghiệp vụ}
+
+\vspace{0.8em}
+\textbf{RBTV99. Mỗi hội viên chỉ có tối đa một lượt check-in hợp lệ đang mở tại một thời điểm} \\
+\textbf{Bối cảnh:} CHECK\_IN \\
+\textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (\text{card}(\{s \mid s \in \text{CHECK\_IN} \land s.\text{MaHV} = t.\text{MaHV} \land s.\text{KetQuaXacThuc} = \text{'Hợp lệ'} \land s.\text{ThoiGianRa} = \text{NULL}\}) \le 1)$
+
+\vspace{0.3em}
+\begin{small}
+\begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
+\hline
+\textbf{RBTV99} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
+\hline
+CHECK\_IN & + & $-$ & +(MaHV, KetQuaXacThuc, ThoiGianRa) \\
+\hline
+\end{tabularx}
+\end{small}
+
+\vspace{0.8em}
+\textbf{RBTV100. Check-in hợp lệ yêu cầu hội viên và chi nhánh đang hoạt động} \\
+\textbf{Bối cảnh:} CHECK\_IN, HOI\_VIEN, CHI\_NHANH \\
+\textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (t.\text{KetQuaXacThuc} = \text{'Hợp lệ'} \Rightarrow \exists h \in \text{HOI\_VIEN}, \exists c \in \text{CHI\_NHANH} \; (h.\text{MaHV} = t.\text{MaHV} \land h.\text{TrangThai} = \text{'Hoạt động'} \land c.\text{MaCN} = t.\text{MaCN} \land c.\text{TrangThai} = \text{'Hoạt động'}))$
+
+\vspace{0.3em}
+\begin{small}
+\begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
+\hline
+\textbf{RBTV100} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
+\hline
+CHECK\_IN & + & $-$ & +(MaHV, MaCN, KetQuaXacThuc) \\
+\hline
+HOI\_VIEN & $-$ & $-$ & +(TrangThai) \\
+\hline
+CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
+\hline
+\end{tabularx}
+\end{small}
+
+\vspace{0.8em}
+\textbf{RBTV101. Thời lượng buổi tập PT diễn ra trong cùng một ngày và từ 30 đến 180 phút} \\
+\textbf{Bối cảnh:} LICH\_HEN\_PT \\
+\textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (\text{DATE}(t.\text{ThoiGianBatDau}) = \text{DATE}(t.\text{ThoiGianKetThuc}) \land 30 \le \text{DATEDIFF}(\text{MINUTE}, t.\text{ThoiGianBatDau}, t.\text{ThoiGianKetThuc}) \le 180)$
+
+\vspace{0.3em}
+\begin{small}
+\begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
+\hline
+\textbf{RBTV101} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
+\hline
+LICH\_HEN\_PT & + & $-$ & +(ThoiGianBatDau, ThoiGianKetThuc) \\
+\hline
+\end{tabularx}
+\end{small}
+
+\vspace{0.8em}
+\textbf{RBTV102. Lịch hẹn PT chỉ được đặt khi hội viên, huấn luyện viên và chi nhánh đang hoạt động} \\
+\textbf{Bối cảnh:} LICH\_HEN\_PT, HOI\_VIEN, NHAN\_VIEN, CHI\_NHANH \\
+\textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (\exists h \in \text{HOI\_VIEN}, \exists n \in \text{NHAN\_VIEN}, \exists c \in \text{CHI\_NHANH} \; (h.\text{MaHV} = t.\text{MaHV} \land h.\text{TrangThai} = \text{'Hoạt động'} \land n.\text{MaNV} = t.\text{MaNV} \land n.\text{TrangThai} = \text{'Đang làm'} \land c.\text{MaCN} = t.\text{MaCN} \land c.\text{TrangThai} = \text{'Hoạt động'}))$
+
+\vspace{0.3em}
+\begin{small}
+\begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
+\hline
+\textbf{RBTV102} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
+\hline
+LICH\_HEN\_PT & + & $-$ & +(MaHV, MaNV, MaCN) \\
+\hline
+HOI\_VIEN & $-$ & $-$ & +(TrangThai) \\
+\hline
+NHAN\_VIEN & $-$ & $-$ & +(TrangThai) \\
+\hline
+CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
+\hline
+\end{tabularx}
+\end{small}
+
+\vspace{0.8em}
+\textbf{RBTV103. Điều chuyển nhân sự chỉ áp dụng cho nhân viên đang làm việc và chi nhánh đích đang hoạt động} \\
+\textbf{Bối cảnh:} LICH\_SU\_CONG\_TAC, NHAN\_VIEN, CHI\_NHANH \\
+\textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_CONG\_TAC} \; (t.\text{NgayKetThuc} = \text{NULL} \Rightarrow \exists n \in \text{NHAN\_VIEN}, \exists c \in \text{CHI\_NHANH} \; (n.\text{MaNV} = t.\text{MaNV} \land n.\text{TrangThai} = \text{'Đang làm'} \land c.\text{MaCN} = t.\text{MaCN} \land c.\text{TrangThai} = \text{'Hoạt động'}))$
+
+\vspace{0.3em}
+\begin{small}
+\begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
+\hline
+\textbf{RBTV103} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
+\hline
+LICH\_SU\_CONG\_TAC & + & $-$ & +(MaNV, MaCN, NgayKetThuc) \\
+\hline
+NHAN\_VIEN & $-$ & $-$ & +(TrangThai) \\
+\hline
+CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
+\hline
+\end{tabularx}
+\end{small}
+
+\vspace{0.8em}
+\textbf{RBTV104. Mỗi sản phẩm trên một hóa đơn chỉ được xuất kho tối đa một lần} \\
+\textbf{Bối cảnh:} LICH\_SU\_KHO \\
+\textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_SU\_KHO} \; (t_1 \neq t_2 \land t_1.\text{LoaiGiaoDich} = \text{'Xuất'} \land t_1.\text{MaHD} \neq \text{NULL} \Rightarrow \neg(t_2.\text{LoaiGiaoDich} = \text{'Xuất'} \land t_2.\text{MaHD} = t_1.\text{MaHD} \land t_2.\text{MaSP} = t_1.\text{MaSP} \land t_2.\text{MaCN} = t_1.\text{MaCN}))$
+
+\vspace{0.3em}
+\begin{small}
+\begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
+\hline
+\textbf{RBTV104} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
+\hline
+LICH\_SU\_KHO & + & $-$ & +(MaCN, MaSP, MaHD, LoaiGiaoDich) \\
 \hline
 \end{tabularx}
 \end{small}

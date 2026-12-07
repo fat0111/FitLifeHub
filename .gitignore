@@ -39,7 +39,7 @@
 !Report_LaTeX/*.tex
 !Report_LaTeX/*.jpg
 !Report_LaTeX/*.png
-!Report_LaTeX/*.pdf
+Report_LaTeX/*.pdf
 !Report_LaTeX/images/**
 
 # -----------------------------------------------------------------------------

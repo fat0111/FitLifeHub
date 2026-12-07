@@ -132,9 +132,9 @@ class CheckInKioskTab(ctk.CTkFrame):
 
         presets = [
             ("Hợp lệ (MaHV=30001, 18:30)", "30001", "2026-12-05T18:30:00"),
-            ("Từ chối RBTV66 - HV Ngưng (MaHV=25)", "25", "2026-12-05T18:30:00"),
-            ("Từ chối RBTV67 - Không có gói Gym/Yoga (MaHV=1)", "1", "2026-12-05T18:30:00"),
-            ("Từ chối RBTV69 - Ngoài giờ mở cửa (23:15)", "30002", "2026-12-05T23:15:00"),
+            ("Từ chối RBTV20 - HV Ngưng (MaHV=25)", "25", "2026-12-05T18:30:00"),
+            ("Từ chối RBTV69 - Không có gói Gym/Yoga (MaHV=1)", "1", "2026-12-05T18:30:00"),
+            ("Từ chối RBTV71 - Ngoài giờ mở cửa (23:15)", "30002", "2026-12-05T23:15:00"),
         ]
         for label, hv, ts in presets:
             ctk.CTkButton(

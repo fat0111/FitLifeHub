@@ -47,13 +47,13 @@ def test_live_all_rbtv_cases_and_kb02_kb03(live_client: SqlServerClient) -> None
     assert r1["KetQuaXacThuc"] == "Hợp lệ"
     assert r1["MaCheckIn"] is not None
 
-    # 2. RBTV12: Duplicate open check-in must be rejected and logged as Từ chối
+    # 2. RBTV99: Duplicate open check-in must be rejected and logged as Từ chối
     r_dup = live_client.check_in(30010, "CN001", "GATE_CN01_01", "2026-12-05T18:35:00").rows[0]
-    assert r_dup["KetQuaXacThuc"] == "Từ chối" and "RBTV12" in r_dup["LyDo"]
+    assert r_dup["KetQuaXacThuc"] == "Từ chối" and "chưa check-out" in r_dup["LyDo"]
 
-    # 3. RBTV49: Check-out before check-in time must be rejected
+    # 3. RBTV52: Check-out before check-in time must be rejected
     r_bad_out = live_client.check_out(30010, "2026-12-05T18:00:00").rows[0]
-    assert r_bad_out["KetQua"] == "Từ chối" and "RBTV49" in r_bad_out["ThongBao"]
+    assert r_bad_out["KetQua"] == "Từ chối" and "nhỏ hơn thời gian check-in" in r_bad_out["ThongBao"]
 
     # 4. Valid check-out
     r_out = live_client.check_out(30010, "2026-12-05T20:00:00").rows[0]
@@ -69,15 +69,15 @@ def test_live_all_rbtv_cases_and_kb02_kb03(live_client: SqlServerClient) -> None
 
     # 7. Inactive member (MaHV = 25)
     r_inactive = live_client.check_in(25, "CN001", "GATE_CN01_01", "2026-12-05T18:30:00").rows[0]
-    assert r_inactive["KetQuaXacThuc"] == "Từ chối" and "RBTV66" in r_inactive["LyDo"]
+    assert r_inactive["KetQuaXacThuc"] == "Từ chối" and "trạng thái" in r_inactive["LyDo"]
 
     # 8. Expired / no Gym-Yoga package (MaHV = 1)
     r_pkg = live_client.check_in(1, "CN001", "GATE_CN01_01", "2026-12-05T18:30:00").rows[0]
-    assert r_pkg["KetQuaXacThuc"] == "Từ chối" and "RBTV67" in r_pkg["LyDo"]
+    assert r_pkg["KetQuaXacThuc"] == "Từ chối" and "gói Gym/Yoga" in r_pkg["LyDo"]
 
     # 9. Outside opening hours (23:15)
     r_hours = live_client.check_in(30011, "CN001", "GATE_CN01_01", "2026-12-05T23:15:00").rows[0]
-    assert r_hours["KetQuaXacThuc"] == "Từ chối" and "RBTV69" in r_hours["LyDo"]
+    assert r_hours["KetQuaXacThuc"] == "Từ chối" and "khung giờ hoạt động" in r_hours["LyDo"]
 
     # 10. KB02 lookup & KB03 occupancy + empty range
     daily = live_client.get_daily_checkins("CN001", "2026-10-02", "17:00:00", "20:00:00").rows
@@ -95,7 +95,7 @@ def test_live_all_rbtv_cases_and_kb02_kb03(live_client: SqlServerClient) -> None
 def test_live_concurrent_two_sessions_rbtv12(live_client: SqlServerClient) -> None:
     """Two independent SQL Server connections race sp_XuLyCheckIn for same MaHV.
 
-    Exactly ONE session must succeed ('Hợp lệ') and the other MUST be rejected ('Từ chối' RBTV12).
+    Exactly ONE session must succeed ('Hợp lệ') and the other MUST be rejected ('Từ chối' RBTV99).
     """
     target_hv = 30015
     live_client.check_out(target_hv, "2026-12-05T18:00:00")
@@ -138,7 +138,7 @@ def test_live_concurrent_two_sessions_rbtv12(live_client: SqlServerClient) -> No
     statuses = sorted(row["KetQuaXacThuc"] for row in outcomes)
     assert statuses == ["Hợp lệ", "Từ chối"], f"Race allowed invalid statuses: {outcomes}"
     rejected = [row for row in outcomes if row["KetQuaXacThuc"] == "Từ chối"][0]
-    assert "RBTV12" in rejected["LyDo"]
+    assert "chưa check-out" in rejected["LyDo"]
 
     # Double-check DB never has > 1 open valid row for target_hv
     open_cnt = live_client.execute_query(
@@ -180,7 +180,7 @@ def test_live_toctou_member_status_concurrent(live_client: SqlServerClient) -> N
     """Verify synchronized serialization when HOI_VIEN.TrangThai changes concurrently.
 
     1) Session B updates HOI_VIEN to N'Ngưng' (uncommitted) -> Session A check-in blocks on HOLDLOCK
-       (proven via sys.dm_exec_requests) -> B commits -> A unblocks and MUST reject with RBTV66.
+       (proven via sys.dm_exec_requests) -> B commits -> A unblocks and MUST reject with RBTV20.
     2) Session A enters sp_XuLyCheckIn, holds S (HOLDLOCK) on HOI_VIEN while paused at CHECK_IN
        by Session Lock -> Session B attempts UPDATE HOI_VIEN and MUST block on Session A until A commits.
     """
@@ -225,7 +225,7 @@ def test_live_toctou_member_status_concurrent(live_client: SqlServerClient) -> N
             assert not a_errs, a_errs
             assert len(a_rows) == 1
             assert a_rows[0]["KetQuaXacThuc"] == "Từ chối"
-            assert "RBTV66" in a_rows[0]["LyDo"]
+            assert "trạng thái" in a_rows[0]["LyDo"]
         finally:
             try:
                 sess_b.execute_query("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;", {})
@@ -324,14 +324,14 @@ def test_live_toctou_branch_status_concurrent(live_client: SqlServerClient) -> N
     """Verify synchronized serialization when CHI_NHANH.TrangThai changes concurrently.
 
     1) Session B sets CHI_NHANH CN012 to N'Tạm ngưng' (uncommitted) -> A blocks on HOLDLOCK ->
-       B commits -> A MUST reject with RBTV68.
+       B commits -> A MUST reject with RBTV70.
     2) Session A holds S (HOLDLOCK) on CHI_NHANH CN012 while paused at CHECK_IN ->
        Session B attempting UPDATE CHI_NHANH MUST block on Session A until A commits.
     """
     branch = "CN012"
     target_hv = 30131
     try:
-        # --- Direction 1: B updates CHI_NHANH first -> A blocks -> B commits -> A rejects RBTV68 ---
+        # --- Direction 1: B updates CHI_NHANH first -> A blocks -> B commits -> A rejects RBTV70 ---
         live_client.execute_query(
             f"UPDATE dbo.CHI_NHANH SET TrangThai = N'Hoạt động' WHERE MaCN = '{branch}';", {}
         )
@@ -369,7 +369,7 @@ def test_live_toctou_branch_status_concurrent(live_client: SqlServerClient) -> N
             assert not a_errs, a_errs
             assert len(a_rows) == 1
             assert a_rows[0]["KetQuaXacThuc"] == "Từ chối"
-            assert "RBTV68" in a_rows[0]["LyDo"]
+            assert "trạng thái" in a_rows[0]["LyDo"]
         finally:
             try:
                 sess_b.execute_query("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;", {})
