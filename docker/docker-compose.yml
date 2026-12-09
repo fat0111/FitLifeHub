@@ -1,0 +1,23 @@
+name: fitlife
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64   # native on Windows, emulated on Apple Silicon
+    container_name: fitlife-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-FitLife@2026}"   # local demo only
+    ports:
+      - "127.0.0.1:${FITLIFE_PORT:-1433}:1433"
+    volumes:
+      - ../Database_Scripts:/scripts:ro
+      - ./init-db.sh:/init/init-db.sh:ro
+    # tr strips Windows line endings so the script also runs after a Windows checkout
+    entrypoint: ["/bin/bash", "-c", "tr -d '\\r' < /init/init-db.sh > /tmp/init-db.sh && exec bash /tmp/init-db.sh"]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/db-ready"]
+      interval: 5s
+      retries: 3
+      start_period: 15m
