@@ -54,7 +54,7 @@ flowchart TD
 
 Hệ thống được chia thành 4 module độc lập, mỗi thành viên chịu trách nhiệm cài đặt và demo module tương ứng với vấn đề nghiệp vụ mình phụ trách:
 
-### Module 1: Check-in & Báo cáo Lấp đầy (`tv1_checkin_app/`)
+### Module 1: Check-in & Báo cáo Lấp đầy (`tabs/tab1_checkin.py`, `tabs/tab2_occupancy.py`)
 * **Thành viên phụ trách:**
 * **Giao diện chức năng:**
   1. **Tab 1: Màn hình Cổng kiểm soát (Kiosk Check-in):**
@@ -69,7 +69,7 @@ Hệ thống được chia thành 4 module độc lập, mỗi thành viên ch�
 
 ---
 
-### Module 2: Quản lý Lịch hẹn PT & Điều chuyển Nhân sự (`tv2_pt_app/`)
+### Module 2: Quản lý Lịch hẹn PT & Điều chuyển Nhân sự (`tabs/tab3_pt_booking.py`, `tabs/tab4_hr_commission.py`)
 * **Thành viên phụ trách:**
 * **Giao diện chức năng:**
   1. **Tab 3: Màn hình Đặt lịch Huấn luyện viên (PT Booking):**
@@ -84,7 +84,7 @@ Hệ thống được chia thành 4 module độc lập, mỗi thành viên ch�
 
 ---
 
-### Module 3: Quản lý Hội viên, Tích điểm & Hóa đơn (`tv3_member_app/`)
+### Module 3: Quản lý Hội viên, Tích điểm & Hóa đơn (`tabs/tab5_pos_loyalty.py`, `tabs/tab6_revenue_report.py`)
 * **Thành viên phụ trách:**
 * **Giao diện chức năng:**
   1. **Tab 5: Quầy Thu Ngân & Thanh toán O(1) (POS Checkout):**
@@ -101,7 +101,7 @@ Hệ thống được chia thành 4 module độc lập, mỗi thành viên ch�
 
 ---
 
-### Module 4: Quản lý Tồn kho & Thống kê Doanh thu (`tv4_inventory_app/`)
+### Module 4: Quản lý Tồn kho & Thống kê Doanh thu (`tabs/tab7_inventory.py`, `tabs/tab8_director_cskh.py`)
 * **Thành viên phụ trách:**
 * **Giao diện chức năng:**
   1. **Tab 7: Màn hình Quản lý Tồn kho (Inventory Management):**
@@ -137,7 +137,6 @@ App_Demo/
 │   ├── tab6_revenue_report.py # Tab 6: Báo cáo Doanh thu theo kỳ/chi nhánh & Top Gói/SP bán chạy
 │   ├── tab7_inventory.py    # Tab 7: Quản lý Tồn kho, cảnh báo đỏ dưới định mức & giao dịch kho
 │   └── tab8_director_cskh.py# Tab 8: Dashboard Giám đốc (Phân bổ Hạng HV) & Danh sách CSKH xuất CSV
-└── tv1_checkin_app/         # Ứng dụng Desktop CustomTkinter độc lập của Thành viên 1 (kèm unit tests)
 ```
 
 ### Các bước khởi chạy

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from typing import Any
 
 import streamlit as st
@@ -31,6 +32,34 @@ def _get_stock_state(client: SqlServerClient, ma_cn: str, ma_sp: str) -> dict[st
     return row or {}
 
 
+def _render_stock_strip(info: dict[str, Any]) -> None:
+    if info.get("TenSP"):
+        ton = int(info.get("SoLuongTon") or 0)
+        min_ton = int(info.get("MucTonToiThieu") or 0)
+        is_low = ton <= min_ton
+        pill_cls = "pill-rose" if is_low else "pill-emerald"
+        pill_txt = "Dưới định mức" if is_low else "Ổn định"
+        st.markdown(
+            f"""
+            <div class="member-strip">
+                <span><strong>{html.escape(str(info['TenSP']))}</strong> • Tồn hiện tại: <strong>{ton:,}</strong> • Tối thiểu: <strong>{min_ton:,}</strong></span>
+                <span class="kpi-pill {pill_cls}">{pill_txt}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <div class="member-strip">
+                <span>Chưa có bản ghi tồn kho cho sản phẩm này tại chi nhánh</span>
+                <span class="kpi-pill pill-amber">Chưa khởi tạo</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
 def render(client: SqlServerClient, measure_io: bool) -> None:
     try:
         cn_df = client.query_df("SELECT MaCN, TenCN FROM dbo.CHI_NHANH WHERE TrangThai = N'Hoạt động' ORDER BY MaCN")
@@ -56,7 +85,12 @@ def render(client: SqlServerClient, measure_io: bool) -> None:
         c1, c2, c3 = st.columns([2, 1.5, 1])
         sel_cn_f = c1.selectbox("Chi nhánh", cn_filter_labels)
         only_low = c2.checkbox("Chỉ hiển thị mặt hàng dưới định mức (CanhBao = 1)", value=False)
-        btn_stock = c3.form_submit_button("Xem Tồn kho", type="primary", use_container_width=True)
+        btn_stock = c3.form_submit_button(
+            "Xem Tồn kho",
+            icon=":material/inventory_2:",
+            type="primary",
+            use_container_width=True,
+        )
 
     if btn_stock:
         params_s = {"MaCN": cn_filter_map[sel_cn_f], "ChiBaoCaoDuoiDinhMuc": 1 if only_low else 0}
@@ -92,43 +126,71 @@ def render(client: SqlServerClient, measure_io: bool) -> None:
 
     st.divider()
 
-    # --- 2. THỰC HIỆN GIAO DỊCH KHO ---
+    # --- 2. THỰC HIỆN GIAO DỊCH KHO & LỊCH SỬ KHO ---
     col_f, col_log = st.columns([1.15, 1.0], gap="medium")
 
     with col_f:
         render_card_header("Giao dịch Nhập / Xuất / Điều chỉnh kho", "sp_GiaoDichKho", accent="emerald")
         cn_opts = [f"{r.MaCN} — {r.TenCN}" for r in cn_df.itertuples()]
         cn_map = {f"{r.MaCN} — {r.TenCN}": r.MaCN for r in cn_df.itertuples()}
-        sel_cn_l = st.selectbox("Chi nhánh thao tác", cn_opts, key="t7_cn_tx")
-        sel_cn_tx = cn_map[sel_cn_l]
-
-        nv_in_cn = nv_df[nv_df["MaCNHienTai"] == sel_cn_tx]
-        if nv_in_cn.empty:
-            nv_in_cn = nv_df
-        nv_opts = [f"NV #{int(r.MaNV)} — {r.HoTen} ({r.ChucVu})" for r in nv_in_cn.itertuples()]
-        nv_map = {opt: int(nv_in_cn.iloc[i]["MaNV"]) for i, opt in enumerate(nv_opts)}
-
         sp_opts = [f"{r.MaSP} — {r.TenSP} ({r.LoaiSP})" for r in sp_df.itertuples()]
         sp_map = {f"{r.MaSP} — {r.TenSP} ({r.LoaiSP})": r.MaSP for r in sp_df.itertuples()}
 
-        with st.form("form_inv_tx"):
-            sel_sp_l = st.selectbox("Sản phẩm", sp_opts)
-            sel_nv_l = st.selectbox("Nhân viên thực hiện", nv_opts)
+        with st.container(key="card_inv_tx"):
+            c_cn, c_sp = st.columns(2)
+            sel_cn_l = c_cn.selectbox("Chi nhánh thao tác", cn_opts, key="t7_cn_tx")
+            sel_cn_tx = cn_map[sel_cn_l]
+
+            sel_sp_l = c_sp.selectbox("Sản phẩm", sp_opts, key="t7_sp_tx")
+            ma_sp_tx = sp_map[sel_sp_l]
+
+            cur_stock = _get_stock_state(client, sel_cn_tx, ma_sp_tx)
+            _render_stock_strip(cur_stock)
+
+            nv_in_cn = nv_df[nv_df["MaCNHienTai"] == sel_cn_tx]
+            if nv_in_cn.empty:
+                nv_in_cn = nv_df
+            nv_opts = [f"NV #{int(r.MaNV)} — {r.HoTen} ({r.ChucVu})" for r in nv_in_cn.itertuples()]
+            nv_map = {opt: int(nv_in_cn.iloc[i]["MaNV"]) for i, opt in enumerate(nv_opts)}
+            sel_nv_l = st.selectbox("Nhân viên thực hiện (thuộc CN)", nv_opts, key=f"t7_nv_{sel_cn_tx}")
+
             c_loai, c_qty = st.columns(2)
-            loai_gd = c_loai.selectbox("Loại giao dịch", ["Nhập", "Xuất", "Điều chỉnh"])
+            loai_gd = c_loai.selectbox("Loại giao dịch", ["Nhập", "Xuất", "Điều chỉnh"], key="t7_loai_gd")
+            default_qty = -5 if loai_gd == "Xuất" else 10
             so_luong = c_qty.number_input(
-                "Số lượng thay đổi (+ cho Nhập, - cho Xuất)",
+                "Số lượng thay đổi (Nhập > 0, Xuất < 0)",
                 min_value=-5000,
                 max_value=5000,
-                value=10,
+                value=default_qty,
                 step=1,
+                key=f"t7_qty_{loai_gd}",
             )
-            ghi_chu = st.text_input("Ghi chú giao dịch", value="Thao tác từ FitLife Hub Demo App")
-            btn_tx = st.form_submit_button("Thực thi Giao dịch Kho", type="primary", use_container_width=True)
+
+            if cur_stock.get("TenSP"):
+                ton_hien_tai = int(cur_stock.get("SoLuongTon") or 0)
+                ton_du_kien = ton_hien_tai + int(so_luong)
+                sign = "+" if int(so_luong) >= 0 else ""
+                if ton_du_kien < 0:
+                    st.caption(
+                        f"Dự kiến tồn sau giao dịch: **{ton_hien_tai:,} {sign}{int(so_luong):,} = {ton_du_kien:,}** "
+                        "(âm kho — bấm thực thi sẽ bị SQL chặn theo RBTV38)."
+                    )
+                else:
+                    st.caption(
+                        f"Dự kiến tồn sau giao dịch: **{ton_hien_tai:,} {sign}{int(so_luong):,} = {ton_du_kien:,}**."
+                    )
+
+            ghi_chu = st.text_input("Ghi chú giao dịch", value="Thao tác từ FitLife Hub Demo App", key="t7_note")
+            btn_tx = st.button(
+                "Thực thi Giao dịch Kho",
+                icon=":material/sync_alt:",
+                type="primary",
+                key="btn_inv_tx",
+                use_container_width=True,
+            )
 
         if btn_tx:
-            ma_sp_tx = sp_map[sel_sp_l]
-            before = _get_stock_state(client, sel_cn_tx, ma_sp_tx)
+            before = cur_stock
             res_tx = client.execute_sp(
                 "dbo.sp_GiaoDichKho",
                 {
@@ -176,144 +238,13 @@ def render(client: SqlServerClient, measure_io: bool) -> None:
                 )
 
     with col_log:
-        st.markdown("**15 giao dịch kho gần nhất (`LICH_SU_KHO`):**")
-        log_df = client.query_df(
-            """
-            SELECT TOP 15 MaGiaoDichKho, ThoiGian, MaCN, MaSP, LoaiGiaoDich, SoLuongThayDoi, MaNV, MaHD, GhiChu
-            FROM dbo.LICH_SU_KHO
-            ORDER BY MaGiaoDichKho DESC
-            """
-        )
-        st.dataframe(log_df, use_container_width=True, hide_index=True, height=340)
-
-
-def _run_inv_preset(client: SqlServerClient, code: str, measure_io: bool) -> None:
-    if code == "restock":
-        target = client.query_one(
-            """
-            SELECT TOP 1 tk.MaCN, tk.MaSP, sp.TenSP, tk.SoLuongTon, tk.MucTonToiThieu, nv.MaNV
-            FROM dbo.TON_KHO tk
-            JOIN dbo.SAN_PHAM sp ON sp.MaSP = tk.MaSP
-            JOIN dbo.NHAN_VIEN nv ON nv.MaCNHienTai = tk.MaCN AND nv.TrangThai = N'Đang làm'
-            ORDER BY (tk.SoLuongTon - tk.MucTonToiThieu) ASC
-            """
-        )
-        if not target:
-            st.warning("Không tìm thấy dữ liệu tồn kho phù hợp.")
-            return
-        before = _get_stock_state(client, target["MaCN"], target["MaSP"])
-        st.info(
-            f"Preset Nhập bổ sung (+5): {target['MaCN']} / {target['MaSP']} ({target['TenSP']}) — Tồn hiện tại {int(target['SoLuongTon'])}."
-        )
-        res = client.execute_sp(
-            "dbo.sp_GiaoDichKho",
-            {
-                "MaCN": target["MaCN"],
-                "MaSP": target["MaSP"],
-                "MaNV": int(target["MaNV"]),
-                "LoaiGiaoDich": "Nhập",
-                "SoLuongThayDoi": 5,
-                "MaHD": None,
-                "GhiChu": "Preset nhập bổ sung từ App Demo",
-            },
-            measure_io=measure_io,
-        )
-        after = _get_stock_state(client, target["MaCN"], target["MaSP"])
-        render_telemetry(res, title="Kết quả sp_GiaoDichKho (Nhập +5)")
-        render_before_after_metrics(
-            "Đối chiếu Tồn kho Trước → Sau:",
-            before,
-            after,
-            [
-                ("SoLuongTon", "Số lượng tồn", "int"),
-                ("MucTonToiThieu", "Định mức tối thiểu", "int"),
-                ("SoGiaoDich", "Số dòng LICH_SU_KHO", "int"),
-            ],
-        )
-
-    elif code == "rbtv38":
-        target = client.query_one(
-            """
-            SELECT TOP 1 tk.MaCN, tk.MaSP, sp.TenSP, tk.SoLuongTon, nv.MaNV
-            FROM dbo.TON_KHO tk
-            JOIN dbo.SAN_PHAM sp ON sp.MaSP = tk.MaSP
-            JOIN dbo.NHAN_VIEN nv ON nv.MaCNHienTai = tk.MaCN AND nv.TrangThai = N'Đang làm'
-            ORDER BY tk.SoLuongTon ASC
-            """
-        )
-        if not target:
-            return
-        over_qty = -(int(target["SoLuongTon"]) + 50)
-        st.info(
-            f"Preset Vi phạm RBTV38: Tồn kho {target['MaCN']}/{target['MaSP']} chỉ còn {int(target['SoLuongTon'])}, thử xuất {over_qty}."
-        )
-        res = client.execute_sp(
-            "dbo.sp_GiaoDichKho",
-            {
-                "MaCN": target["MaCN"],
-                "MaSP": target["MaSP"],
-                "MaNV": int(target["MaNV"]),
-                "LoaiGiaoDich": "Xuất",
-                "SoLuongThayDoi": over_qty,
-                "MaHD": None,
-                "GhiChu": "Test xuất kho vượt tồn",
-            },
-            measure_io=measure_io,
-        )
-        render_telemetry(res, rbtv_hint="RBTV38: Số lượng tồn kho không được âm sau khi xuất.")
-
-    elif code == "rbtv92":
-        nv = client.query_one(
-            "SELECT TOP 1 MaNV, HoTen, MaCNHienTai FROM dbo.NHAN_VIEN WHERE TrangThai = N'Đang làm' AND MaCNHienTai = 'CN001'"
-        )
-        tk = client.query_one("SELECT TOP 1 MaCN, MaSP FROM dbo.TON_KHO WHERE MaCN <> 'CN001'")
-        if not (nv and tk):
-            return
-        st.info(
-            f"Preset Vi phạm RBTV92: NV #{int(nv['MaNV'])} ({nv['HoTen']}) thuộc CN001 nhưng thao tác kho tại {tk['MaCN']}."
-        )
-        res = client.execute_sp(
-            "dbo.sp_GiaoDichKho",
-            {
-                "MaCN": tk["MaCN"],
-                "MaSP": tk["MaSP"],
-                "MaNV": int(nv["MaNV"]),
-                "LoaiGiaoDich": "Nhập",
-                "SoLuongThayDoi": 1,
-                "MaHD": None,
-                "GhiChu": "Test sai chi nhánh",
-            },
-            measure_io=measure_io,
-        )
-        render_telemetry(res, rbtv_hint="RBTV92: Nhân viên thao tác kho phải đang công tác tại đúng chi nhánh đó.")
-
-    elif code == "rbtv104":
-        used = client.query_one(
-            """
-            SELECT TOP 1 lsk.MaCN, lsk.MaSP, lsk.MaHD, nv.MaNV
-            FROM dbo.LICH_SU_KHO lsk
-            JOIN dbo.NHAN_VIEN nv ON nv.MaCNHienTai = lsk.MaCN AND nv.TrangThai = N'Đang làm'
-            WHERE lsk.MaHD IS NOT NULL AND lsk.LoaiGiaoDich = N'Xuất'
-            ORDER BY lsk.MaGiaoDichKho DESC
-            """
-        )
-        if not used:
-            st.warning("Chưa có giao dịch xuất kho gắn MaHD nào trong LICH_SU_KHO.")
-            return
-        st.info(
-            f"Preset Vi phạm RBTV104: Thử xuất kho lặp lại cho (MaCN={used['MaCN']}, MaSP={used['MaSP']}, MaHD=#{int(used['MaHD'])})."
-        )
-        res = client.execute_sp(
-            "dbo.sp_GiaoDichKho",
-            {
-                "MaCN": used["MaCN"],
-                "MaSP": used["MaSP"],
-                "MaNV": int(used["MaNV"]),
-                "LoaiGiaoDich": "Xuất",
-                "SoLuongThayDoi": -1,
-                "MaHD": int(used["MaHD"]),
-                "GhiChu": "Test xuất kho lặp hóa đơn",
-            },
-            measure_io=measure_io,
-        )
-        render_telemetry(res, rbtv_hint="RBTV104: Không được phép xuất kho lặp lại cùng (MaHD, MaSP, MaCN).")
+        render_card_header("15 giao dịch kho gần nhất", "LICH_SU_KHO", accent="violet")
+        with st.container(key="card_inv_log"):
+            log_df = client.query_df(
+                """
+                SELECT TOP 15 MaGiaoDichKho, ThoiGian, MaCN, MaSP, LoaiGiaoDich, SoLuongThayDoi, MaNV, MaHD, GhiChu
+                FROM dbo.LICH_SU_KHO
+                ORDER BY MaGiaoDichKho DESC
+                """
+            )
+            st.dataframe(log_df, use_container_width=True, hide_index=True, height=380)
