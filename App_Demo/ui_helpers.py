@@ -55,7 +55,8 @@ def inject_custom_css() -> None:
         section[data-testid="stSidebar"] {
             background: linear-gradient(180deg, #0D1426 0%, #0A101F 100%);
             border-right: 1px solid rgba(148, 163, 184, 0.14);
-            width: 265px !important;
+            min-width: 260px !important;
+            max-width: 280px !important;
         }
         section[data-testid="stSidebar"] > div:first-child {
             padding-top: 1.1rem;
@@ -97,7 +98,7 @@ def inject_custom_css() -> None:
             margin-top: 2px;
         }
 
-        /* Sidebar Navigation Buttons (flush left, icon + label together) */
+        /* Sidebar Navigation Buttons (flush left, cross-version safe) */
         section[data-testid="stSidebar"] div[class*="st-key-nav_"] {
             margin-bottom: -0.35rem;
         }
@@ -108,6 +109,7 @@ def inject_custom_css() -> None:
         section[data-testid="stSidebar"] div[class*="st-key-nav_"] button[data-testid^="stBaseButton"] {
             width: 100% !important;
             display: flex !important;
+            flex-direction: row !important;
             justify-content: flex-start !important;
             align-items: center !important;
             text-align: left !important;
@@ -122,37 +124,32 @@ def inject_custom_css() -> None:
             transition: all 0.16s ease !important;
             box-shadow: none !important;
         }
-        section[data-testid="stSidebar"] div[class*="st-key-nav_"] button > *,
-        section[data-testid="stSidebar"] div[class*="st-key-nav_"] button span[data-testid="stIconMaterial"] {
-            margin-left: 0 !important;
-            margin-right: 0 !important;
-            justify-content: flex-start !important;
-            text-align: left !important;
-        }
         section[data-testid="stSidebar"] div[class*="st-key-nav_"] button > span,
+        section[data-testid="stSidebar"] div[class*="st-key-nav_"] button [data-testid="stIconMaterial"] {
+            flex: 0 0 auto !important;
+            width: auto !important;
+            margin: 0 !important;
+        }
         section[data-testid="stSidebar"] div[class*="st-key-nav_"] button > div {
             display: flex !important;
-            width: 100% !important;
             justify-content: flex-start !important;
             align-items: center !important;
             gap: 0.55rem !important;
             text-align: left !important;
         }
-        section[data-testid="stSidebar"] div[class*="st-key-nav_"] button [data-testid="stIconMaterial"] {
-            flex: 0 0 auto !important;
-            width: auto !important;
-        }
         section[data-testid="stSidebar"] div[class*="st-key-nav_"] button [data-testid="stMarkdownContainer"] {
             flex: 1 1 auto !important;
             width: auto !important;
-            display: block !important;
+            min-width: 0 !important;
             text-align: left !important;
         }
         section[data-testid="stSidebar"] div[class*="st-key-nav_"] button p {
             margin: 0 !important;
             padding: 0 !important;
             text-align: left !important;
-            width: 100% !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
         }
         section[data-testid="stSidebar"] div[class*="st-key-nav_"] button:hover {
             background: rgba(148, 163, 184, 0.08) !important;
