@@ -1,55 +1,99 @@
-\subsection{Kiến trúc tổng thể ứng dụng Demo FitLife Hub}
+\subsection{Liên kết mã nguồn và Ứng dụng Demo (Google Drive)}
 
-\subsubsection{Mô hình kiến trúc đa tầng (N-tier Architecture)}
+\textit{[Ghi chú biên soạn: Cập nhật đúng đường dẫn Google Drive có quyền xem/tải cho giảng viên trước khi xuất PDF nộp bài.]}
 
-\subsubsection{Công nghệ cài đặt và cơ chế kết nối cơ sở dữ liệu}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}p{3.6cm}|}
+\hline
+\textbf{Tài nguyên} & \textbf{Đường dẫn truy cập} & \textbf{Nội dung bên trong} \\
+\hline
+Google Drive tổng hợp (Bắt buộc) & \textit{[Dán link Google Drive tại đây -- chế độ Anyone with the link can view]} & Toàn bộ file SQL, mã nguồn ứng dụng Demo, video demo (nếu có) và báo cáo PDF. \\
+\hline
+Kho mã nguồn GitHub & \textit{[Dán link Repository GitHub tại đây]} & Lịch sử commit, các nhánh tính năng, Pull Request và tài liệu nhóm. \\
+\hline
+Hướng dẫn chạy nhanh & \textit{[Dán đường dẫn file README.md / hướng dẫn cài đặt]} & Thứ tự chạy script SQL (\texttt{01}--\texttt{08}), cấu hình chuỗi kết nối và lệnh khởi chạy ứng dụng. \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Liên kết mã nguồn SQL, ứng dụng Demo và tài liệu hướng dẫn chạy}
+\end{center}
 
-\subsection{Giao diện chức năng Phân hệ Check-in và Theo dõi lấp đầy (Thành viên 1)}
+\subsection{Kiến trúc tổng thể và Công nghệ cài đặt ứng dụng Demo}
 
-Module phân hệ Thành viên 1 được phát triển bằng Python (\texttt{customtkinter} kết hợp \texttt{matplotlib}) tại thư mục \texttt{App\_Demo/tv1\_checkin\_app/}, giao tiếp trực tiếp với Microsoft SQL Server thông qua lớp truy cập dữ liệu \texttt{SqlServerClient} (\texttt{db.py}, ưu tiên \texttt{pyodbc} và sử dụng kênh tiến trình bền vững \texttt{.NET System.Data.SqlClient} khi môi trường chưa cài \texttt{pyodbc}). Người dùng có thể cấu hình linh hoạt máy chủ và tên cơ sở dữ liệu (mặc định \texttt{FitLifeHub}, thử nghiệm trên \texttt{FitLifeHub\_Dev}) ngay trên thanh điều khiển đầu trang.
+\subsubsection{Kiến trúc phân tầng (N-tier Architecture)}
 
-\subsubsection{Tab 1: Mô phỏng Cửa kiểm soát Check-in và Check-out (Đo thời gian thực thi)}
-Giao diện Tab 1 (\texttt{tab1\_checkin.py}) mô phỏng thiết bị Kiosk quét thẻ/QR đặt tại cổng ra vào của 12 chi nhánh:
+\textit{[Điền nội dung: Trình bày luồng gọi từ Giao diện người dùng (UI) $\rightarrow$ Tầng nghiệp vụ / truy cập dữ liệu (Data Access Layer) $\rightarrow$ Stored Procedure / Function trên Microsoft SQL Server (FitLifeHub). Nhấn mạnh nguyên tắc: ứng dụng chỉ gọi Stored Procedure, không nhúng câu lệnh INSERT/UPDATE trực tiếp để đảm bảo tính toàn vẹn và bảo mật.]}
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\centering
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.0cm}\textit{[Chèn sơ đồ kiến trúc tổng thể ứng dụng Demo tại đây]}\vspace{1.0cm}}}
+\par\vspace{6pt}
+\textit{Sơ đồ kiến trúc tổng thể của ứng dụng Demo FitLifeHub}
+\end{minipage}
+\end{center}
+
+\subsubsection{Công nghệ sử dụng và Cơ chế gọi Stored Procedure}
+
 \begin{itemize}
-    \item \textbf{Nhập liệu \& Kịch bản kiểm thử nhanh:} Kiểm tra hợp lệ tham số ngay tại giao diện (\texttt{MaHV} nguyên dương, định dạng thời gian \texttt{YYYY-MM-DDTHH:MM:SS}), chọn chi nhánh (\texttt{CN001}--\texttt{CN012}), mã thiết bị cửa (\texttt{GATE\_CN01\_01}) hoặc chọn nhanh các nút kịch bản mẫu kiểm thử vi phạm \texttt{RBTV100}, \texttt{RBTV69}, \texttt{RBTV71}.
-    \item \textbf{Thực thi KB01 \& Hiển thị kết quả trực quan:} Khi bấm \textbf{``Quét thẻ Check-in''} (\texttt{dbo.sp\_XuLyCheckIn}) hoặc \textbf{``Quét thẻ Check-out''} (\texttt{dbo.sp\_XuLyCheckOut}), thẻ trạng thái lớn phía bên phải đổi màu \textbf{Xanh lá (MỞ CỬA -- HỢP LỆ)} hoặc \textbf{Đỏ (TỪ CHỐI VÀO CỔNG)} kèm lý do vi phạm ràng buộc toàn vẹn cụ thể.
-    \item \textbf{Đo độ trễ song song (SQL vs Round-trip $<$ 50 ms):} Màn hình hiển thị tách bạch \textit{SQL Execution Time (SP)} trả về từ Stored Procedure, \textit{Client Round-trip Time} đo tại ứng dụng Python và nhãn đánh giá SLA không cho phép trạng thái giả (\textbf{ĐẠT (SQL \& RT $<$ 50ms)}, \textbf{ĐẠT SQL (RT $>=$ 50ms)}, \textbf{VƯỢT NGƯỠNG} hoặc \textbf{KHÔNG XÁC ĐỊNH} khi lỗi). Trong ảnh chụp thực nghiệm trên \texttt{FitLifeHub\_Dev} (hình dưới), lượt check-in hợp lệ của hội viên \texttt{MaHV = 30004} (\texttt{MaLog = 150242}) đạt \textbf{SQL = 1,501 ms} và \textbf{Round-trip = 3,80 ms} (\textbf{ĐẠT}), các lượt từ chối (\texttt{MaHV = 1} vi phạm \texttt{RBTV69} đạt SQL = 3,627 ms / RT = 6,09 ms; \texttt{MaHV = 25} vi phạm \texttt{RBTV100} khi khởi tạo kết nối lần đầu đạt SQL = 2,999 ms / RT = 67,08 ms) đều được lưu vết đầy đủ trong bảng nhật ký bên dưới.
+    \item \textbf{Nền tảng giao diện / Framework:} \textit{[Điền công nghệ nhóm chốt: Web App (Streamlit / Flask / React+FastAPI / ASP.NET) hoặc Desktop App.]}
+    \item \textbf{Thư viện kết nối CSDL:} \textit{[VD: \texttt{pyodbc} / ADO.NET / Entity Framework gọi qua tham số hóa (parameterized query) chống SQL Injection.]}
+    \item \textbf{Xử lý lỗi nghiệp vụ:} \textit{[Mô tả cách bắt thông báo lỗi từ \texttt{RAISERROR}/\texttt{THROW} của Stored Procedure và hiển thị thân thiện trên giao diện.]}
+\end{itemize}
+
+\subsection{Minh họa giao diện và Kịch bản kiểm chứng trên ứng dụng}
+
+\textit{[Hướng dẫn: Với mỗi phân hệ, chèn ảnh chụp màn hình ứng dụng kèm 1--2 kịch bản mẫu (dữ liệu nhập vào $\rightarrow$ kết quả hiển thị trên UI $\rightarrow$ đối chiếu trạng thái dữ liệu trong SQL Server) để minh họa rõ quá trình verify.]}
+
+\subsubsection{Phân hệ Check-in / Check-out và Báo cáo lấp đầy (TV1 -- KB01, KB02)}
+
+\begin{itemize}
+    \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_XuLyCheckIn}, \texttt{sp\_XuLyCheckOut}, \texttt{sp\_TraCuuCheckInTrongNgay}, \texttt{sp\_ThongKeTyLeLapDay}.
+    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác nhập liệu và kết quả mong đợi cho trường hợp hợp lệ + trường hợp bị chặn theo RBTV.]}
 \end{itemize}
 
 \begin{center}
-    \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_tab1_checkin.png}
-    \\[6pt]
-    \textit{Giao diện Tab 1 --- Kiosk Check-in/Check-out thực thi thực tế trên \texttt{FitLifeHub\_Dev} (\texttt{MaHV = 30004}: SQL = 1,501 ms, Round-trip = 3,80 ms $<$ 50 ms; nhãn nút mẫu trong ảnh theo bộ đánh số cũ \texttt{RBTV66/67/69} tương ứng \texttt{RBTV100/69/71} ở Chương~4).}
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Check-in / Check-out và Báo cáo lấp đầy]}\vspace{1.2cm}}}
+\par\vspace{6pt}
+\textit{Minh họa giao diện phân hệ Check-in và Báo cáo tỷ lệ lấp đầy (KB01, KB02)}
 \end{center}
 
-\subsubsection{Tab 2: Theo dõi Lưu lượng khách và Báo cáo Tỷ lệ lấp đầy theo khung giờ}
-Giao diện Tab 2 (\texttt{tab2\_occupancy.py}) phục vụ quản lý chi nhánh và ban điều hành giám sát lưu lượng thực tế thông qua hai kịch bản KB02 và KB03:
+\subsubsection{Phân hệ Đặt lịch PT, Điều chuyển nhân sự và Hoa hồng (TV2 -- KB03, KB04)}
+
 \begin{itemize}
-    \item \textbf{Bộ lọc đa chiều \& Kiểm tra hợp lệ:} Chọn một chi nhánh cụ thể hoặc toàn hệ thống 12 chi nhánh (\texttt{ALL}), khoảng ngày \textit{Từ ngày -- Đến ngày}, sức chứa thiết kế mỗi ca (nguyên dương, mặc định 200 lượt/ca) và khung giờ tra cứu trong ngày.
-    \item \textbf{Biểu đồ \& Bảng 3 chỉ số lấp đầy theo khung giờ (KB03):} Gọi \texttt{dbo.sp\_ThongKeTyLeLapDay} và vẽ biểu đồ cột so sánh 4 khung giờ kèm bảng chi tiết 4 chỉ số (\textit{Số lượt}, \textit{Tỷ trọng \%}, \textit{CS lượt/ca \%}, \textit{Hiện diện TB \%}). Trên dữ liệu từ ngày 02/10/2026 đến 31/10/2026 tại \texttt{CN001} (hình dưới, thời gian truy vấn client \textbf{102,32 ms}), khung giờ \textbf{Cao điểm (17h--20h)} đạt \textbf{144 lượt} (\textbf{45,86\%} tỷ trọng, \textbf{2,40\%} CS lượt/ca, \textbf{0,94\%} hiện diện TB), còn khung \textbf{Tối (20h--22h)} đạt \textbf{73 lượt} (\textbf{23,25\%} tỷ trọng, \textbf{1,22\%} CS lượt/ca, \textbf{1,27\%} hiện diện TB).
-    \item \textbf{Danh sách hội viên check-in trong ngày (KB02):} Gọi \texttt{dbo.sp\_TraCuuCheckInTrongNgay} (thời gian truy vấn client \textbf{40,46 ms}) hiển thị chi tiết hội viên check-in hợp lệ ngày 02/10/2026 khung 17:00--20:00 tại \texttt{CN001} (trả về 24 lượt hợp lệ kèm hạng thành viên, giờ vào/ra và trạng thái tập).
+    \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_DatLichPT}, \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}.
+    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác đặt lịch thành công, bị chặn trùng lịch Overbooking, hoàn thành buổi tập trừ buổi và xem hoa hồng sau điều chuyển.]}
 \end{itemize}
 
 \begin{center}
-    \includegraphics[width=0.95\textwidth]{images/CV1_Images/tv1_tab2_occupancy.png}
-    \\[6pt]
-    \textit{Giao diện Tab 2 --- Biểu đồ công suất lượt/ca, bảng chỉ số KB03 (bao gồm Hiện diện TB \%) và danh sách check-in KB02 trên \texttt{FitLifeHub\_Dev}.}
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Đặt lịch PT, Điều chuyển và Hoa hồng]}\vspace{1.2cm}}}
+\par\vspace{6pt}
+\textit{Minh họa giao diện phân hệ Quản lý lịch PT và Điều chuyển nhân sự (KB03, KB04)}
 \end{center}
 
-\subsection{Giao diện chức năng Phân hệ Đặt lịch PT và Quản lý Nhân sự (Thành viên 2)}
+\subsubsection{Phân hệ Hóa đơn, Thanh toán Loyalty và Báo cáo doanh thu (TV3 -- KB05)}
 
-\subsubsection{Tab 3: Đặt lịch Huấn luyện viên cá nhân (PT) và Xác nhận hoàn thành buổi tập}
+\begin{itemize}
+    \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay}.
+    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác lập hóa đơn, thanh toán tự động cộng điểm/nâng hạng, chặn mã giao dịch trùng và xem biểu đồ doanh thu.]}
+\end{itemize}
 
-\subsubsection{Tab 4: Điều chuyển Chi nhánh công tác và Tính hoa hồng PT theo lịch sử}
+\begin{center}
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Hóa đơn, Loyalty và Báo cáo doanh thu]}\vspace{1.2cm}}}
+\par\vspace{6pt}
+\textit{Minh họa giao diện phân hệ Hóa đơn, Thanh toán Loyalty và Doanh thu (KB05)}
+\end{center}
 
-\subsection{Giao diện chức năng Phân hệ Thu ngân và Loyalty Hội viên (Thành viên 3)}
+\subsubsection{Phân hệ Quản lý kho và Thống kê CSKH (TV4 -- KB06)}
 
-\subsubsection{Tab 5: Quầy thu ngân lập hóa đơn và Thanh toán đa phương thức}
+\begin{itemize}
+    \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVienSapHetHan}, \texttt{sp\_ThongKePhanBoHangHoiVien}.
+    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác nhập/xuất kho hợp lệ, bị chặn xuất quá tồn, cảnh báo sản phẩm dưới định mức và danh sách hội viên sắp hết hạn.]}
+\end{itemize}
 
-\subsubsection{Tab 6: Báo cáo Doanh thu theo kỳ và Thống kê Top gói dịch vụ bán chạy}
-
-\subsection{Giao diện chức năng Phân hệ Kho hàng và Dashboard Giám đốc (Thành viên 4)}
-
-\subsubsection{Tab 7: Quản lý Xuất/Nhập kho và Cảnh báo sản phẩm dưới mức tồn tối thiểu}
-
-\subsubsection{Tab 8: Dashboard Giám đốc và Chăm sóc hội viên sắp hết hạn gói tập}
+\begin{center}
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Quản lý kho và Thống kê CSKH]}\vspace{1.2cm}}}
+\par\vspace{6pt}
+\textit{Minh họa giao diện phân hệ Quản lý kho và Thống kê CSKH (KB06)}
+\end{center}

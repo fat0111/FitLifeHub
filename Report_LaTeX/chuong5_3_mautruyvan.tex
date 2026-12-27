@@ -1,0 +1,202 @@
+\subsection{Mẫu phân tích truy vấn và Nhận xét điểm nghẽn}
+
+\subsubsection{Quy ước lập Mẫu phân tích truy vấn}
+
+Mỗi mẫu phân tích truy vấn mô tả một thao tác đại diện của kịch bản nhằm làm rõ: bảng và thuộc tính tham gia, điều kiện lọc/kết nối/gom nhóm, ước lượng tần suất và số dòng trả về, cũng như đặc thù tranh chấp đồng thời. Kết quả từ 6 mẫu này là đầu vào trực tiếp để chọn khóa Partition và thứ tự cột Index ở Mục~5.4.
+
+\subsubsection{Chi tiết 6 mẫu phân tích truy vấn tiêu biểu (KB01--KB06)}
+
+\textbf{Mẫu 1 -- KB01: Xác thực gói dịch vụ và phiên Check-in đang mở (R/W)}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục} & \textbf{Nội dung phân tích} \\
+\hline
+Kịch bản / Thủ tục & KB01 -- \texttt{sp\_XuLyCheckIn} / \texttt{sp\_XuLyCheckOut} \\
+\hline
+Tần suất \& Thời điểm đỉnh & \textit{[VD: $\sim$2.000--5.000 lượt/ngày; cao điểm 17h00--20h00]} \\
+\hline
+Bảng tham gia & \texttt{HOI\_VIEN}, \texttt{CHI\_NHANH}, \texttt{DANG\_KY\_GOI}, \texttt{GOI\_DICH\_VU}, \texttt{CHI\_NHANH\_DICH\_VU}, \texttt{DICH\_VU}, \texttt{CHECK\_IN} \\
+\hline
+Điều kiện lọc / Khóa nối & \textit{[Điền: MaHV, MaCN, TrangThai gói, NgayBatDau/NgayKetThuc, ThoiGianRa IS NULL]} \\
+\hline
+Cột trả về / Cập nhật & \textit{[Điền: Trạng thái hợp lệ, MaCheckIn, ThoiGianVao, ThoiGianRa]} \\
+\hline
+Ước lượng dòng đầu ra & \textit{[VD: 1 dòng/lượt check-in]} \\
+\hline
+Rủi ro / Điểm nghẽn & \textit{[Điền: Quét toàn bảng CHECK\_IN tìm phiên chưa Check-out; tranh chấp double check-in]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB01 -- Xác thực Check-in / Check-out}
+\end{center}
+
+\begin{verbatim}
+-- [DAN CAU TRUY VAN SQL DAI DIEN CUA KB01 TU 03_VanDe1_CheckIn.sql]
+\end{verbatim}
+
+\textbf{Mẫu 2 -- KB02: Tra cứu Check-in trong ngày và Thống kê tỷ lệ lấp đầy (R)}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục} & \textbf{Nội dung phân tích} \\
+\hline
+Kịch bản / Thủ tục & KB02 -- \texttt{sp\_TraCuuCheckInTrongNgay} / \texttt{sp\_ThongKeTyLeLapDay} \\
+\hline
+Tần suất \& Thời điểm đỉnh & \textit{[VD: $\sim$50--200 lượt/ngày; cao điểm đầu/cuối ca]} \\
+\hline
+Bảng tham gia & \texttt{CHECK\_IN}, \texttt{CHI\_NHANH} \\
+\hline
+Điều kiện lọc / Gom nhóm & \textit{[Điền: Khoảng ThoiGianVao theo ngày/tháng, MaCN; GROUP BY khung giờ]} \\
+\hline
+Cột trả về & \textit{[Điền: Danh sách lượt check-in / số lượt đồng thời và tỷ lệ lấp đầy (\%)]} \\
+\hline
+Ước lượng dòng đầu ra & \textit{[VD: 20--300 dòng/lượt tra cứu; 24 dòng/ngày cho báo cáo khung giờ]} \\
+\hline
+Rủi ro / Điểm nghẽn & \textit{[Điền: Full Table Scan toàn bộ lịch sử CHECK\_IN nhiều tháng nếu không có Partition/Index]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB02 -- Tra cứu Check-in và Tỷ lệ lấp đầy}
+\end{center}
+
+\begin{verbatim}
+-- [DAN CAU TRUY VAN SQL DAI DIEN CUA KB02 TU 05_VanDe3_Log_BaoCao.sql]
+\end{verbatim}
+
+\textbf{Mẫu 3 -- KB03: Kiểm tra trùng khung giờ và Đặt lịch PT chống Overbooking (R/W)}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục} & \textbf{Nội dung phân tích} \\
+\hline
+Kịch bản / Thủ tục & KB03 -- \texttt{sp\_DatLichPT}, \texttt{fn\_LayChiNhanhHLV} \\
+\hline
+Tần suất \& Thời điểm đỉnh & \textit{[VD: $\sim$500--1.500 lượt/ngày; cao điểm buổi tối và cuối tuần]} \\
+\hline
+Bảng tham gia & \texttt{LICH\_HEN\_PT}, \texttt{LICH\_SU\_CONG\_TAC}, \texttt{DANG\_KY\_GOI}, \texttt{HOI\_VIEN}, \texttt{NHAN\_VIEN}, \texttt{CHI\_NHANH}, \texttt{CHI\_NHANH\_DICH\_VU}, \texttt{DICH\_VU} \\
+\hline
+Điều kiện lọc / Khóa nối & \textit{[Điền: MaNV/MaHV, TrangThai IN ('DaDat', ...), điều kiện giao nhau khung giờ bắt đầu--kết thúc]} \\
+\hline
+Cột trả về / Cập nhật & \textit{[Điền: Kết quả đặt lịch MaLich hoặc thông báo lỗi xung đột]} \\
+\hline
+Ước lượng dòng đầu ra & \textit{[VD: 1 dòng/giao dịch đặt lịch]} \\
+\hline
+Rủi ro / Điểm nghẽn & \textit{[Điền: Quét bảng LICH\_HEN\_PT chứa cả lịch đã hủy/hoàn thành; Race Condition giữa hai luồng đồng thời]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB03 -- Đặt lịch PT chống Overbooking}
+\end{center}
+
+\begin{verbatim}
+-- [DAN CAU TRUY VAN SQL DAI DIEN CUA KB03 TU 04_VanDe2_OverbookingPT.sql]
+\end{verbatim}
+
+\textbf{Mẫu 4 -- KB04: Hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng theo lịch sử (R/W)}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục} & \textbf{Nội dung phân tích} \\
+\hline
+Kịch bản / Thủ tục & KB04 -- \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT} \\
+\hline
+Tần suất \& Thời điểm đỉnh & \textit{[VD: $\sim$400 lượt hoàn thành/ngày; tính hoa hồng cuối tháng]} \\
+\hline
+Bảng tham gia & \texttt{LICH\_HEN\_PT}, \texttt{LICH\_SU\_SU\_DUNG\_PT}, \texttt{DANG\_KY\_GOI}, \texttt{LICH\_SU\_CONG\_TAC}, \texttt{NHAN\_VIEN} \\
+\hline
+Điều kiện lọc / Khóa nối & \textit{[Điền: MaNV, khoảng thời gian lịch sử công tác, NgaySuDung/ThoiGianBatDau]} \\
+\hline
+Cột trả về / Cập nhật & \textit{[Điền: Số buổi còn lại sau trừ, bản ghi lịch sử công tác mới, bảng lương hoa hồng]} \\
+\hline
+Ước lượng dòng đầu ra & \textit{[VD: 1 dòng/giao dịch hoàn thành; 50--200 dòng/kỳ lương]} \\
+\hline
+Rủi ro / Điểm nghẽn & \textit{[Điền: Sai lệch dữ liệu lịch sử nếu join trực tiếp chi nhánh hiện tại của NHAN\_VIEN; Sort/Worktable lớn]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB04 -- Hoàn thành buổi PT, Điều chuyển và Hoa hồng}
+\end{center}
+
+\begin{verbatim}
+-- [DAN CAU TRUY VAN SQL DAI DIEN CUA KB04 TU 07_VanDe5_DieuChuyenNS.sql]
+\end{verbatim}
+
+\textbf{Mẫu 5 -- KB05: Thanh toán tích điểm/xét hạng Loyalty $O(1)$ và Báo cáo doanh thu (R/W)}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục} & \textbf{Nội dung phân tích} \\
+\hline
+Kịch bản / Thủ tục & KB05 -- \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay} \\
+\hline
+Tần suất \& Thời điểm đỉnh & \textit{[VD: $\sim$800--2.000 HĐ/ngày; báo cáo doanh thu mỗi cuối ngày/quý]} \\
+\hline
+Bảng tham gia & \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{THANH\_TOAN}, \texttt{HOI\_VIEN}, \texttt{HANG\_HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{LICH\_SU\_DIEM}, \texttt{LICH\_SU\_HANG} \\
+\hline
+Điều kiện lọc / Gom nhóm & \textit{[Điền: MaGDNgoai, MaHD, khoảng NgayLap theo quý/năm, MaCN; GROUP BY MaCN/MaGoi]} \\
+\hline
+Cột trả về / Cập nhật & \textit{[Điền: Trạng thái thanh toán, điểm/hạng mới; tổng doanh thu, Top N gói bán chạy]} \\
+\hline
+Ước lượng dòng đầu ra & \textit{[VD: 1 dòng/giao dịch thanh toán; 5--50 dòng/báo cáo]} \\
+\hline
+Rủi ro / Điểm nghẽn & \textit{[Điền: Quét SUM toàn bộ HOA\_DON để xét hạng gây $O(N)$; báo cáo doanh thu quét nhiều quý]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB05 -- Hóa đơn, Loyalty và Báo cáo doanh thu}
+\end{center}
+
+\begin{verbatim}
+-- [DAN CAU TRUY VAN SQL DAI DIEN CUA KB05 TU 06_VanDe4_HangHoiVien.sql]
+\end{verbatim}
+
+\textbf{Mẫu 6 -- KB06: Giao dịch tồn kho sản phẩm, Cảnh báo định mức và Thống kê CSKH (R/W)}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục} & \textbf{Nội dung phân tích} \\
+\hline
+Kịch bản / Thủ tục & KB06 -- \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVienSapHetHan}, \texttt{sp\_ThongKePhanBoHangHoiVien} \\
+\hline
+Tần suất \& Thời điểm đỉnh & \textit{[VD: $\sim$300--800 GD kho/ngày; thống kê CSKH hàng tuần]} \\
+\hline
+Bảng tham gia & \texttt{TON\_KHO}, \texttt{LICH\_SU\_KHO}, \texttt{SAN\_PHAM}, \texttt{DANG\_KY\_GOI}, \texttt{HOI\_VIEN}, \texttt{HANG\_HOI\_VIEN} \\
+\hline
+Điều kiện lọc / Gom nhóm & \textit{[Điền: SoLuongTon <= MucTonToiThieu, MaCN, MaSP, NgayKetThuc sắp hết hạn]} \\
+\hline
+Cột trả về / Cập nhật & \textit{[Điền: Tồn kho sau giao dịch; danh sách sản phẩm dưới ngưỡng và hội viên sắp hết hạn]} \\
+\hline
+Ước lượng dòng đầu ra & \textit{[VD: 1 dòng/giao dịch; 20--200 dòng/báo cáo cảnh báo]} \\
+\hline
+Rủi ro / Điểm nghẽn & \textit{[Điền: Trừ kho trùng khi xuất từ hóa đơn; Key Lookup lớn khi lọc cảnh báo định mức]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Mẫu phân tích truy vấn KB06 -- Tồn kho, Cảnh báo và Thống kê CSKH}
+\end{center}
+
+\begin{verbatim}
+-- [DAN CAU TRUY VAN SQL DAI DIEN CUA KB06 TU 08_Kho_Va_ThongKe.sql]
+\end{verbatim}
+
+\subsubsection{Nhận xét tổng hợp các điểm nghẽn trước tối ưu}
+
+\begin{itemize}
+    \item \textbf{Điểm nghẽn I/O do quét toàn bảng (Table/Clustered Index Scan):} \textit{[Tổng hợp các truy vấn bị Scan trước tối ưu: KB01, KB02, KB03, KB04, KB05, KB06.]}
+    \item \textbf{Điểm nghẽn Key Lookup và chi phí sắp xếp tạm (Sort/Worktable):} \textit{[Chỉ rõ truy vấn nào phải quay lại Clustered Index lấy cột phụ hoặc tạo Worktable trong \texttt{tempdb}.]}
+    \item \textbf{Điểm nghẽn nghiệp vụ thời gian thực (Concurrency \& Idempotency):} \textit{[Phân tích rủi ro Overbooking (KB03), Double Check-in (KB01), Thanh toán/cộng điểm trùng (KB05) và Xuất kho lặp (KB06).]}
+    \item \textbf{Điểm nghẽn tính toán tổng hợp lặp lại ($O(N)$ vs $O(1)$):} \textit{[Phân tích bài toán xét hạng Loyalty (KB05) và tính số buổi PT còn lại (KB04).]}
+\end{itemize}

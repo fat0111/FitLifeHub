@@ -119,7 +119,7 @@ BEGIN
         BEGIN TRANSACTION;
 
         -- --------------------------------------------------------------------
-        -- 1. KIỂM TRA THAM SỐ ĐẦU VÀO & TÍNH HỢP LỆ VỀ THỜI GIAN (RBTV53 & Logic thực tế)
+        -- 1. KIỂM TRA THAM SỐ ĐẦU VÀO & TÍNH HỢP LỆ VỀ THỜI GIAN (RBTV53, RBTV101)
         -- --------------------------------------------------------------------
         -- Chặn tham số đầu vào bị NULL
         IF (@MaHV IS NULL OR @MaNV IS NULL OR @MaCN IS NULL OR @MaDK IS NULL
@@ -152,7 +152,7 @@ BEGIN
         END;
 
         -- --------------------------------------------------------------------
-        -- 2. KIỂM TRA HỘI VIÊN VÀ GÓI ĐĂNG KÝ (RBTV20, RBTV74, RBTV75, RBTV76)
+        -- 2. KIỂM TRA HỘI VIÊN VÀ GÓI ĐĂNG KÝ (RBTV102, RBTV74, RBTV75, RBTV76)
         -- --------------------------------------------------------------------
         -- Kiểm tra hội viên tồn tại và đang hoạt động
         IF NOT EXISTS (
@@ -218,7 +218,7 @@ BEGIN
         END;
 
         -- --------------------------------------------------------------------
-        -- 3. KIỂM TRA HUẤN LUYỆN VIÊN (RBTV73, RBTV77)
+        -- 3. KIỂM TRA HUẤN LUYỆN VIÊN (RBTV73, RBTV77, RBTV102)
         -- --------------------------------------------------------------------
         IF NOT EXISTS (
             SELECT 1 FROM NHAN_VIEN 
@@ -238,7 +238,7 @@ BEGIN
         END;
 
         -- --------------------------------------------------------------------
-        -- 4. KIỂM TRA CHI NHÁNH & GIỜ HOẠT ĐỘNG (RBTV78)
+        -- 4. KIỂM TRA CHI NHÁNH & GIỜ HOẠT ĐỘNG (RBTV78, RBTV102)
         -- --------------------------------------------------------------------
         DECLARE @GioMoCua TIME, @GioDongCua TIME, @TrangThaiCN NVARCHAR(20);
         SELECT 
@@ -462,7 +462,7 @@ GO
 -- KẾT QUẢ QUAN SÁT:
 -- Session 2 lập tức rơi vào trạng thái Executing query... (Blocked do UPDLOCK, HOLDLOCK của Session 1).
 -- Sau đúng 5 giây, khi Session 1 COMMIT thành công, Session 2 được nhả khóa và quăng ra lỗi:
--- Msg 50000: Lỗi RBTV07 (OVERBOOKING): Huấn luyện viên đã có lịch hẹn khác trong khung giờ này!
+-- Msg 50000: Lỗi: Huấn luyện viên đã có lịch hẹn khác trong khung giờ này! (-- RBTV07)
 
 -- 3. TEST I/O: SO SÁNH LOGICAL READS TRƯỚC VÀ SAU TỐI ƯU (FILTERED INDEX)
 ---------------------------------------------------------------------------------------

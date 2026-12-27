@@ -119,7 +119,7 @@ GO
 -- ----------------------------------------------------------------------------
 
 -- 1.1. Thủ tục sp_GiaoDichKho:
---      Thực hiện giao dịch Nhập / Xuất / Điều chỉnh kho, kiểm tra RBTV91 & RBTV92,
+--      Thực hiện giao dịch Nhập / Xuất / Điều chỉnh kho, kiểm tra RBTV91, RBTV92 & RBTV104,
 --      và chèn vào LICH_SU_KHO để kích hoạt Trigger trg_CapNhatTonKho (RBTV38, RBTV90).
 CREATE OR ALTER PROCEDURE dbo.sp_GiaoDichKho
     @MaCN            VARCHAR(10),
@@ -166,7 +166,7 @@ BEGIN
             RETURN;
         END;
 
-        -- Các kiểm tra phụ thuộc dữ liệu (RBTV92, RBTV91) được đặt TRONG giao dịch để tránh tranh chấp
+        -- Các kiểm tra phụ thuộc dữ liệu (RBTV92, RBTV91, RBTV104) được đặt TRONG giao dịch để tránh tranh chấp
         -- đồng thời (2 phiên cùng xuất kho cho 1 hóa đơn). Lỗi RAISERROR trong khối TRY sẽ nhảy sang CATCH và ROLLBACK.
         BEGIN TRANSACTION;
 
@@ -566,8 +566,8 @@ BEGIN CATCH
 END CATCH;
 GO
 
--- 4c. Kiểm thử RBTV91 - Xuất kho lặp lại cho hóa đơn #40001 (đã xuất sẵn trong dữ liệu mẫu):
-PRINT N'--- [TEST 4c] Kiểm thử RBTV91: Xuất kho trùng lần 2 cho hóa đơn #40001 ---';
+-- 4c. Kiểm thử RBTV104 - Xuất kho lặp lại cho hóa đơn #40001 (đã xuất sẵn trong dữ liệu mẫu):
+PRINT N'--- [TEST 4c] Kiểm thử RBTV104: Xuất kho trùng lần 2 cho hóa đơn #40001 ---';
 BEGIN TRY
     EXEC dbo.sp_GiaoDichKho
         @MaCN           = 'CN005',
@@ -576,10 +576,10 @@ BEGIN TRY
         @LoaiGiaoDich   = N'Xuất',
         @SoLuongThayDoi = -1,
         @MaHD           = 40001,
-        @GhiChu         = N'Test chặn xuất trùng RBTV91';
+        @GhiChu         = N'Test chặn xuất trùng RBTV104';
 END TRY
 BEGIN CATCH
-    PRINT N'-> [PASS RBTV91] Đã chặn xuất kho trùng hóa đơn: ' + ERROR_MESSAGE();
+    PRINT N'-> [PASS RBTV104] Đã chặn xuất kho trùng hóa đơn: ' + ERROR_MESSAGE();
 END CATCH;
 GO
 

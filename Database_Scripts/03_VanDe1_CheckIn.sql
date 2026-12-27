@@ -79,7 +79,7 @@ GO
 --   TUYỆT ĐỐI KHÔNG cài Trigger trên bảng CHECK_IN nhằm tối đa hóa thông lượng ghi
 --   (INSERT) trong khung giờ cao điểm (17:00 - 20:00, > 10.000 lượt), tránh giữ khóa
 --   (Lock) lâu trên trang dữ liệu làm vượt ngưỡng < 50ms.
---   Toàn bộ 5 RBTV động (RBTV99, RBTV100, RBTV69, RBTV70, RBTV71, RBTV72) được xử lý tập
+--   Toàn bộ 6 RBTV động (RBTV99, RBTV100, RBTV69, RBTV70, RBTV71, RBTV72) được xử lý tập
 --   trung trong Stored Procedure sp_XuLyCheckIn.
 
 
@@ -520,8 +520,8 @@ EXEC dbo.sp_XuLyCheckIn  @MaHV = 30001, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01
 EXEC dbo.sp_XuLyCheckIn  @MaHV = 30001, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:35:00'; -- RBTV99
 EXEC dbo.sp_XuLyCheckOut @MaHV = 30001, @ThoiGianRa = '2026-12-05T18:00:00'; -- RBTV52
 EXEC dbo.sp_XuLyCheckOut @MaHV = 30001, @ThoiGianRa = '2026-12-05T20:00:00'; -- Hợp lệ
-EXEC dbo.sp_XuLyCheckIn  @MaHV = 25,    @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV20
-EXEC dbo.sp_XuLyCheckIn  @MaHV = 1,     @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV71
+EXEC dbo.sp_XuLyCheckIn  @MaHV = 25,    @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV100
+EXEC dbo.sp_XuLyCheckIn  @MaHV = 1,     @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T18:30:00'; -- RBTV69
 EXEC dbo.sp_XuLyCheckIn  @MaHV = 30002, @MaCN = 'CN001', @MaThietBi = 'GATE_CN01_01', @ThoiGianQuet = '2026-12-05T23:15:00'; -- RBTV71
 GO
 

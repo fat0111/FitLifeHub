@@ -85,7 +85,7 @@ BEGIN
         INSERT INTO HANG_HOI_VIEN (MaHang, TenHang, ChiTieuToiThieu, MoTa)
         VALUES ('PLATINUM', N'Platinum', 40000000, N'Tổng chi tiêu tích lũy trong năm từ 40.000.000 VNĐ');
 
-    -- 1.2. CHI_NHANH (12 chi nhánh: CN001 -> CN012 - RBTV14, RBTV15, RBTV43)
+    -- 1.2. CHI_NHANH (12 chi nhánh: CN001 -> CN012 - RBTV14, RBTV15, RBTV46)
     INSERT INTO CHI_NHANH (MaCN, TenCN, DiaChi, SoDienThoai, GioMoCua, GioDongCua, TrangThai)
     VALUES
         ('CN001', N'FitLife Hub Quận 1',      N'120 Nguyễn Huệ, Quận 1, TP.HCM',               '0283811001', '05:00:00', '22:00:00', N'Hoạt động'),
@@ -138,7 +138,7 @@ BEGIN
     FROM #Nums
     WHERE n <= 30;
 
-    -- 1.5. GOI_DICH_VU (16 gói: GOI01 -> GOI16 - RBTV21, RBTV22, RBTV23, RBTV46, RBTV47, RBTV62)
+    -- 1.5. GOI_DICH_VU (16 gói: GOI01 -> GOI16 - RBTV21, RBTV22, RBTV23, RBTV44, RBTV49, RBTV50)
     INSERT INTO GOI_DICH_VU (MaGoi, TenGoi, LoaiGoi, ThoiHanThang, SoBuoiPT, GiaTien, TrangThai)
     VALUES
         -- 4 gói Gym (Có ThoiHanThang > 0, SoBuoiPT IS NULL)
@@ -168,7 +168,7 @@ BEGIN
     ======================================================================== */
     PRINT N'3. Đang nạp Nhóm 2: CHI_NHANH_DICH_VU, NHAN_VIEN, LICH_SU_CONG_TAC, HOI_VIEN (70.000 dòng), TON_KHO...';
 
-    -- 2.1. CHI_NHANH_DICH_VU (12 CN x 5 DV = 60 dòng - RBTV44)
+    -- 2.1. CHI_NHANH_DICH_VU (12 CN x 5 DV = 60 dòng - RBTV47)
     INSERT INTO CHI_NHANH_DICH_VU (MaCN, MaDV, NgayBatDau, NgayKetThuc)
     SELECT
         cn.MaCN,
@@ -178,7 +178,7 @@ BEGIN
     FROM CHI_NHANH cn
     CROSS JOIN DICH_VU dv;
 
-    -- 2.2. NHAN_VIEN (240 nhân viên: MaNV 1..240 - RBTV15, RBTV29, RBTV30, RBTV63)
+    -- 2.2. NHAN_VIEN (240 nhân viên: MaNV 1..240 - RBTV15, RBTV29, RBTV30, RBTV45)
     -- Phân bổ rõ ràng để kiểm soát RBTV11 và các kịch bản:
     --   + MaNV 1..12   : Quản lý chi nhánh (Mỗi chi nhánh CN001..CN012 có đúng 1 Quản lý)
     --   + MaNV 13..132 : 120 HLV (PT) (Mỗi chi nhánh có 10 HLV)
@@ -218,7 +218,7 @@ BEGIN
     WHERE n <= 240;
     SET IDENTITY_INSERT NHAN_VIEN OFF;
 
-    -- 2.3. LICH_SU_CONG_TAC (360 dòng - RBTV09, RBTV10, RBTV11, RBTV29, RBTV59)
+    -- 2.3. LICH_SU_CONG_TAC (360 dòng - RBTV09, RBTV10, RBTV11, RBTV29, RBTV62)
     -- + 120 dòng lịch sử quá khứ (cho 120 HLV MaNV 13..132 làm ở chi nhánh kế tiếp từ 2022-01-15 đến 2023-12-31)
     -- + 240 dòng đang hiệu lực (NgayKetThuc IS NULL) cho cả 240 NV từ 2024-01-01 đến nay tại MaCNHienTai
     INSERT INTO LICH_SU_CONG_TAC (ChucVu, LuongCoBan, NgayBatDau, NgayKetThuc, MaNV, MaCN)
@@ -242,7 +242,7 @@ BEGIN
         nv.MaCNHienTai AS MaCN
     FROM NHAN_VIEN nv;
 
-    -- 2.4. HOI_VIEN (70.000 dòng: MaHV 1..70.000 - RBTV01, RBTV15, RBTV17, RBTV18, RBTV19, RBTV20, RBTV45)
+    -- 2.4. HOI_VIEN (70.000 dòng: MaHV 1..70.000 - RBTV01, RBTV15, RBTV17, RBTV18, RBTV19, RBTV20, RBTV43, RBTV48)
     SET IDENTITY_INSERT HOI_VIEN ON;
     INSERT INTO HOI_VIEN (
         MaHV, HoTen, SoDienThoai, Email, CCCD, GioiTinh,
@@ -311,7 +311,7 @@ BEGIN
     ======================================================================== */
     PRINT N'4. Đang nạp Nhóm 3: DANG_KY_GOI (75k), HOA_DON (80k), CHI_TIET_HOA_DON (120k), THANH_TOAN (80k), CHECK_IN (150k), LICH_HEN_PT (75k)...';
 
-    -- 3.1. HOA_DON (80.000 dòng: MaHD 1..80.000 - RBTV31, RBTV32, RBTV51, RBTV52)
+    -- 3.1. HOA_DON (80.000 dòng: MaHD 1..80.000 - RBTV31, RBTV32, RBTV54, RBTV55)
     -- Phân bổ:
     --   + MaHD 1..40.000     : Mua Gói dịch vụ (1 dòng CTHD gói = 1.500.000)
     --   + MaHD 40.001..80.000: Mua Gói dịch vụ + Sản phẩm (2 dòng CTHD: 1.500.000 + 300.000 = 1.800.000)
@@ -333,7 +333,7 @@ BEGIN
     WHERE n <= 80000;
     SET IDENTITY_INSERT HOA_DON OFF;
 
-    -- 3.2. CHI_TIET_HOA_DON (120.000 dòng - RBTV33, RBTV53, RBTV54)
+    -- 3.2. CHI_TIET_HOA_DON (120.000 dòng - RBTV33, RBTV56, RBTV57)
     -- + 80.000 dòng đầu (cho MaHD 1..80.000): Bán Gói dịch vụ (MaGoi IS NOT NULL, MaSP IS NULL)
     INSERT INTO CHI_TIET_HOA_DON (SoLuong, DonGia, ThanhTien, MaHD, MaGoi, MaSP)
     SELECT
@@ -347,7 +347,7 @@ BEGIN
     WHERE n <= 80000;
 
     -- + 40.000 dòng tiếp theo (cho MaHD 40.001..80.000): Bán Sản phẩm (MaGoi IS NULL, MaSP IS NOT NULL)
-    --   Sử dụng SoLuong = 1, MaSP = 'SP' + ((n - 1) % 30) + 1 để khớp tuyệt đối với RBTV88 khi đối chiếu LICH_SU_KHO
+    --   Sử dụng SoLuong = 1, MaSP = 'SP' + ((n - 1) % 30) + 1 để khớp tuyệt đối với RBTV91 khi đối chiếu LICH_SU_KHO
     INSERT INTO CHI_TIET_HOA_DON (SoLuong, DonGia, ThanhTien, MaHD, MaGoi, MaSP)
     SELECT
         1 AS SoLuong,
@@ -359,7 +359,7 @@ BEGIN
     FROM #Nums
     WHERE n BETWEEN 40001 AND 80000;
 
-    -- 3.3. THANH_TOAN (80.000 dòng: MaTT 1..80.000 - RBTV05, RBTV34, RBTV35, RBTV36, RBTV55)
+    -- 3.3. THANH_TOAN (80.000 dòng: MaTT 1..80.000 - RBTV05, RBTV34, RBTV35, RBTV36, RBTV58)
     INSERT INTO THANH_TOAN (ThoiGianTT, SoTien, HinhThucTT, MaGiaoDichNgoai, TrangThaiTT, MaHD)
     SELECT
         DATEADD(MINUTE, 5, hd.NgayLap) AS ThoiGianTT,
@@ -378,7 +378,7 @@ BEGIN
         hd.MaHD
     FROM HOA_DON hd;
 
-    -- 3.4. DANG_KY_GOI (75.000 dòng: MaDK 1..75.000 - RBTV24, RBTV25, RBTV48)
+    -- 3.4. DANG_KY_GOI (75.000 dòng: MaDK 1..75.000 - RBTV24, RBTV25, RBTV51)
     -- Thiết kế có chủ đích cho cả 4 thành viên:
     --   + MaDK 1..30.000     : Gói PT ('GOI09'..'GOI12'), SoBuoiConLai = 12, TrangThai = N'Đang hiệu lực' (Phục vụ TV2 đặt lịch PT)
     --   + MaDK 30.001..70.000: Gói Gym/Yoga ('GOI01'..'GOI08'), TrangThai = N'Đang hiệu lực',
@@ -416,7 +416,7 @@ BEGIN
     WHERE n <= 75000;
     SET IDENTITY_INSERT DANG_KY_GOI OFF;
 
-    -- 3.5. CHECK_IN (150.000 dòng: MaCheckIn 1..150.000 - RBTV26, RBTV49)
+    -- 3.5. CHECK_IN (150.000 dòng: MaCheckIn 1..150.000 - RBTV26, RBTV52)
     -- + Phân bổ qua các tháng 2024-2026 và đầy đủ 4 khung giờ (Sáng 06-10h, Trưa 11-16h, Cao điểm 17-19h, Tối 20-21h)
     -- + Chỉ gán check-in cho MaHV 1..60.000 để MaHV 60.001..70.000 không có lượt check-in 30 ngày gần nhất (phục vụ KB10 của TV4)
     SET IDENTITY_INSERT CHECK_IN ON;
@@ -438,7 +438,7 @@ BEGIN
         ) AS ThoiGianVao,
         DATEADD(
             MINUTE,
-            75 + (n % 45), -- Tập từ 75 đến 120 phút (ThoiGianRa > ThoiGianVao thỏa RBTV49)
+            75 + (n % 45), -- Tập từ 75 đến 120 phút (ThoiGianRa > ThoiGianVao thỏa RBTV52)
             DATEADD(
                 MINUTE,
                 CASE (n % 10)
@@ -460,7 +460,7 @@ BEGIN
     WHERE n <= 150000;
     SET IDENTITY_INSERT CHECK_IN OFF;
 
-    -- 3.6. LICH_HEN_PT (75.000 dòng: MaLich 1..75.000 - RBTV27, RBTV50, RBTV07, RBTV08)
+    -- 3.6. LICH_HEN_PT (75.000 dòng: MaLich 1..75.000 - RBTV27, RBTV53, RBTV07, RBTV08)
     -- Đảm bảo tuyệt đối KHÔNG có 2 lịch hẹn trùng HLV (MaNV) hoặc trùng Hội viên (MaHV) cùng khung giờ:
     --   + Có 120 HLV (MaNV 13..132). Với mỗi n (1..75.000):
     --     - HLV phụ trách: MaNV = 13 + ((n - 1) % 120)
@@ -533,9 +533,9 @@ BEGIN
     FROM LICH_HEN_PT lh
     WHERE lh.MaLich <= 70000;
 
-    -- 4.2. LICH_SU_KHO (70.000 dòng - RBTV39, RBTV56, RBTV57, RBTV88, RBTV89)
+    -- 4.2. LICH_SU_KHO (70.000 dòng - RBTV39, RBTV59, RBTV60, RBTV91, RBTV92)
     -- + 40.000 dòng Xuất kho bán hàng gắn với MaHD 40.001..80.000 (khớp MaCN, MaSP, MaNV và SoLuong = -1)
-    -- + 30.000 dòng Nhập kho & Điều chỉnh kho (MaHD IS NULL theo RBTV57)
+    -- + 30.000 dòng Nhập kho & Điều chỉnh kho (MaHD IS NULL theo RBTV60)
     INSERT INTO LICH_SU_KHO (LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaCN, MaSP, MaNV, MaHD)
     SELECT
         N'Xuất' AS LoaiGiaoDich,
@@ -557,13 +557,13 @@ BEGIN
         CASE WHEN n % 10 = 0 THEN N'Kiểm kê định kỳ điều chỉnh kho' ELSE N'Nhập hàng bổ sung định kỳ về chi nhánh' END AS GhiChu,
         'CN' + RIGHT('000' + CAST(((n - 1) % 12) + 1 AS VARCHAR(3)), 3) AS MaCN,
         'SP' + RIGHT('000' + CAST(((n - 1) % 30) + 1 AS VARCHAR(3)), 3) AS MaSP,
-        -- Nhân viên bán hàng thuộc đúng chi nhánh đó (RBTV89)
+        -- Nhân viên bán hàng thuộc đúng chi nhánh đó (RBTV92)
         180 + (((n - 1) % 5) * 12) + (((n - 1) % 12) + 1) AS MaNV,
         NULL AS MaHD
     FROM #Nums
     WHERE n <= 30000;
 
-    -- 4.3. LICH_SU_DIEM (70.000 dòng - RBTV06 UNIQUE MaHD khi Cộng, RBTV40, RBTV58)
+    -- 4.3. LICH_SU_DIEM (70.000 dòng - RBTV06 UNIQUE MaHD khi Cộng, RBTV40, RBTV61)
     -- + 60.000 dòng Cộng điểm từ MaHD 1..60.000 (SoDiem > 0, MaHD IS NOT NULL và duy nhất)
     -- + 10.000 dòng Trừ điểm đổi quà (SoDiem < 0, MaHD IS NULL)
     INSERT INTO LICH_SU_DIEM (ThoiGian, LoaiGiaoDich, SoDiem, GhiChu, MaHV, MaHD)

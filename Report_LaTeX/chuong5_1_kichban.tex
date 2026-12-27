@@ -1,0 +1,130 @@
+\subsection{Xác định kịch bản truy vấn (Đọc và Ghi dữ liệu)}
+
+\textit{[Ghi chú biên soạn: Phần này xác định 5--6 kịch bản trọng tâm (bao gồm đầy đủ cả thao tác Đọc và Ghi dữ liệu) làm trục phân tích xuyên suốt cho toàn bộ Giai đoạn 2: Ma trận tham chiếu, Mẫu phân tích truy vấn, Thiết kế vật lý (Partition, Index, Locking, Trigger/SP), Phân tích đánh đổi và Kịch bản kiểm chứng. Nhóm rà soát và bổ sung số liệu ước lượng thực tế nếu cần.]}
+
+\subsubsection{Tiêu chí lựa chọn và Danh mục 6 kịch bản trọng tâm}
+
+Các kịch bản được lựa chọn dựa trên ba tiêu chí chính: (1) tần suất thực thi cao trong vận hành hằng ngày hoặc định kỳ báo cáo của chuỗi phòng tập \textbf{FitLife Hub}; (2) có sự tương tranh ghi dữ liệu đồng thời hoặc quét dữ liệu quy mô lớn dễ gây nghẽn hiệu năng nếu thiếu thiết kế vật lý phù hợp; và (3) thể hiện rõ sự khác biệt giữa các phương án cài đặt ở mức vật lý (Stored Procedure vs Trigger, Index, Partition, Denormalization).
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|C{1.15cm}|>{\raggedright\arraybackslash}X|C{1.45cm}|>{\raggedright\arraybackslash}p{4.1cm}|C{2.05cm}|C{1.45cm}|}
+\hline
+\textbf{Mã KB} & \textbf{Tên kịch bản} & \textbf{Loại (R/W)} & \textbf{Thủ tục / Trigger chính} & \textbf{Tần suất ước lượng} & \textbf{Mức độ ưu tiên} \\
+\hline
+KB01 & Xác thực Check-in / Check-out giờ cao điểm (TV1) & Đọc + Ghi (R/W) & \texttt{sp\_XuLyCheckIn}\newline \texttt{sp\_XuLyCheckOut} & \textit{[VD: $\sim$2.000--5.000 lượt/ngày]} & Rất cao \\
+\hline
+KB02 & Tra cứu Check-in trong ngày và Báo cáo tỷ lệ lấp đầy (TV1) & Đọc (R) & \texttt{sp\_TraCuuCheckIn\allowbreak TrongNgay}\newline \texttt{sp\_ThongKeTyLe\allowbreak LapDay} & \textit{[VD: $\sim$50--200 lượt/ngày]} & Cao \\
+\hline
+KB03 & Đặt lịch huấn luyện viên cá nhân (PT) chống Overbooking (TV2) & Đọc + Ghi (R/W) & \texttt{sp\_DatLichPT}\newline \texttt{fn\_LayChiNhanhHLV} & \textit{[VD: $\sim$500--1.500 lượt/ngày]} & Rất cao \\
+\hline
+KB04 & Xác nhận hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng theo lịch sử (TV2) & Đọc + Ghi (R/W) & \texttt{sp\_HoanThanhBuoiPT}\newline \texttt{sp\_DieuChuyenNhanSu}\newline \texttt{sp\_TinhLuongHoaHongPT}\newline \texttt{trg\_SauKhiSuDungPT}\newline \texttt{trg\_DongBoCongTac} & \textit{[VD: $\sim$400 lượt/ngày; lương 1 lần/tháng]} & Cao \\
+\hline
+KB05 & Lập hóa đơn, Thanh toán tích điểm/xét hạng Loyalty $O(1)$ và Báo cáo doanh thu (TV3) & Đọc + Ghi (R/W) & \texttt{sp\_TaoHoaDon}\newline \texttt{sp\_ThemChiTietHoaDon}\newline \texttt{sp\_ThanhToanHoaDon}\newline \texttt{sp\_DoiDiemThuong}\newline \texttt{trg\_CapNhatThanhToan\_\allowbreak Va\_Loyalty}\newline \texttt{sp\_BaoCaoDoanhThu}\newline \texttt{sp\_TopGoiDichVuBanChay} & \textit{[VD: $\sim$800--2.000 HĐ/ngày; BC hàng ngày]} & Rất cao \\
+\hline
+KB06 & Giao dịch tồn kho sản phẩm, Cảnh báo dưới định mức và Thống kê CSKH (TV4) & Đọc + Ghi (R/W) & \texttt{sp\_GiaoDichKho}\newline \texttt{sp\_BaoCaoTonKho}\newline \texttt{trg\_CapNhatTonKho}\newline \texttt{sp\_ThongKeHoiVien\allowbreak SapHetHan}\newline \texttt{sp\_ThongKePhanBo\allowbreak HangHoiVien} & \textit{[VD: $\sim$300--800 GD/ngày; TK hàng tuần]} & Trung bình -- Cao \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Danh mục 6 kịch bản trọng tâm (Đọc và Ghi dữ liệu) làm cơ sở thiết kế mức vật lý}
+\end{center}
+
+\subsubsection{Đặc tả chi tiết từng kịch bản và quy mô dữ liệu thử nghiệm}
+
+\begin{itemize}
+    \item \textbf{KB01 -- Xác thực Check-in / Check-out giờ cao điểm (TV1, R/W):}
+    \begin{itemize}
+        \item \textit{Mục đích:} \textit{[Điền nội dung: Tóm tắt bối cảnh quét thẻ/QR tại quầy lễ tân nhiều chi nhánh vào khung giờ cao điểm (17h--20h).]}
+        \item \textit{Luồng Đọc/Ghi:} Đọc kiểm tra trạng thái hội viên, chi nhánh, gói đăng ký còn hạn và dịch vụ hợp lệ, kiểm tra phiên Check-in đang mở; Ghi thêm/cập nhật bản ghi vào \texttt{CHECK\_IN}.
+        \item \textit{RBTV liên quan:} \textit{[Điền/đối chiếu mã chính xác theo Chương 4 (RBTV01--RBTV106), ví dụ: RBTV69--RBTV72, RBTV100, ...]}
+    \end{itemize}
+
+    \item \textbf{KB02 -- Tra cứu Check-in trong ngày và Báo cáo tỷ lệ lấp đầy (TV1, R):}
+    \begin{itemize}
+        \item \textit{Mục đích:} \textit{[Điền nội dung: Phục vụ lễ tân tra cứu lượt ra/vào theo ngày/chi nhánh và quản lý xem tỷ lệ lấp đầy theo khung giờ.]}
+        \item \textit{Luồng Đọc/Ghi:} Chỉ đọc dữ liệu lịch sử từ bảng dung lượng lớn \texttt{CHECK\_IN} kết hợp thông tin sức chứa từ \texttt{CHI\_NHANH}.
+        \item \textit{RBTV liên quan:} \textit{[Điền/đối chiếu mã RBTV liên quan nếu có ràng buộc toàn vẹn về mốc thời gian vào/ra.]}
+    \end{itemize}
+
+    \item \textbf{KB03 -- Đặt lịch PT chống Overbooking (TV2, R/W):}
+    \begin{itemize}
+        \item \textit{Mục đích:} \textit{[Điền nội dung: Cho phép hội viên/nhân viên đặt lịch tập 1-1 với HLV cá nhân, ngăn chặn hai giao dịch đồng thời đặt trùng cùng khung giờ.]}
+        \item \textit{Luồng Đọc/Ghi:} Đọc kiểm tra gói PT còn hiệu lực, số buổi còn lại, chi nhánh công tác hiện tại của HLV (\texttt{fn\_LayChiNhanhHLV}), lịch trùng của cả HLV và hội viên; Ghi bản ghi mới vào \texttt{LICH\_HEN\_PT}.
+        \item \textit{RBTV liên quan:} \textit{[Điền/đối chiếu mã chính xác theo Chương 4 (RBTV01--RBTV106), ví dụ nhóm RBTV chống trùng lịch PT, gói PT hợp lệ, RBTV101--RBTV102, ...]}
+    \end{itemize}
+
+    \item \textbf{KB04 -- Hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng theo lịch sử (TV2, R/W):}
+    \begin{itemize}
+        \item \textit{Mục đích:} \textit{[Điền nội dung: Bảo đảm trừ số buổi còn lại chính xác khi hoàn thành buổi tập, đồng bộ lịch sử công tác khi điều chuyển nhân sự, và tính hoa hồng đúng chi nhánh lịch sử.]}
+        \item \textit{Luồng Đọc/Ghi:} Ghi vào \texttt{LICH\_SU\_SU\_DUNG\_PT} (kích hoạt \texttt{trg\_SauKhiSuDungPT} cập nhật \texttt{DANG\_KY\_GOI}), ghi/cập nhật \texttt{LICH\_SU\_CONG\_TAC} (kích hoạt \texttt{trg\_DongBoCongTac} đồng bộ \texttt{NHAN\_VIEN}), và đọc tổng hợp hoa hồng theo giai đoạn lịch sử.
+        \item \textit{RBTV liên quan:} \textit{[Điền/đối chiếu mã chính xác theo Chương 4 (RBTV01--RBTV106), ví dụ nhóm RBTV về lịch sử công tác, trừ buổi PT, không đổi chi nhánh hồi tố.]}
+    \end{itemize}
+
+    \item \textbf{KB05 -- Hóa đơn, Thanh toán tích điểm/xét hạng Loyalty $O(1)$ và Báo cáo doanh thu (TV3, R/W):}
+    \begin{itemize}
+        \item \textit{Mục đích:} \textit{[Điền nội dung: Lập hóa đơn bán gói/sản phẩm, thanh toán nhiều đợt chống ghi nhận trùng, tự động tích điểm/nâng hạng hội viên và xuất báo cáo doanh thu nhanh.]}
+        \item \textit{Luồng Đọc/Ghi:} Ghi vào \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{THANH\_TOAN} (kích hoạt \texttt{trg\_CapNhat\allowbreak ThanhToan\_\allowbreak Va\_Loyalty} cập nhật \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{LICH\_SU\_DIEM}, \texttt{LICH\_SU\_HANG}); Ghi đổi điểm thưởng; Đọc báo cáo doanh thu theo quý/chi nhánh và Top gói dịch vụ bán chạy.
+        \item \textit{RBTV liên quan:} \textit{[Điền/đối chiếu mã chính xác theo Chương 4 (RBTV01--RBTV106), ví dụ: RBTV05, RBTV06, RBTV84--RBTV98, ...]}
+    \end{itemize}
+
+    \item \textbf{KB06 -- Giao dịch tồn kho, Cảnh báo dưới định mức và Thống kê CSKH (TV4, R/W):}
+    \begin{itemize}
+        \item \textit{Mục đích:} \textit{[Điền nội dung: Quản lý nhập/xuất/chuyển kho sản phẩm đảm bảo không âm kho, chống xuất kho lặp, phát cảnh báo tồn tối thiểu và hỗ trợ CSKH theo dõi hội viên sắp hết hạn/phân bố hạng.]}
+        \item \textit{Luồng Đọc/Ghi:} Ghi giao dịch vào \texttt{LICH\_SU\_KHO} (kích hoạt \texttt{trg\_CapNhatTonKho} cập nhật \texttt{TON\_KHO}); Đọc báo cáo tồn kho dưới ngưỡng, danh sách hội viên sắp hết hạn gói và phân bố hạng hội viên.
+        \item \textit{RBTV liên quan:} \textit{[Điền/đối chiếu mã chính xác theo Chương 4 (RBTV01--RBTV106), ví dụ: RBTV38, RBTV90--RBTV92, RBTV104, ...]}
+    \end{itemize}
+\end{itemize}
+
+\newpage
+\textbf{Quy mô dữ liệu thử nghiệm (Big Data Seed -- \texttt{sp\_Seed\_FitLifeHub\_BigData}):}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|C{0.9cm}|>{\raggedright\arraybackslash}p{4.3cm}|C{2.4cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{STT} & \textbf{Tên bảng} & \textbf{Số dòng thử nghiệm} & \textbf{Ghi chú phân bố dữ liệu / Mục tiêu kiểm thử} \\
+\hline
+1 & \texttt{HANG\_HOI\_VIEN} & \textit{[Điền số]} & \textit{[VD: Dữ liệu danh mục Silver / Gold / Platinum]} \\
+\hline
+2 & \texttt{CHI\_NHANH} & \textit{[Điền số]} & \textit{[VD: Số chi nhánh hoạt động / tạm ngưng]} \\
+\hline
+3 & \texttt{DICH\_VU} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+4 & \texttt{SAN\_PHAM} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+5 & \texttt{GOI\_DICH\_VU} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+6 & \texttt{CHI\_NHANH\_DICH\_VU} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+7 & \texttt{NHAN\_VIEN} & \textit{[Điền số]} & \textit{[VD: Số lượng HLV PT, lễ tân, quản lý, kho]} \\
+\hline
+8 & \texttt{LICH\_SU\_CONG\_TAC} & \textit{[Điền số]} & \textit{[VD: Phục vụ kiểm thử điều chuyển và hoa hồng]} \\
+\hline
+9 & \texttt{HOI\_VIEN} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+10 & \texttt{TON\_KHO} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+11 & \texttt{HOA\_DON} & \textit{[Điền số]} & \textit{[VD: Trải dài nhiều quý phục vụ Partition]} \\
+\hline
+12 & \texttt{CHI\_TIET\_HOA\_DON} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+13 & \texttt{THANH\_TOAN} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+14 & \texttt{DANG\_KY\_GOI} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+15 & \texttt{CHECK\_IN} & \textit{[Điền số]} & \textit{[VD: Trải dài nhiều tháng phục vụ Partition]} \\
+\hline
+16 & \texttt{LICH\_HEN\_PT} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+17 & \texttt{LICH\_SU\_SU\_DUNG\_PT} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+18 & \texttt{LICH\_SU\_KHO} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+19 & \texttt{LICH\_SU\_DIEM} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+20 & \texttt{LICH\_SU\_HANG} & \textit{[Điền số]} & \textit{[Điền ghi chú]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Quy mô dữ liệu thử nghiệm của 20 bảng trong CSDL FitLifeHub}
+\end{center}

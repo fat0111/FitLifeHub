@@ -118,18 +118,37 @@ Hệ thống được chia thành 4 module độc lập, mỗi thành viên ch�
 
 ### Yêu cầu môi trường
 * Hệ điều hành: Windows 10/11
-* Hệ quản trị CSDL: Microsoft SQL Server 2019 hoặc mới hơn (đã bật SQL Server Authentication hoặc Windows Authentication)
-* Ngôn ngữ đề xuất cho nhóm:
-  * **Phương án 1 (Python Streamlit - Khuyên dùng vì nhanh nhất):** Cài đặt `pip install streamlit pyodbc pandas plotly`. TV4 dựng file `app.py` với `st.sidebar` hoặc `st.tabs` chia 8 Tabs, mỗi bạn code 1 file component riêng.
-  * **Phương án 2 (C# WinForms / WPF):** Sử dụng Visual Studio với `TabControl` gồm 8 Tabs, kết nối qua `Microsoft.Data.SqlClient`.
+* Hệ quản trị CSDL: Microsoft SQL Server 2019 trở lên (Windows Authentication) + ODBC Driver 17/18 for SQL Server
+* Python 3.10+ với các thư viện trong `requirements.txt` (`streamlit`, `pyodbc`, `pandas`, `altair`)
+
+### Cấu trúc mã nguồn Ứng dụng hợp nhất (`App_Demo/`)
+```text
+App_Demo/
+├── app.py                   # Ứng dụng Streamlit hợp nhất 8 Tabs + Sidebar cấu hình kết nối & đo STATISTICS IO
+├── db.py                    # Tầng kết nối pyodbc, gọi dbo.sp_*, parser STATISTICS IO, chạy 2 luồng Overbooking thật
+├── ui_helpers.py            # Hiển thị KPI thời gian (ms), Logical Reads, đối chiếu Trước → Sau & thông báo RBTV
+├── requirements.txt         # Danh sách thư viện Python cần thiết
+├── tabs/
+│   ├── tab1_checkin.py      # Tab 1: Kiosk Check-in/Out (<50ms) + 5 Preset Verify
+│   ├── tab2_occupancy.py    # Tab 2: Tra cứu Check-in trong ngày & Báo cáo Lấp đầy theo khung giờ
+│   ├── tab3_pt_booking.py   # Tab 3: Demo Overbooking 2 luồng thật + Đặt lịch & Hoàn thành PT
+│   ├── tab4_hr_commission.py# Tab 4: Điều chuyển nhân sự SCD2 & Tính lương hoa hồng PT lịch sử
+│   ├── tab5_pos_loyalty.py  # Tab 5: Quầy POS lập hóa đơn, thanh toán nhảy điểm/hạng O(1) & đổi điểm
+│   ├── tab6_revenue_report.py # Tab 6: Báo cáo Doanh thu theo kỳ/chi nhánh & Top Gói/SP bán chạy
+│   ├── tab7_inventory.py    # Tab 7: Quản lý Tồn kho, cảnh báo đỏ dưới định mức & giao dịch kho
+│   └── tab8_director_cskh.py# Tab 8: Dashboard Giám đốc (Phân bổ Hạng HV) & Danh sách CSKH xuất CSV
+└── tv1_checkin_app/         # Ứng dụng Desktop CustomTkinter độc lập của Thành viên 1 (kèm unit tests)
+```
 
 ### Các bước khởi chạy
-1. **Khởi tạo CSDL:** Mở SQL Server Management Studio (SSMS), mở và chạy tuần tự 2 file:
-   * `Database_Scripts/01_Create_Schema.sql` (Tạo bảng và 63 RBTV tĩnh)
-   * `Database_Scripts/02_Seed_Data.sql` (Sinh dữ liệu mẫu $\ge 70.000$ dòng/bảng)
-2. **Cài đặt các Module tối ưu:** Chạy tiếp các file từ `03_VanDe1_CheckIn.sql` đến `08_Kho_Va_ThongKe.sql`.
-3. **Cấu hình Connection String:**
+1. **Khởi tạo CSDL:** Mở SQL Server Management Studio (SSMS), chạy tuần tự các script trong `Database_Scripts/` từ `01_Create_Schema.sql` đến `08_Kho_Va_ThongKe.sql`.
+2. **Cài đặt thư viện Python:**
+   ```powershell
+   cd d:\FitLifeHub\App_Demo
+   pip install -r requirements.txt
    ```
-   Server=localhost;Database=FitLifeHub;Trusted_Connection=True;TrustServerCertificate=True;
+3. **Khởi chạy Ứng dụng Demo 8 Tabs:**
+   ```powershell
+   streamlit run d:\FitLifeHub\App_Demo\app.py
    ```
-4. **Chạy ứng dụng:** Mở terminal và chạy lệnh khởi động ứng dụng chính để trải nghiệm toàn bộ 8 Tab chức năng.
+4. Mở trình duyệt tại `http://localhost:8501`. Mặc định ứng dụng kết nối Windows Authentication tới `Server=localhost; Database=FitLifeHub;` (có thể đổi trực tiếp ở thanh Sidebar bên trái và bật/tắt chế độ đo **Logical Reads**).

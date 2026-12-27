@@ -149,3 +149,34 @@ $RECYCLE.BIN/
 .LSOverride
 ._*
 
+# -----------------------------------------------------------------------------
+# 8. Streamlit, Test Cache, File Xuất & Media Nặng (App Demo)
+# -----------------------------------------------------------------------------
+# Chỉ bỏ qua secrets local, giữ lại .streamlit/config.toml (chứa theme giao diện)
+.streamlit/secrets.toml
+**/.streamlit/secrets.toml
+
+# Cache kiểm thử Python
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Dữ liệu xuất thử từ app & file nén/video demo nặng (đẩy lên Google Drive thay vì GitHub)
+*.csv
+*.xlsx
+*.zip
+*.rar
+*.7z
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+
+# File tạm của Windows / Office
+~$*
+*.tmp
+
+

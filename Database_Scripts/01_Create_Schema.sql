@@ -530,7 +530,7 @@ ALTER TABLE SAN_PHAM
 ADD CONSTRAINT CK_SANPHAM_TrangThai_RBTV37 CHECK (TrangThai IN (N'Đang kinh doanh', N'Ngừng kinh doanh'));
 GO
 
--- 38. RBTV38: Tồn kho không âm và mức tồn tối thiểu dương
+-- 38. RBTV38: Tồn kho và mức tồn tối thiểu không âm
 ALTER TABLE TON_KHO
 ADD CONSTRAINT CK_TONKHO_SoLuong_RBTV38 CHECK (SoLuongTon >= 0 AND MucTonToiThieu >= 0);
 GO

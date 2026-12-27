@@ -43,7 +43,7 @@ GO
 
 -- ----------------------------------------------------------------------------
 -- TRIGGER 1: trg_SauKhiSuDungPT trên bảng LICH_SU_SU_DUNG_PT (AFTER INSERT)
--- Mục đích: Giải quyết RBTV68
+-- Mục đích: Giải quyết RBTV68 (và RBTV24)
 --   - Khi một buổi tập PT được xác nhận hoàn thành (INSERT vào LICH_SU_SU_DUNG_PT),
 --     tự động trừ số buổi còn lại: DANG_KY_GOI.SoBuoiConLai = SoBuoiConLai - SoBuoiSuDung.
 --   - Nếu số buổi trừ vượt quá số buổi hiện có (SoBuoiConLai < 0) -> ROLLBACK và quăng lỗi.
@@ -59,7 +59,7 @@ BEGIN
     -- Kiểm tra nếu không có dòng nào được thêm thì kết thúc
     IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
 
-    -- BƯỚC 1: Kiểm tra tính hợp lệ về số buổi khả dụng (RBTV68)
+    -- BƯỚC 1: Kiểm tra tính hợp lệ về số buổi khả dụng (RBTV24, RBTV68)
     -- Gom nhóm theo MaDK để hỗ trợ xử lý nhiều dòng cùng lúc (Set-based Execution)
     IF EXISTS (
         SELECT 1
@@ -73,7 +73,7 @@ BEGIN
            OR (dk.SoBuoiConLai - i.TongBuoiDung) < 0
     )
     BEGIN
-        RAISERROR(N'Lỗi: Số buổi sử dụng vượt quá số buổi khả dụng còn lại của gói tập.', 16, 1); -- RBTV68
+        RAISERROR(N'Lỗi: Số buổi sử dụng vượt quá số buổi khả dụng còn lại của gói tập.', 16, 1); -- RBTV24, RBTV68
         ROLLBACK TRANSACTION;
         RETURN;
     END;
@@ -263,6 +263,7 @@ GO
 -- ----------------------------------------------------------------------------
 -- THỦ TỤC 2: sp_DieuChuyenNhanSu (Kịch bản 6 - KB06 nhánh 1)
 -- Mục đích: Luân chuyển nhân sự sang chi nhánh mới, cập nhật chức vụ/mức lương mới
+--   - Kiểm tra RBTV103: Nhân viên đang làm việc và chi nhánh đích đang hoạt động.
 --   - Kiểm tra RBTV82: NgayChuyen >= NgayVaoLam.
 --   - Kiểm tra RBTV09, RBTV10: Đóng đợt công tác hiện tại (NgayKetThuc = NgayChuyen - 1 ngày).
 --   - Kiểm tra RBTV11: Đảm bảo chi nhánh mới chưa có Quản lý chi nhánh nếu ChucVuMoi = 'Quản lý chi nhánh'.
@@ -289,7 +290,7 @@ BEGIN
             RAISERROR(N'Lỗi: Thông tin điều chuyển nhân sự không được để trống.', 16, 1); -- Kiểm tra tham số đầu vào
         END;
 
-        -- 1. Kiểm tra nhân viên tồn tại và đang làm việc
+        -- 1. Kiểm tra nhân viên tồn tại và đang làm việc (RBTV103)
         DECLARE @NgayVaoLam DATE;
         DECLARE @TrangThaiNV NVARCHAR(20);
         SELECT 
@@ -300,7 +301,7 @@ BEGIN
 
         IF (@TrangThaiNV IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi: Nhân viên không tồn tại trong hệ thống.', 16, 1); -- Toàn vẹn khóa ngoại (FK)
+            RAISERROR(N'Lỗi: Nhân viên không tồn tại trong hệ thống.', 16, 1); -- RBTV103
         END;
 
         IF (@TrangThaiNV <> N'Đang làm')
@@ -308,7 +309,7 @@ BEGIN
             RAISERROR(N'Lỗi: Không thể điều chuyển nhân sự đã tạm nghỉ hoặc nghỉ việc.', 16, 1); -- RBTV103
         END;
 
-        -- 2. Kiểm tra chi nhánh mới
+        -- 2. Kiểm tra chi nhánh mới (RBTV103)
         IF NOT EXISTS (
             SELECT 1 FROM CHI_NHANH 
             WHERE MaCN = @MaCNMoi AND TrangThai = N'Hoạt động'
@@ -317,7 +318,7 @@ BEGIN
             RAISERROR(N'Lỗi: Chi nhánh mới không tồn tại hoặc không ở trạng thái [Hoạt động].', 16, 1); -- RBTV103
         END;
 
-        -- 3. Kiểm tra chức vụ và mức lương hợp lệ
+        -- 3. Kiểm tra chức vụ và mức lương hợp lệ (RBTV45, RBTV29)
         IF (@ChucVuMoi NOT IN (N'HLV', N'Lễ tân', N'Quản lý chi nhánh', N'Nhân viên bán hàng'))
         BEGIN
             RAISERROR(N'Lỗi: Chức vụ mới không hợp lệ.', 16, 1); -- RBTV45

@@ -386,7 +386,7 @@ BEGIN
                    JOIN dbo.GOI_DICH_VU g ON g.MaGoi = c.MaGoi
                    WHERE g.ThoiHanThang IS NULL)
         BEGIN
-            RAISERROR(N'Lỗi: Gói dịch vụ chưa có ThoiHanThang nên không tính được ngày kết thúc.', 16, 1); -- RBTV65
+            RAISERROR(N'Lỗi: Gói dịch vụ chưa có ThoiHanThang nên không tính được ngày kết thúc.', 16, 1); -- RBTV63
         END;
 
         -- RBTV57: lấy đơn giá hiện hành; RBTV57: ThanhTien = SoLuong * DonGia
@@ -490,7 +490,7 @@ BEGIN
 
             IF @@ROWCOUNT = 0
             BEGIN
-                RAISERROR(N'Lỗi: Giảm giá không được vượt quá tổng tiền hóa đơn.', 16, 1); -- RBTV58
+                RAISERROR(N'Lỗi: Giảm giá không được vượt quá tổng tiền hóa đơn.', 16, 1); -- RBTV55
             END;
         END;
 

@@ -1,0 +1,68 @@
+\subsection{Ma trận tham chiếu truy vấn và Nhận xét}
+
+\subsubsection{Ma trận tham chiếu truy vấn (6 kịch bản $\times$ 20 bảng)}
+
+Bảng dưới đây ánh xạ mức độ tác động (\textbf{R}: Đọc, \textbf{W}: Ghi, \textbf{R/W}: Vừa đọc vừa ghi, \textbf{--}: Không tác động trực tiếp) giữa 6 kịch bản trọng tâm và toàn bộ 20 bảng của lược đồ vật lý \textbf{FitLifeHub}. \textit{[Nhóm đối chiếu lại từng ô R/W với nội dung câu lệnh thực tế trong các file SQL từ 03 đến 08 trước khi nộp.]}
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\textwidth}{|C{0.65cm}|>{\raggedright\arraybackslash}p{3.65cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{STT} & \textbf{Tên bảng} & \textbf{KB01} & \textbf{KB02} & \textbf{KB03} & \textbf{KB04} & \textbf{KB05} & \textbf{KB06} & \textbf{Tần suất / Quy mô dòng} \\
+\hline
+1 & \texttt{HANG\_HOI\_VIEN} & -- & -- & -- & -- & R & R & \textit{[Ít / Rất nhỏ]} \\
+\hline
+2 & \texttt{CHI\_NHANH} & R & R & R & R & R & R & \textit{[Rất cao / Nhỏ]} \\
+\hline
+3 & \texttt{DICH\_VU} & R & -- & R & -- & R & -- & \textit{[Cao / Nhỏ]} \\
+\hline
+4 & \texttt{SAN\_PHAM} & -- & -- & -- & -- & R & R & \textit{[TB / Nhỏ]} \\
+\hline
+5 & \texttt{GOI\_DICH\_VU} & R & -- & R & -- & R & R & \textit{[Cao / Nhỏ]} \\
+\hline
+6 & \texttt{CHI\_NHANH\_DICH\_VU} & R & -- & R & -- & -- & -- & \textit{[Rất cao / Nhỏ]} \\
+\hline
+7 & \texttt{NHAN\_VIEN} & R & -- & R & R/W & R & R & \textit{[Cao / Trung bình]} \\
+\hline
+8 & \texttt{LICH\_SU\_CONG\_TAC} & -- & -- & R & R/W & -- & -- & \textit{[TB / Tăng dần]} \\
+\hline
+9 & \texttt{HOI\_VIEN} & R & -- & R & -- & R/W & R & \textit{[Rất cao / Lớn]} \\
+\hline
+10 & \texttt{TON\_KHO} & -- & -- & -- & -- & -- & R/W & \textit{[TB / Trung bình]} \\
+\hline
+11 & \texttt{HOA\_DON} & -- & -- & -- & -- & R/W & -- & \textit{[Rất cao / Rất lớn]} \\
+\hline
+12 & \texttt{CHI\_TIET\_HOA\_DON} & -- & -- & -- & -- & R/W & -- & \textit{[Rất cao / Rất lớn]} \\
+\hline
+13 & \texttt{THANH\_TOAN} & -- & -- & -- & -- & R/W & -- & \textit{[Cao / Lớn]} \\
+\hline
+14 & \texttt{DANG\_KY\_GOI} & R & -- & R & R/W & R/W & R & \textit{[Rất cao / Lớn]} \\
+\hline
+15 & \texttt{CHECK\_IN} & R/W & R & -- & -- & -- & -- & \textit{[Rất cao / Rất lớn]} \\
+\hline
+16 & \texttt{LICH\_HEN\_PT} & -- & -- & R/W & R/W & -- & -- & \textit{[Rất cao / Lớn]} \\
+\hline
+17 & \texttt{LICH\_SU\_SU\_DUNG\_PT} & -- & -- & -- & R/W & -- & -- & \textit{[Cao / Lớn]} \\
+\hline
+18 & \texttt{LICH\_SU\_KHO} & -- & -- & -- & -- & -- & R/W & \textit{[TB / Tăng dần]} \\
+\hline
+19 & \texttt{LICH\_SU\_DIEM} & -- & -- & -- & -- & R/W & -- & \textit{[Cao / Lớn]} \\
+\hline
+20 & \texttt{LICH\_SU\_HANG} & -- & -- & -- & -- & R/W & -- & \textit{[TB / Tăng dần]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Ma trận tham chiếu truy vấn giữa 6 kịch bản trọng tâm và 20 bảng CSDL FitLifeHub}
+\end{center}
+
+\subsubsection{Nhận xét rút ra từ Ma trận tham chiếu truy vấn}
+
+\textit{[Hướng dẫn: Từ ma trận trên, giảng viên yêu cầu chỉ rõ ``Nhìn vào bảng này em thấy điều gì?'' để dẫn dắt trực tiếp sang quyết định thiết kế vật lý ở Mục 5.4. Nhóm điền chi tiết số liệu thực tế cho từng nhóm bảng bên dưới.]}
+
+\begin{itemize}
+    \item \textbf{Nhóm bảng nóng (Hot R/W tables) được truy cập ở hầu hết các kịch bản:} \textit{[Điền phân tích cho \texttt{CHI\_NHANH}, \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{CHI\_NHANH\_DICH\_VU} -- tần suất đọc rất cao để xác thực điều kiện nghiệp vụ; nên giữ gọn, tạo Non-Clustered Covering Index theo khóa tra cứu chính và hạn chế đặt Trigger nặng trực tiếp trên luồng đọc/ghi nóng.]}
+    \item \textbf{Nhóm bảng giao dịch / nhật ký tăng trưởng nhanh theo thời gian (Time-growing tables):} \textit{[Điền phân tích cho \texttt{CHECK\_IN}, \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{LICH\_SU\_SU\_DUNG\_PT}, \texttt{LICH\_SU\_KHO}, \texttt{LICH\_SU\_DIEM} -- trong đó \texttt{CHECK\_IN} (lọc theo ngày/tháng) và \texttt{HOA\_DON} (lọc theo quý/năm) là ứng viên chính để áp dụng Table Partitioning nhằm tận dụng Partition Elimination và thuận tiện bảo trì/lưu trữ dữ liệu cũ.]}
+    \item \textbf{Nhóm bảng có tương tranh ghi đồng thời cao (High-concurrency write contention):} \textit{[Điền phân tích cho \texttt{CHECK\_IN} (KB01), \texttt{LICH\_HEN\_PT} (KB03), \texttt{DANG\_KY\_GOI} (KB04/KB05), \texttt{TON\_KHO} (KB06) -- cần kết hợp cô lập giao dịch/khóa bi quan (\texttt{UPDLOCK}, \texttt{HOLDLOCK} hoặc \texttt{SERIALIZABLE} có chọn lọc) với Filtered/Unique Index thay vì chỉ kiểm tra ở tầng ứng dụng.]}
+    \item \textbf{Nhóm bảng phát sinh thuộc tính dẫn xuất tốn chi phí tổng hợp (Derived-attribute / Denormalization candidates):} \textit{[Điền phân tích cho \texttt{HOI\_VIEN} (tổng chi tiêu xét hạng, điểm thưởng tích lũy), \texttt{DANG\_KY\_GOI} (số buổi PT còn lại), \texttt{HOA\_DON} (tổng tiền đã thanh toán), \texttt{TON\_KHO} (số lượng tồn hiện tại) -- cần phân tích đánh đổi giữa tính lại tức thời ($O(N)$) và phi chuẩn hóa có kiểm soát ($O(1)$) qua Trigger đồng bộ nguyên tử.]}
+    \item \textbf{Nhóm bảng ít ghi nhưng hay được nối khóa ngoại (Reference/Dimension tables):} \textit{[Điền phân tích cho \texttt{HANG\_HOI\_VIEN}, \texttt{DICH\_VU}, \texttt{SAN\_PHAM}, \texttt{GOI\_DICH\_VU} -- tỷ lệ Đọc áp đảo Ghi, kích thước nhỏ nên nằm gọn trong Buffer Pool; không cần phân vùng.]}
+\end{itemize}

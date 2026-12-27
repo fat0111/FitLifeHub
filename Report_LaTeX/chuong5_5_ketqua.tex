@@ -1,0 +1,98 @@
+\subsection{Phân tích kết quả thực nghiệm và Kịch bản kiểm chứng}
+
+\subsubsection{Môi trường thực nghiệm và Phương pháp đo đạc}
+
+\begin{itemize}
+    \item \textbf{Phần cứng \& Phần mềm:} \textit{[Điền: CPU, RAM, SSD, phiên bản SQL Server, công cụ SSMS / \texttt{sqlcmd}.]}
+    \item \textbf{Cấu hình đo đạc:} Sử dụng \texttt{SET STATISTICS IO, TIME ON} và Actual Execution Plan để ghi nhận: toán tử thực thi (\textit{Scan/Seek/Lookup}), \textbf{Logical Reads} (chỉ số ổn định nhất, không phụ thuộc cache CPU), \textbf{CPU Time} và \textbf{Elapsed Time}. Ghi rõ điều kiện chạy \textit{warm cache} hay \textit{cold cache} (\texttt{CHECKPOINT; DBCC DROPCLEANBUFFERS}).
+    \item \textbf{Phương pháp so sánh Trước/Sau:} \textit{[Điền: Cách cô lập hiệu ứng (dùng \texttt{WITH (INDEX(0))}, vô hiệu hóa index/partition tương ứng hoặc chạy cùng tập dữ liệu trên hai bản cấu hình).]}
+\end{itemize}
+
+\subsubsection{Kết quả đo hiệu năng Trước và Sau tối ưu (KB01--KB06)}
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\textwidth}{|C{0.95cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.35cm}|C{1.45cm}|C{1.45cm}|C{1.55cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Mã KB} & \textbf{Truy vấn / Thủ tục đo} & \textbf{Toán tử thực thi (Trước $\rightarrow$ Sau)} & \textbf{Logical Reads Trước} & \textbf{Logical Reads Sau} & \textbf{Mức giảm (\%)} & \textbf{CPU / Elapsed (Trước $\rightarrow$ Sau)} \\
+\hline
+KB01 & \texttt{sp\_XuLyCheckIn}\newline (\textit{truy vấn xác thực}) & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\hline
+KB02 & \texttt{sp\_ThongKeTyLeLapDay} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\hline
+KB03 & \texttt{sp\_DatLichPT}\newline (\textit{check trùng lịch}) & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\hline
+KB04 & \texttt{sp\_TinhLuongHoaHongPT} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\hline
+KB05 & \texttt{sp\_BaoCaoDoanhThu} /\newline \texttt{sp\_ThanhToanHoaDon} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\hline
+KB06 & \texttt{sp\_BaoCaoTonKho} /\newline \texttt{sp\_ThongKeHoiVien\allowbreak SapHetHan} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Tổng hợp kết quả đo hiệu năng Trước và Sau tối ưu trên 6 kịch bản trọng tâm}
+\end{center}
+
+\textbf{Chi tiết Execution Plan và phân tích từng kịch bản:}
+\begin{itemize}
+    \item \textbf{KB01 (Check-in / Check-out):} \textit{[Chèn ảnh Execution Plan Trước/Sau + kết quả \texttt{STATISTICS IO} và nhận xét 2--3 dòng.]}
+    \item \textbf{KB02 (Tra cứu Check-in \& Lấp đầy):} \textit{[Chèn ảnh Execution Plan / Partition Elimination + nhận xét.]}
+    \item \textbf{KB03 (Đặt lịch PT chống Overbooking):} \textit{[Chèn ảnh Execution Plan Trước/Sau + kết quả kiểm thử 2 phiên giao dịch đồng thời (2 sessions).]}
+    \item \textbf{KB04 (Hoàn thành PT, Điều chuyển \& Hoa hồng):} \textit{[Chèn ảnh Execution Plan Trước/Sau + nhận xét việc loại bỏ Worktable/Sort.]}
+    \item \textbf{KB05 (Hóa đơn, Loyalty $O(1)$ \& Báo cáo doanh thu):} \textit{[Chèn ảnh Execution Plan / Partition Elimination + nhận xét.]}
+    \item \textbf{KB06 (Tồn kho \& Thống kê CSKH):} \textit{[Chèn ảnh Execution Plan Trước/Sau + nhận xét.]}
+\end{itemize}
+
+\subsubsection{Thực nghiệm so sánh trực tiếp giữa hai giải pháp}
+
+\textit{[Ghi chú biên soạn: Cô yêu cầu chuẩn bị một vài case có số liệu đối chứng định lượng trực tiếp giữa hai giải pháp A và B (chẳng hạn quét bảng vs Filtered Index, tính tổng $O(N)$ vs thuộc tính dẫn xuất $O(1)$, không Partition vs Partition theo thời gian).]}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{3.0cm}|C{1.9cm}|C{1.9cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Bài toán đối chứng} & \textbf{Hai giải pháp so sánh} & \textbf{Logical Reads (A / B)} & \textbf{Thời gian TB (A / B)} & \textbf{Kết luận lựa chọn} \\
+\hline
+Case 1: KB03\newline Trùng lịch PT & A: Clustered Scan\newline B: Filtered Index & \textit{[Điền A / B]} & \textit{[Điền A / B]} & \textit{[Điền nhận định]} \\
+\hline
+Case 2: KB05\newline Xét hạng Loyalty & A: \texttt{SUM(HOA\_DON)} $O(N)$\newline B: Denorm + Trigger $O(1)$ & \textit{[Điền A / B]} & \textit{[Điền A / B]} & \textit{[Điền nhận định]} \\
+\hline
+Case 3: KB02/KB05\newline Báo cáo theo kỳ & A: Bảng không phân vùng\newline B: Partition theo thời gian & \textit{[Điền A / B]} & \textit{[Điền A / B]} & \textit{[Điền nhận định]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{So sánh định lượng giữa hai giải pháp trên các tình huống đối chứng tiêu biểu}
+\end{center}
+
+\subsubsection{Bộ kịch bản mẫu kiểm chứng tính đúng đắn (Verification Test Cases)}
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\textwidth}{|C{1.05cm}|C{1.0cm}|>{\raggedright\arraybackslash}p{2.35cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Mã TC} & \textbf{KB} & \textbf{Loại kiểm thử} & \textbf{Dữ liệu đầu vào mẫu} & \textbf{Kết quả kỳ vọng \& Thực tế} \\
+\hline
+TC01 & KB01 & Hợp lệ (Positive) & \textit{[Hội viên có gói hợp lệ check-in đúng chi nhánh]} & \textit{[Kỳ vọng / Thực tế / Đạt]} \\
+\hline
+TC02 & KB01 & Vi phạm RBTV & \textit{[Check-in trùng phiên chưa Check-out hoặc gói hết hạn]} & \textit{[Kỳ vọng mã lỗi / Thực tế / Đạt]} \\
+\hline
+TC03 & KB02 & Đọc đúng dữ liệu & \textit{[Tra cứu Check-in trong khoảng ngày cụ thể]} & \textit{[Kỳ vọng / Thực tế / Đạt]} \\
+\hline
+TC04 & KB03 & Đồng thời (2 Sessions) & \textit{[Hai phiên cùng đặt 1 HLV trùng khung giờ]} & \textit{[1 phiên thành công, 1 phiên bị chặn]} \\
+\hline
+TC05 & KB03 & Vi phạm RBTV & \textit{[Đặt lịch vượt số buổi còn lại / HLV khác chi nhánh]} & \textit{[Kỳ vọng mã lỗi / Thực tế / Đạt]} \\
+\hline
+TC06 & KB04 & Nghiệp vụ + Lịch sử & \textit{[Hoàn thành buổi PT rồi điều chuyển HLV sang CN khác]} & \textit{[Trừ 1 buổi; hoa hồng giữ đúng CN cũ]} \\
+\hline
+TC07 & KB05 & Idempotency \& Loyalty & \textit{[Thanh toán 2 lần cùng MaGDNgoai; vượt ngưỡng Gold/Platinum]} & \textit{[Chặn trùng GD; cộng điểm \& nâng hạng đúng]} \\
+\hline
+TC08 & KB05 & Đọc báo cáo quý & \textit{[Gọi \texttt{sp\_BaoCaoDoanhThu} và \texttt{sp\_TopGoiDichVuBanChay}]} & \textit{[Khớp số liệu đối soát / Đạt]} \\
+\hline
+TC09 & KB06 & Chống âm kho / lặp & \textit{[Xuất kho vượt tồn; xuất lặp cùng hóa đơn]} & \textit{[Rollback lỗi / Không trừ kho 2 lần]} \\
+\hline
+TC10 & KB06 & Cảnh báo định mức & \textit{[Gọi \texttt{sp\_BaoCaoTonKho} \& \texttt{sp\_ThongKeHoiVienSapHetHan}]} & \textit{[Liệt kê đúng SP dưới ngưỡng và HV sắp hết hạn]} \\
+\hline
+\end{tabularx}
+\par\vspace{6pt}
+\textit{Bộ kịch bản mẫu kiểm chứng tính đúng đắn (Verification Test Cases) cho 6 kịch bản}
+\end{center}
