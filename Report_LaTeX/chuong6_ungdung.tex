@@ -1,99 +1,137 @@
-\subsection{Liên kết mã nguồn và Ứng dụng Demo (Google Drive)}
-
-\textit{[Ghi chú biên soạn: Cập nhật đúng đường dẫn Google Drive có quyền xem/tải cho giảng viên trước khi xuất PDF nộp bài.]}
+\subsection{Liên kết mã nguồn và Ứng dụng Demo}
 
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}p{3.6cm}|}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{3.8cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}m{4.3cm}|}
 \hline
 \textbf{Tài nguyên} & \textbf{Đường dẫn truy cập} & \textbf{Nội dung bên trong} \\
 \hline
-Google Drive tổng hợp (Bắt buộc) & \textit{[Dán link Google Drive tại đây -- chế độ Anyone with the link can view]} & Toàn bộ file SQL, mã nguồn ứng dụng Demo, video demo (nếu có) và báo cáo PDF. \\
+Kho mã nguồn GitHub & \url{https://github.com/fat0111/FitLifeHub} & Toàn bộ 8 tệp SQL \texttt{01}--\texttt{08}, ứng dụng Demo Streamlit 8 tab, báo cáo LaTeX và lịch sử Pull Request của nhóm. \\
 \hline
-Kho mã nguồn GitHub & \textit{[Dán link Repository GitHub tại đây]} & Lịch sử commit, các nhánh tính năng, Pull Request và tài liệu nhóm. \\
+Google Drive tổng hợp & \textit{[Cập nhật link Google Drive công khai khi nộp bài]} & Gói nén toàn bộ script SQL, mã nguồn ứng dụng Demo và báo cáo PDF hoàn chỉnh. \\
 \hline
-Hướng dẫn chạy nhanh & \textit{[Dán đường dẫn file README.md / hướng dẫn cài đặt]} & Thứ tự chạy script SQL (\texttt{01}--\texttt{08}), cấu hình chuỗi kết nối và lệnh khởi chạy ứng dụng. \\
+Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_PhanCong/README.md} & Thứ tự chạy script \texttt{01}--\texttt{08}, cấu hình Windows Authentication và lệnh khởi chạy \texttt{streamlit run app.py}. \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}
-\textit{Liên kết mã nguồn SQL, ứng dụng Demo và tài liệu hướng dẫn chạy}
+\textit{Bảng 6.1: Liên kết mã nguồn và tài liệu hướng dẫn cài đặt}
 \end{center}
 
 \subsection{Kiến trúc tổng thể và Công nghệ cài đặt ứng dụng Demo}
 
-\subsubsection{Kiến trúc phân tầng (N-tier Architecture)}
+\subsubsection{Kiến trúc phân tầng}
 
-\textit{[Điền nội dung: Trình bày luồng gọi từ Giao diện người dùng (UI) $\rightarrow$ Tầng nghiệp vụ / truy cập dữ liệu (Data Access Layer) $\rightarrow$ Stored Procedure / Function trên Microsoft SQL Server (FitLifeHub). Nhấn mạnh nguyên tắc: ứng dụng chỉ gọi Stored Procedure, không nhúng câu lệnh INSERT/UPDATE trực tiếp để đảm bảo tính toàn vẹn và bảo mật.]}
+Ứng dụng Demo FitLife Hub được xây dựng theo kiến trúc 3 tầng gồm Presentation Layer, Data Access Layer và Database Layer. Nguyên tắc xuyên suốt là tầng ứng dụng không nhúng logic nghiệp vụ hay câu lệnh \texttt{INSERT}/\texttt{UPDATE}/\texttt{DELETE} trực tiếp vào bảng; mọi thao tác ghi, kiểm tra ràng buộc và tổng hợp báo cáo đều gọi qua 18 Stored Procedures nghiệp vụ và 2 Functions trên SQL Server để đảm bảo nhất quán và hiệu năng tại tầng CSDL.
 
 \begin{center}
-\begin{minipage}{\textwidth}
-\centering
-\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.0cm}\textit{[Chèn sơ đồ kiến trúc tổng thể ứng dụng Demo tại đây]}\vspace{1.0cm}}}
+\begin{tikzpicture}[
+    layer/.style={draw=black!75, rounded corners=4pt, thick, fill=gray!5, inner sep=6pt},
+    box/.style={draw=black!70, rounded corners=3pt, fill=white, align=center, font=\scriptsize, inner sep=4pt, minimum height=0.85cm},
+    arr/.style={-{Stealth[length=2.4mm]}, thick, black!80}
+]
+    % Layer 1: Presentation
+    \node[box, text width=3.2cm] (m1) {\textbf{Phân hệ TV1}\\Tab 1: Check-in/Out\\Tab 2: Tỷ lệ lấp đầy};
+    \node[box, text width=3.2cm, right=0.35cm of m1] (m2) {\textbf{Phân hệ TV2}\\Tab 3: Đặt lịch PT\\Tab 4: Nhân sự \& HH};
+    \node[box, text width=3.2cm, right=0.35cm of m2] (m3) {\textbf{Phân hệ TV3}\\Tab 5: POS Loyalty\\Tab 6: Doanh thu};
+    \node[box, text width=3.2cm, right=0.35cm of m3] (m4) {\textbf{Phân hệ TV4}\\Tab 7: Tồn kho\\Tab 8: GĐ \& CSKH};
+
+    \begin{scope}[on background layer]
+        \node[layer, fit=(m1)(m2)(m3)(m4), label={[font=\scriptsize\bfseries]above:1. Presentation Layer --- Ứng dụng Web Hợp nhất Streamlit 8 Tabs (\texttt{App\_Demo/app.py})}] (L1) {};
+    \end{scope}
+
+    % Layer 2: DAL
+    \node[box, text width=14.0cm, below=0.95cm of L1] (dal) {\textbf{2. Data Access Layer --- \texttt{App\_Demo/db.py} (\texttt{SqlServerClient} qua \texttt{pyodbc} / ODBC Driver 18)}\\Parameterized \texttt{EXEC dbo.sp\_*} $\bullet$ Bật/tắt \texttt{SET STATISTICS IO ON} đo Logical Reads $\bullet$ Đa luồng \texttt{threading.Barrier} mô phỏng Overbooking};
+
+    % Layer 3: DB
+    \node[box, text width=4.3cm, below=0.95cm of dal, xshift=-4.8cm] (db1) {\textbf{Lược đồ \& Ràng buộc}\\20 bảng (931K dòng)\\63 RBTV tĩnh (CK/UQ/FK)};
+    \node[box, text width=4.3cm, below=0.95cm of dal] (db2) {\textbf{Nghiệp vụ \& Đồng bộ}\\18 Stored Procedures nghiệp vụ\\4 Set-based Triggers, 2 Functions};
+    \node[box, text width=4.3cm, below=0.95cm of dal, xshift=4.8cm] (db3) {\textbf{Tối ưu vật lý}\\2 Partition Schemes (42 \& 17 PV)\\16 Covering/Filtered Indexes};
+
+    \begin{scope}[on background layer]
+        \node[layer, fit=(db1)(db2)(db3), label={[font=\scriptsize\bfseries]below:3. Database Layer --- Microsoft SQL Server (\texttt{FitLifeHub}, Windows Authentication)}] (L3) {};
+    \end{scope}
+
+    \draw[arr] (L1.south) -- node[right, font=\tiny] {Gọi dịch vụ \& hiển thị KPI (ms, Logical Reads)} (dal.north);
+    \draw[arr] (dal.south) -- node[right, font=\tiny] {SQL Parameterized + Transaction/Locking} (L3.north);
+\end{tikzpicture}
 \par\vspace{6pt}
-\textit{Sơ đồ kiến trúc tổng thể của ứng dụng Demo FitLifeHub}
-\end{minipage}
+\textit{Hình 6.1: Sơ đồ kiến trúc 3 tầng của ứng dụng Demo FitLife Hub}
 \end{center}
 
 \subsubsection{Công nghệ sử dụng và Cơ chế gọi Stored Procedure}
 
 \begin{itemize}
-    \item \textbf{Nền tảng giao diện / Framework:} \textit{[Điền công nghệ nhóm chốt: Web App (Streamlit / Flask / React+FastAPI / ASP.NET) hoặc Desktop App.]}
-    \item \textbf{Thư viện kết nối CSDL:} \textit{[VD: \texttt{pyodbc} / ADO.NET / Entity Framework gọi qua tham số hóa (parameterized query) chống SQL Injection.]}
-    \item \textbf{Xử lý lỗi nghiệp vụ:} \textit{[Mô tả cách bắt thông báo lỗi từ \texttt{RAISERROR}/\texttt{THROW} của Stored Procedure và hiển thị thân thiện trên giao diện.]}
+    \item \textbf{Nền tảng giao diện:} Ứng dụng hợp nhất 8 tab viết bằng Python 3.10+ và Streamlit với mã nguồn tổ chức tại \texttt{App\_Demo/app.py}, \texttt{ui\_helpers.py} và thư mục \texttt{App\_Demo/tabs/}, kết hợp \texttt{pandas} và \texttt{altair} để hiển thị biểu đồ, thời gian thực thi, số trang đọc và đối chiếu dữ liệu trước -- sau ngay trên màn hình.
+    \item \textbf{Thư viện kết nối CSDL:} Dùng \texttt{pyodbc} kết nối qua ODBC Driver 17/18 for SQL Server theo Windows Authentication, cho phép chỉnh trực tiếp máy chủ và tên CSDL ở thanh Sidebar hoặc biến môi trường \texttt{FITLIFE\_SQL\_SERVER}. Mọi lời gọi thủ tục đều dùng tham số hóa để chống SQL Injection và tự bóc tách thông điệp \texttt{STATISTICS IO} theo từng bảng.
+    \item \textbf{Xử lý lỗi nghiệp vụ:} Hàm \texttt{clean\_sql\_error()} trong \texttt{db.py} trích xuất thông báo tiếng Việt từ \texttt{RAISERROR} của SQL Server và hiển thị thành cảnh báo dễ đọc trên giao diện thay vì hiện lỗi kỹ thuật.
 \end{itemize}
 
 \subsection{Minh họa giao diện và Kịch bản kiểm chứng trên ứng dụng}
 
-\textit{[Hướng dẫn: Với mỗi phân hệ, chèn ảnh chụp màn hình ứng dụng kèm 1--2 kịch bản mẫu (dữ liệu nhập vào $\rightarrow$ kết quả hiển thị trên UI $\rightarrow$ đối chiếu trạng thái dữ liệu trong SQL Server) để minh họa rõ quá trình verify.]}
-
-\subsubsection{Phân hệ Check-in / Check-out và Báo cáo lấp đầy (TV1 -- KB01, KB02)}
+\subsubsection{Phân hệ Check-in / Check-out và Báo cáo lấp đầy -- Tab 1 \& Tab 2}
 
 \begin{itemize}
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_XuLyCheckIn}, \texttt{sp\_XuLyCheckOut}, \texttt{sp\_TraCuuCheckInTrongNgay}, \texttt{sp\_ThongKeTyLeLapDay}.
-    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác nhập liệu và kết quả mong đợi cho trường hợp hợp lệ + trường hợp bị chặn theo RBTV.]}
+    \item \textbf{Kịch bản kiểm chứng trên giao diện:}
+    \begin{enumerate}[itemsep=1pt]
+        \item \textit{Tab 1 -- Kiosk Check-in/Out:} Chọn hội viên \texttt{MaHV = 30004} tại \texttt{CN001} rồi bấm \textbf{Quét thẻ Check-in}, giao diện hiện thẻ xanh hợp lệ với độ trễ dưới 50\,ms. Thử quét lặp khi chưa check-out để kiểm tra \textbf{RBTV99}, hoặc chọn hội viên đã ngưng \texttt{MaHV = 25} theo \textbf{RBTV100} và hội viên hết hạn gói \texttt{MaHV = 1} theo \textbf{RBTV69}, giao diện đổi thẻ đỏ từ chối kèm lý do cụ thể.
+        \item \textit{Tab 2 -- Báo cáo tỷ lệ lấp đầy:} Chọn \texttt{CN001}, khoảng ngày \texttt{02/10/2026}--\texttt{31/10/2026} và sức chứa 200 lượt/ca để xem biểu đồ cột 4 khung giờ, bảng 3 chỉ số lấp đầy, số trang đọc trên \texttt{CHECK\_IN} và danh sách 24 lượt check-in ngày 02/10/2026.
+    \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Check-in / Check-out và Báo cáo lấp đầy]}\vspace{1.2cm}}}
+\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 1 và Tab 2 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
 \par\vspace{6pt}
-\textit{Minh họa giao diện phân hệ Check-in và Báo cáo tỷ lệ lấp đầy (KB01, KB02)}
+\textit{Hình 6.2: Giao diện phân hệ Check-in/Out và Báo cáo tỷ lệ lấp đầy}
 \end{center}
 
-\subsubsection{Phân hệ Đặt lịch PT, Điều chuyển nhân sự và Hoa hồng (TV2 -- KB03, KB04)}
+\subsubsection{Phân hệ Đặt lịch PT, Điều chuyển nhân sự và Hoa hồng -- Tab 3 \& Tab 4}
 
 \begin{itemize}
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_DatLichPT}, \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}.
-    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác đặt lịch thành công, bị chặn trùng lịch Overbooking, hoàn thành buổi tập trừ buổi và xem hoa hồng sau điều chuyển.]}
+    \item \textbf{Kịch bản kiểm chứng trên giao diện:}
+    \begin{enumerate}[itemsep=1pt]
+        \item \textit{Tab 3 -- Đặt lịch PT đồng thời:} Chọn 2 hội viên cùng đặt HLV \texttt{MaNV = 13} tại \texttt{CN001} trong cùng khung giờ và bấm \textbf{Chạy mô phỏng 2 luồng đồng thời}. Hai luồng gọi song song \texttt{sp\_DatLichPT} qua \texttt{threading.Barrier(2)} cho kết quả Luồng 1 thành công, Luồng 2 bị chặn và \texttt{ROLLBACK} theo \textbf{RBTV07}. Khi bấm \textbf{Xác nhận hoàn thành buổi PT}, \texttt{SoBuoiConLai} tự giảm đúng 1 buổi nhờ \texttt{trg\_SauKhiSuDungPT}.
+        \item \textit{Tab 4 -- Điều chuyển nhân sự \& Hoa hồng lịch sử:} Điều chuyển một nhân viên sang chi nhánh mới rồi đối chiếu bảng \texttt{NHAN\_VIEN} được đồng bộ qua \texttt{trg\_DongBoCongTac} và bảng \texttt{LICH\_SU\_CONG\_TAC}. Tra cứu hoa hồng tháng \texttt{07/2023} của \texttt{MaNV = 13} trả về đúng chi nhánh lịch sử \texttt{CN002} với 155 buổi thay vì \texttt{CN001}.
+    \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Đặt lịch PT, Điều chuyển và Hoa hồng]}\vspace{1.2cm}}}
+\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 3 và Tab 4 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
 \par\vspace{6pt}
-\textit{Minh họa giao diện phân hệ Quản lý lịch PT và Điều chuyển nhân sự (KB03, KB04)}
+\textit{Hình 6.3: Giao diện phân hệ Đặt lịch PT và Điều chuyển nhân sự}
 \end{center}
 
-\subsubsection{Phân hệ Hóa đơn, Thanh toán Loyalty và Báo cáo doanh thu (TV3 -- KB05)}
+\subsubsection{Phân hệ Hóa đơn, Thanh toán Loyalty và Báo cáo doanh thu -- Tab 5 \& Tab 6}
 
 \begin{itemize}
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay}.
-    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác lập hóa đơn, thanh toán tự động cộng điểm/nâng hạng, chặn mã giao dịch trùng và xem biểu đồ doanh thu.]}
+    \item \textbf{Kịch bản kiểm chứng trên giao diện:}
+    \begin{enumerate}[itemsep=1pt]
+        \item \textit{Tab 5 -- POS Thu ngân \& Nhảy hạng $O(1)$:} Chọn một hội viên hạng \textit{Silver}, thêm gói dịch vụ và sản phẩm vào giỏ hàng, lập hóa đơn rồi thanh toán. Thẻ đối chiếu trước -- sau lập tức cập nhật điểm tích lũy, tổng chi tiêu năm và nâng hạng. Thử gửi trùng \texttt{MaGiaoDichNgoai} để kiểm chứng chặn lỗi theo \textbf{RBTV05} và kiểm tra đổi điểm qua \texttt{sp\_DoiDiemThuong}.
+        \item \textit{Tab 6 -- Doanh thu \& Top dịch vụ:} Lọc báo cáo doanh thu \texttt{CN001} Quý 3/2025 để xem biểu đồ doanh thu kèm chỉ số Logical Reads thấp nhờ phân vùng \texttt{ps\_HoaDon\_TheoQuy}, cùng bảng Top 10 gói và sản phẩm bán chạy trong 6 tháng.
+    \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Hóa đơn, Loyalty và Báo cáo doanh thu]}\vspace{1.2cm}}}
+\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 5 và Tab 6 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
 \par\vspace{6pt}
-\textit{Minh họa giao diện phân hệ Hóa đơn, Thanh toán Loyalty và Doanh thu (KB05)}
+\textit{Hình 6.4: Giao diện phân hệ Hóa đơn, Loyalty và Báo cáo doanh thu}
 \end{center}
 
-\subsubsection{Phân hệ Quản lý kho và Thống kê CSKH (TV4 -- KB06)}
+\subsubsection{Phân hệ Quản lý kho và Thống kê CSKH -- Tab 7 \& Tab 8}
 
 \begin{itemize}
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVienSapHetHan}, \texttt{sp\_ThongKePhanBoHangHoiVien}.
-    \item \textbf{Kịch bản verify mẫu trên UI:} \textit{[Mô tả thao tác nhập/xuất kho hợp lệ, bị chặn xuất quá tồn, cảnh báo sản phẩm dưới định mức và danh sách hội viên sắp hết hạn.]}
+    \item \textbf{Kịch bản kiểm chứng trên giao diện:}
+    \begin{enumerate}[itemsep=1pt]
+        \item \textit{Tab 7 -- Quản lý Tồn kho \& Cảnh báo:} Lọc tồn kho tại \texttt{CN001}, các sản phẩm có \texttt{SoLuongTon <= MucTonToiThieu} được tô đỏ cảnh báo. Thực hiện một giao dịch nhập hàng hợp lệ thấy tồn kho tự động cộng dồn qua \texttt{trg\_CapNhatTonKho}; thử điều chỉnh âm vượt tồn theo \textbf{RBTV38} hoặc dùng nhân viên khác chi nhánh theo \textbf{RBTV92} thì ứng dụng báo lỗi và giữ nguyên tồn kho.
+        \item \textit{Tab 8 -- Dashboard Giám đốc \& CSKH:} Hiển thị biểu đồ phân bổ 3 hạng hội viên trên 70.000 hồ sơ và danh sách hội viên sắp hết hạn trong 15 ngày hoặc không check-in 30 ngày kèm nút xuất tệp CSV.
+    \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.85\textwidth}{\centering\vspace{1.2cm}\textit{[Chèn ảnh chụp màn hình giao diện Quản lý kho và Thống kê CSKH]}\vspace{1.2cm}}}
+\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 7 và Tab 8 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
 \par\vspace{6pt}
-\textit{Minh họa giao diện phân hệ Quản lý kho và Thống kê CSKH (KB06)}
+\textit{Hình 6.5: Giao diện phân hệ Quản lý tồn kho và Thống kê CSKH}
 \end{center}

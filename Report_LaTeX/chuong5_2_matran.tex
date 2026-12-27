@@ -1,68 +1,75 @@
 \subsection{Ma trận tham chiếu truy vấn và Nhận xét}
 
-\subsubsection{Ma trận tham chiếu truy vấn (6 kịch bản $\times$ 20 bảng)}
+\subsubsection{Ma trận tham chiếu truy vấn (6 kịch bản \texorpdfstring{$\times$}{x} 20 bảng theo I/R/U/D)}
 
-Bảng dưới đây ánh xạ mức độ tác động (\textbf{R}: Đọc, \textbf{W}: Ghi, \textbf{R/W}: Vừa đọc vừa ghi, \textbf{--}: Không tác động trực tiếp) giữa 6 kịch bản trọng tâm và toàn bộ 20 bảng của lược đồ vật lý \textbf{FitLifeHub}. \textit{[Nhóm đối chiếu lại từng ô R/W với nội dung câu lệnh thực tế trong các file SQL từ 03 đến 08 trước khi nộp.]}
+Theo mẫu thiết kế cơ sở dữ liệu mức vật lý (Chương 09), ma trận dưới đây biểu diễn chính xác các đường dẫn thao tác dữ liệu giữa \textbf{6 kịch bản trọng tâm} (\texttt{KB01}--\texttt{KB06}) và toàn bộ \textbf{20 quan hệ} trong lược đồ \textbf{FitLifeHub}, được đối chiếu trực tiếp từ mã nguồn cài đặt thực tế trong các tệp \texttt{03\_VanDe1\_CheckIn.sql} đến \texttt{08\_Kho\_Va\_ThongKe.sql}.
+
+\textbf{Quy ước ký hiệu:} \textbf{I} = Insert (Thêm mới); \textbf{R} = Read (Đọc/Truy vấn); \textbf{U} = Update (Cập nhật); \textbf{D} = Delete (Xóa vật lý); dấu \textbf{X} thể hiện kịch bản có thực hiện thao tác tương ứng lên quan hệ.
 
 \begin{center}
 \scriptsize
-\begin{tabularx}{\textwidth}{|C{0.65cm}|>{\raggedright\arraybackslash}p{3.65cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|C{0.95cm}|>{\raggedright\arraybackslash}X|}
+\setlength{\tabcolsep}{1.5pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{|C{0.48cm}|>{\raggedright\arraybackslash}m{3.55cm}|*{6}{C{0.31cm}|C{0.31cm}|C{0.31cm}|C{0.31cm}|}>{\raggedright\arraybackslash}X|}
 \hline
-\textbf{STT} & \textbf{Tên bảng} & \textbf{KB01} & \textbf{KB02} & \textbf{KB03} & \textbf{KB04} & \textbf{KB05} & \textbf{KB06} & \textbf{Tần suất / Quy mô dòng} \\
+\multirow{2}{*}{\textbf{STT}} & \multirow{2}{*}{\textbf{Quan hệ (20 bảng)}} & \multicolumn{4}{c|}{\textbf{KB01}} & \multicolumn{4}{c|}{\textbf{KB02}} & \multicolumn{4}{c|}{\textbf{KB03}} & \multicolumn{4}{c|}{\textbf{KB04}} & \multicolumn{4}{c|}{\textbf{KB05}} & \multicolumn{4}{c|}{\textbf{KB06}} & \multirow{2}{*}{\textbf{KL (dòng)}} \\
+\cline{3-26}
+ & & \textbf{I} & \textbf{R} & \textbf{U} & \textbf{D} & \textbf{I} & \textbf{R} & \textbf{U} & \textbf{D} & \textbf{I} & \textbf{R} & \textbf{U} & \textbf{D} & \textbf{I} & \textbf{R} & \textbf{U} & \textbf{D} & \textbf{I} & \textbf{R} & \textbf{U} & \textbf{D} & \textbf{I} & \textbf{R} & \textbf{U} & \textbf{D} & \\
 \hline
-1 & \texttt{HANG\_HOI\_VIEN} & -- & -- & -- & -- & R & R & \textit{[Ít / Rất nhỏ]} \\
+1 & \texttt{HANG\_HOI\_VIEN} & & & & & & X & & & & & & & & & & & & X & & & & X & & & 3 \\
 \hline
-2 & \texttt{CHI\_NHANH} & R & R & R & R & R & R & \textit{[Rất cao / Nhỏ]} \\
+2 & \texttt{CHI\_NHANH} & & X & & & & X & & & & X & & & & X & & & & X & & & & X & & & 12 \\
 \hline
-3 & \texttt{DICH\_VU} & R & -- & R & -- & R & -- & \textit{[Cao / Nhỏ]} \\
+3 & \texttt{DICH\_VU} & & X & & & & & & & & X & & & & & & & & & & & & & & & 5 \\
 \hline
-4 & \texttt{SAN\_PHAM} & -- & -- & -- & -- & R & R & \textit{[TB / Nhỏ]} \\
+4 & \texttt{SAN\_PHAM} & & & & & & & & & & & & & & & & & & X & & & & X & & & 30 \\
 \hline
-5 & \texttt{GOI\_DICH\_VU} & R & -- & R & -- & R & R & \textit{[Cao / Nhỏ]} \\
+5 & \texttt{GOI\_DICH\_VU} & & X & & & & & & & & X & & & & X & & & & X & & & & X & & & 16 \\
 \hline
-6 & \texttt{CHI\_NHANH\_DICH\_VU} & R & -- & R & -- & -- & -- & \textit{[Rất cao / Nhỏ]} \\
+6 & \texttt{CHI\_NHANH\_DICH\_VU} & & X & & & & & & & & X & & & & & & & & & & & & & & & 60 \\
 \hline
-7 & \texttt{NHAN\_VIEN} & R & -- & R & R/W & R & R & \textit{[Cao / Trung bình]} \\
+7 & \texttt{NHAN\_VIEN} & & & & & & & & & & X & & & & X & X & & & X & & & & X & & & 240 \\
 \hline
-8 & \texttt{LICH\_SU\_CONG\_TAC} & -- & -- & R & R/W & -- & -- & \textit{[TB / Tăng dần]} \\
+8 & \texttt{LICH\_SU\_CONG\_TAC} & & & & & & & & & & X & & & X & X & X & & & & & & & X & & & 360 \\
 \hline
-9 & \texttt{HOI\_VIEN} & R & -- & R & -- & R/W & R & \textit{[Rất cao / Lớn]} \\
+9 & \texttt{HOI\_VIEN} & & X & & & & X & & & & X & & & & & & & & X & X & & & X & & & 70.000 \\
 \hline
-10 & \texttt{TON\_KHO} & -- & -- & -- & -- & -- & R/W & \textit{[TB / Trung bình]} \\
+10 & \texttt{TON\_KHO} & & & & & & & & & & & & & & & & & & & & & & X & X & & 360 \\
 \hline
-11 & \texttt{HOA\_DON} & -- & -- & -- & -- & R/W & -- & \textit{[Rất cao / Rất lớn]} \\
+11 & \texttt{HOA\_DON} & & & & & & & & & & & & & & & & & X & X & X & & & X & & & 80.000 \\
 \hline
-12 & \texttt{CHI\_TIET\_HOA\_DON} & -- & -- & -- & -- & R/W & -- & \textit{[Rất cao / Rất lớn]} \\
+12 & \texttt{CHI\_TIET\_HOA\_DON} & & & & & & & & & & & & & & & & & X & X & & & & X & & & 120.000 \\
 \hline
-13 & \texttt{THANH\_TOAN} & -- & -- & -- & -- & R/W & -- & \textit{[Cao / Lớn]} \\
+13 & \texttt{THANH\_TOAN} & & & & & & & & & & & & & & & & & X & X & X & & & & & & 80.000 \\
 \hline
-14 & \texttt{DANG\_KY\_GOI} & R & -- & R & R/W & R/W & R & \textit{[Rất cao / Lớn]} \\
+14 & \texttt{DANG\_KY\_GOI} & & X & & & & & & & & X & & & & X & X & & X & X & X & & & X & & & 75.000 \\
 \hline
-15 & \texttt{CHECK\_IN} & R/W & R & -- & -- & -- & -- & \textit{[Rất cao / Rất lớn]} \\
+15 & \texttt{CHECK\_IN} & X & X & X & & & X & & & & & & & & & & & & & & & & X & & & 150.000 \\
 \hline
-16 & \texttt{LICH\_HEN\_PT} & -- & -- & R/W & R/W & -- & -- & \textit{[Rất cao / Lớn]} \\
+16 & \texttt{LICH\_HEN\_PT} & & & & & & & & & X & X & & & & X & X & & & & & & & & & & 75.000 \\
 \hline
-17 & \texttt{LICH\_SU\_SU\_DUNG\_PT} & -- & -- & -- & R/W & -- & -- & \textit{[Cao / Lớn]} \\
+17 & \texttt{LICH\_SU\_SU\_DUNG\_PT} & & & & & & & & & & & & & X & X & & & & & & & & & & & 70.000 \\
 \hline
-18 & \texttt{LICH\_SU\_KHO} & -- & -- & -- & -- & -- & R/W & \textit{[TB / Tăng dần]} \\
+18 & \texttt{LICH\_SU\_KHO} & & & & & & & & & & & & & & & & & & & & & X & X & & & 70.000 \\
 \hline
-19 & \texttt{LICH\_SU\_DIEM} & -- & -- & -- & -- & R/W & -- & \textit{[Cao / Lớn]} \\
+19 & \texttt{LICH\_SU\_DIEM} & & & & & & & & & & & & & & & & & X & X & & & & & & & 70.000 \\
 \hline
-20 & \texttt{LICH\_SU\_HANG} & -- & -- & -- & -- & R/W & -- & \textit{[TB / Tăng dần]} \\
+20 & \texttt{LICH\_SU\_HANG} & & & & & & & & & & & & & & & & & X & X & X & & & & & & 70.000 \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}
-\textit{Ma trận tham chiếu truy vấn giữa 6 kịch bản trọng tâm và 20 bảng CSDL FitLifeHub}
+\textit{Bảng 5.3: Ma trận tham chiếu truy vấn giữa 6 kịch bản và 20 quan hệ}
 \end{center}
 
 \subsubsection{Nhận xét rút ra từ Ma trận tham chiếu truy vấn}
 
-\textit{[Hướng dẫn: Từ ma trận trên, giảng viên yêu cầu chỉ rõ ``Nhìn vào bảng này em thấy điều gì?'' để dẫn dắt trực tiếp sang quyết định thiết kế vật lý ở Mục 5.4. Nhóm điền chi tiết số liệu thực tế cho từng nhóm bảng bên dưới.]}
+Từ ma trận tham chiếu truy vấn kết hợp khối lượng dữ liệu (KL) của 20 quan hệ, nhóm rút ra sáu nhận xét chính làm cơ sở cho các đề xuất thiết kế vật lý ở Mục~5.4:
 
 \begin{itemize}
-    \item \textbf{Nhóm bảng nóng (Hot R/W tables) được truy cập ở hầu hết các kịch bản:} \textit{[Điền phân tích cho \texttt{CHI\_NHANH}, \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{CHI\_NHANH\_DICH\_VU} -- tần suất đọc rất cao để xác thực điều kiện nghiệp vụ; nên giữ gọn, tạo Non-Clustered Covering Index theo khóa tra cứu chính và hạn chế đặt Trigger nặng trực tiếp trên luồng đọc/ghi nóng.]}
-    \item \textbf{Nhóm bảng giao dịch / nhật ký tăng trưởng nhanh theo thời gian (Time-growing tables):} \textit{[Điền phân tích cho \texttt{CHECK\_IN}, \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{LICH\_SU\_SU\_DUNG\_PT}, \texttt{LICH\_SU\_KHO}, \texttt{LICH\_SU\_DIEM} -- trong đó \texttt{CHECK\_IN} (lọc theo ngày/tháng) và \texttt{HOA\_DON} (lọc theo quý/năm) là ứng viên chính để áp dụng Table Partitioning nhằm tận dụng Partition Elimination và thuận tiện bảo trì/lưu trữ dữ liệu cũ.]}
-    \item \textbf{Nhóm bảng có tương tranh ghi đồng thời cao (High-concurrency write contention):} \textit{[Điền phân tích cho \texttt{CHECK\_IN} (KB01), \texttt{LICH\_HEN\_PT} (KB03), \texttt{DANG\_KY\_GOI} (KB04/KB05), \texttt{TON\_KHO} (KB06) -- cần kết hợp cô lập giao dịch/khóa bi quan (\texttt{UPDLOCK}, \texttt{HOLDLOCK} hoặc \texttt{SERIALIZABLE} có chọn lọc) với Filtered/Unique Index thay vì chỉ kiểm tra ở tầng ứng dụng.]}
-    \item \textbf{Nhóm bảng phát sinh thuộc tính dẫn xuất tốn chi phí tổng hợp (Derived-attribute / Denormalization candidates):} \textit{[Điền phân tích cho \texttt{HOI\_VIEN} (tổng chi tiêu xét hạng, điểm thưởng tích lũy), \texttt{DANG\_KY\_GOI} (số buổi PT còn lại), \texttt{HOA\_DON} (tổng tiền đã thanh toán), \texttt{TON\_KHO} (số lượng tồn hiện tại) -- cần phân tích đánh đổi giữa tính lại tức thời ($O(N)$) và phi chuẩn hóa có kiểm soát ($O(1)$) qua Trigger đồng bộ nguyên tử.]}
-    \item \textbf{Nhóm bảng ít ghi nhưng hay được nối khóa ngoại (Reference/Dimension tables):} \textit{[Điền phân tích cho \texttt{HANG\_HOI\_VIEN}, \texttt{DICH\_VU}, \texttt{SAN\_PHAM}, \texttt{GOI\_DICH\_VU} -- tỷ lệ Đọc áp đảo Ghi, kích thước nhỏ nên nằm gọn trong Buffer Pool; không cần phân vùng.]}
+    \item \textbf{1. Không có thao tác xóa vật lý trong toàn bộ nghiệp vụ:} Cả 6 kịch bản chỉ thực hiện thêm, đọc, cập nhật và giữ lại lịch sử bằng cách chuyển trạng thái thay vì dùng \texttt{DELETE}. Cách làm này giúp bảo toàn dữ liệu đối soát tài chính và hoa hồng, nhưng làm các bảng giao dịch tăng dần theo thời gian, đòi hỏi áp dụng phân vùng dữ liệu và chỉ mục lọc.
+    \item \textbf{2. Nhóm bảng được truy xuất nhiều ở đa số kịch bản:} \texttt{DANG\_KY\_GOI} với 75.000 dòng xuất hiện ở 5/6 kịch bản, tiếp theo là \texttt{HOI\_VIEN} ở 5/6 kịch bản và \texttt{CHI\_NHANH} ở cả 6 kịch bản. Vì \texttt{DANG\_KY\_GOI} lưu cả gói đã hết hạn và đã hủy trong khi luồng nghiệp vụ chính chỉ cần gói đang hiệu lực, nên sử dụng Filtered Covering Index để thu gọn kích thước chỉ mục.
+    \item \textbf{3. Nhóm bảng giao dịch tăng nhanh theo thời gian:} \texttt{CHECK\_IN} hiện có 150.000 dòng và tăng khoảng 300.000 dòng/tháng; \texttt{HOA\_DON} có 80.000 dòng và \texttt{CHI\_TIET\_HOA\_DON} có 120.000 dòng. Do phần lớn truy vấn báo cáo trên \texttt{CHECK\_IN} và \texttt{HOA\_DON} đều lọc theo khoảng ngày/tháng/quý, đây là hai bảng phù hợp nhất để phân vùng \texttt{RANGE RIGHT} theo \texttt{ThoiGianVao} từng tháng và \texttt{NgayLap} từng quý.
+    \item \textbf{4. Nhóm bảng dễ xảy ra tranh chấp ghi đồng thời:} Gồm \texttt{CHECK\_IN} khi hai cổng quét cùng một hội viên, \texttt{LICH\_HEN\_PT} khi hai hội viên đặt trùng một HLV, \texttt{DANG\_KY\_GOI} khi đặt vượt số buổi còn lại và \texttt{TON\_KHO}/\texttt{LICH\_SU\_KHO} khi xuất âm kho hoặc xuất lặp hóa đơn. Các luồng này cần kết hợp khóa \texttt{UPDLOCK}, \texttt{HOLDLOCK} ở tầng CSDL cùng chỉ mục lọc để thu hẹp phạm vi khóa.
+    \item \textbf{5. Nhóm bảng có thuộc tính dẫn xuất thường xuyên được đọc:} Các cột tổng hợp trên \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{NHAN\_VIEN} và \texttt{TON\_KHO} có tỷ lệ đọc cao hơn nhiều so với ghi. Việc đồng bộ sẵn các thuộc tính này bằng 4 Trigger tập hợp giúp truy xuất đạt $O(1)$ thay vì phải tổng hợp lại từ bảng lịch sử.
+    \item \textbf{6. Nhóm bảng danh mục kích thước nhỏ:} Sáu bảng danh mục từ 3 đến 60 dòng gồm \texttt{HANG\_HOI\_VIEN}, \texttt{DICH\_VU}, \texttt{CHI\_NHANH}, \texttt{GOI\_DICH\_VU}, \texttt{SAN\_PHAM} và \texttt{CHI\_NHANH\_DICH\_VU} hầu như chỉ đọc và chiếm rất ít trang nhớ. Theo nguyên tắc chọn chỉ mục ở Chương~09, nhóm không phân vùng và không đánh dư chỉ mục trên các bảng này, chỉ bổ sung một chỉ mục ghép trên \texttt{CHI\_NHANH\_DICH\_VU} cho bước kiểm tra giờ cao điểm.
 \end{itemize}
