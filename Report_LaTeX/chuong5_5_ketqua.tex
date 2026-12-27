@@ -3,96 +3,330 @@
 \subsubsection{Môi trường thực nghiệm và Phương pháp đo đạc}
 
 \begin{itemize}
-    \item \textbf{Phần cứng \& Phần mềm:} \textit{[Điền: CPU, RAM, SSD, phiên bản SQL Server, công cụ SSMS / \texttt{sqlcmd}.]}
-    \item \textbf{Cấu hình đo đạc:} Sử dụng \texttt{SET STATISTICS IO, TIME ON} và Actual Execution Plan để ghi nhận: toán tử thực thi (\textit{Scan/Seek/Lookup}), \textbf{Logical Reads} (chỉ số ổn định nhất, không phụ thuộc cache CPU), \textbf{CPU Time} và \textbf{Elapsed Time}. Ghi rõ điều kiện chạy \textit{warm cache} hay \textit{cold cache} (\texttt{CHECKPOINT; DBCC DROPCLEANBUFFERS}).
-    \item \textbf{Phương pháp so sánh Trước/Sau:} \textit{[Điền: Cách cô lập hiệu ứng (dùng \texttt{WITH (INDEX(0))}, vô hiệu hóa index/partition tương ứng hoặc chạy cùng tập dữ liệu trên hai bản cấu hình).]}
+    \item \textbf{Phần cứng và phần mềm:} Microsoft SQL Server 2025 chạy trên Windows 10/11, CPU Intel Core i5-12450H, RAM 16\,GB, ổ SSD; đo đạc qua SSMS, \texttt{sqlcmd} và Python \texttt{pyodbc} trên tập dữ liệu 931.086 dòng từ \texttt{02\_Seed\_Data.sql}.
+    \item \textbf{Cấu hình đo đạc:} Bật \texttt{SET STATISTICS IO, TIME ON} và lấy \textit{Actual Execution Plan} để ghi nhận toán tử thực thi, \textbf{Logical Reads}, \textbf{CPU Time} và \textbf{Elapsed Time}. Riêng \texttt{KB01} đo lặp 50 chu kỳ liên tiếp, tách riêng thời gian chạy ở SQL Server và thời gian trọn vòng phía ứng dụng.
+    \item \textbf{Phương pháp so sánh Trước/Sau:} Đo trên cùng tập dữ liệu ở hai trạng thái: trước tối ưu khi chưa cài chỉ mục phụ và phân vùng, và sau tối ưu khi áp dụng đầy đủ phân vùng, 16 chỉ mục, 4 Trigger tập hợp và biểu thức điều kiện SARGable.
 \end{itemize}
 
 \subsubsection{Kết quả đo hiệu năng Trước và Sau tối ưu (KB01--KB06)}
 
 \begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
 \scriptsize
-\begin{tabularx}{\textwidth}{|C{0.95cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.35cm}|C{1.45cm}|C{1.45cm}|C{1.55cm}|>{\raggedright\arraybackslash}X|}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{|C{0.85cm}|>{\raggedright\arraybackslash}m{2.95cm}|>{\raggedright\arraybackslash}m{2.55cm}|C{1.45cm}|C{1.4cm}|C{1.45cm}|>{\raggedright\arraybackslash}X|}
 \hline
-\textbf{Mã KB} & \textbf{Truy vấn / Thủ tục đo} & \textbf{Toán tử thực thi (Trước $\rightarrow$ Sau)} & \textbf{Logical Reads Trước} & \textbf{Logical Reads Sau} & \textbf{Mức giảm (\%)} & \textbf{CPU / Elapsed (Trước $\rightarrow$ Sau)} \\
+\textbf{Mã KB} & \textbf{Truy vấn / Thủ tục đo} & \textbf{Toán tử thực thi (Trước $\rightarrow$ Sau)} & \textbf{Reads Trước} & \textbf{Reads Sau} & \textbf{Mức giảm} & \textbf{CPU / Elapsed (Trước $\rightarrow$ Sau)} \\
 \hline
-KB01 & \texttt{sp\_XuLyCheckIn}\newline (\textit{truy vấn xác thực}) & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+KB01 & \texttt{sp\_XuLyCheckIn}\newline (\textit{4 bước xác thực cổng}) & Heap Scan + CI Scan $\rightarrow$ Filtered Index Seek & 1.773\newline (\texttt{CI}: 1.459;\newline \texttt{DKG}: 303) & 11\newline (\texttt{CI}: 2;\newline \texttt{DKG}: 3) & \textbf{-99,38\%}\newline (\texttt{CI}: -99,86\%) & Đọc 31\,ms $\rightarrow$ SQL Avg 1,34--1,70\,ms; Client RT Med 2,45\,ms ($< 50\text{ ms}$) \\
 \hline
-KB02 & \texttt{sp\_ThongKeTyLeLapDay} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\multirow{2}{*}{KB02} & \texttt{sp\_TraCuuCheckIn\allowbreak TrongNgay} (CN001, 1 ngày) & Heap Scan (Non-SARGable) $\rightarrow$ Aligned Covering Seek & 1.459 & 4 & \textbf{-99,73\%} & 32\,ms $\rightarrow$ 14--25,5\,ms \\
+\cline{2-7}
+ & \texttt{sp\_ThongKeTyLeLapDay} (CN001, T10/2026) & Heap Scan $\rightarrow$ Aligned Covering Seek (1/42 pt) & 1.459 & 5 & \textbf{-99,66\%} & Đọc bảng: 21 $\rightarrow$ 6,19\,ms (trọn SP 496 mốc: 91,3\,ms) \\
 \hline
-KB03 & \texttt{sp\_DatLichPT}\newline (\textit{check trùng lịch}) & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+KB03 & \texttt{sp\_DatLichPT}\newline (\textit{kiểm tra trùng lịch HLV}, 75K dòng) & Clustered Scan $\rightarrow$ Filtered Index Seek + Key-Range Lock & 868 & 10 & \textbf{-98,85\%} & CPU: 31 $\rightarrow$ 0\,ms;\newline Elapsed: 21 $\rightarrow$ 1\,ms \\
 \hline
-KB04 & \texttt{sp\_TinhLuongHoaHongPT} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+KB04 & \texttt{sp\_TinhLuongHoaHongPT}\newline (\texttt{MaNV=13}, T07/2023) & Non-SARGable CI Scan $\rightarrow$ SARGable Seek + Covering \texttt{LSCT} & 1.741\newline (\texttt{LH}: 1.736;\newline \texttt{LSCT}: 5) & 497\newline (\texttt{LH}: 495;\newline \texttt{LSCT}: 2) & \textbf{-71,45\%}\newline (\texttt{LSCT}: -60\%) & CPU: 32 $\rightarrow$ 16\,ms;\newline Elapsed: 163 $\rightarrow$ 65\,ms \\
 \hline
-KB05 & \texttt{sp\_BaoCaoDoanhThu} /\newline \texttt{sp\_ThanhToanHoaDon} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\multirow{3}{*}{KB05} & \texttt{sp\_BaoCaoDoanhThu} (CN001, Q3/2025) & Heap Scan $\rightarrow$ Aligned Filtered Seek (1/17 pt) & 1.108 & 6 & \textbf{-99,46\%} & 18 $\rightarrow$ 2\,ms \\
+\cline{2-7}
+ & \texttt{sp\_TopGoiDichVu\allowbreak BanChay} (toàn HT, 6T) & Hash Scan $\rightarrow$ Covering Seek & 1.968 & 808 & \textbf{-58,94\%} & 231 $\rightarrow$ 103\,ms (CN001: 106 $\rightarrow$ 50\,ms) \\
+\cline{2-7}
+ & Xét hạng Loyalty & Quét 12T $\rightarrow$ PK Seek $O(1)$ & 1.084 & 3--6 & \textbf{-99,45\%} & 23\,ms/lượt $\rightarrow$ $< 1$\,ms \\
 \hline
-KB06 & \texttt{sp\_BaoCaoTonKho} /\newline \texttt{sp\_ThongKeHoiVien\allowbreak SapHetHan} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} & \textit{[Điền]} \\
+\multirow{2}{*}{KB06} & Lịch sử kho Top 50 (\texttt{LICH\_SU\_KHO}) & CI Scan + Top N Sort $\rightarrow$ Covering Seek (\texttt{DESC}) & 1.277 & 3 & \textbf{-99,77\%} & Plan: 7 $\rightarrow$ 0\,ms (loại bỏ hoàn toàn Sort) \\
+\cline{2-7}
+ & \texttt{sp\_ThongKeHoiVien\allowbreak SapHetHan} (\texttt{DANG\_KY\_GOI}) & CI Scan $\rightarrow$ Filtered Covering Seek & 741 & 46 & \textbf{-93,79\%} & Tổng SP: 459 $\rightarrow$ 347\,ms (Worktable = 0) \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}
-\textit{Tổng hợp kết quả đo hiệu năng Trước và Sau tối ưu trên 6 kịch bản trọng tâm}
+\textit{Bảng 5.20: Tổng hợp kết quả đo hiệu năng Trước và Sau tối ưu (KB01--KB06)}
+\end{minipage}
 \end{center}
 
-\textbf{Chi tiết Execution Plan và phân tích từng kịch bản:}
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.98\textwidth]{images/tv4_benchmark_all6kb_log.png}
+    \\[4pt]
+    \textit{Hình 5.3: So sánh Logical Reads Trước và Sau tối ưu trên 6 kịch bản (thang Logarit)}
+\end{minipage}
+\end{center}
+
+\newpage
+\textbf{Chi tiết Kế hoạch thực thi (Execution Plan) và phân tích từng kịch bản:}
+
+% Style TikZ cho sơ đồ Execution Plan vector (đồng bộ chiều phải -> trái như SSMS)
+\tikzset{
+    epred/.style={draw=red!70!black, thick, rounded corners=4pt, fill=red!6, align=center, font=\scriptsize, inner sep=5pt},
+    epamber/.style={draw=orange!75!black, thick, rounded corners=4pt, fill=orange!8, align=center, font=\scriptsize, inner sep=5pt},
+    epgreen/.style={draw=green!55!black, thick, rounded corners=4pt, fill=green!7, align=center, font=\scriptsize, inner sep=5pt},
+    epblue/.style={draw=blue!65!black, thick, rounded corners=4pt, fill=blue!6, align=center, font=\scriptsize, inner sep=5pt},
+    eparr/.style={-{Stealth[length=2.2mm]}, thick, black!75}
+}
+
 \begin{itemize}
-    \item \textbf{KB01 (Check-in / Check-out):} \textit{[Chèn ảnh Execution Plan Trước/Sau + kết quả \texttt{STATISTICS IO} và nhận xét 2--3 dòng.]}
-    \item \textbf{KB02 (Tra cứu Check-in \& Lấp đầy):} \textit{[Chèn ảnh Execution Plan / Partition Elimination + nhận xét.]}
-    \item \textbf{KB03 (Đặt lịch PT chống Overbooking):} \textit{[Chèn ảnh Execution Plan Trước/Sau + kết quả kiểm thử 2 phiên giao dịch đồng thời (2 sessions).]}
-    \item \textbf{KB04 (Hoàn thành PT, Điều chuyển \& Hoa hồng):} \textit{[Chèn ảnh Execution Plan Trước/Sau + nhận xét việc loại bỏ Worktable/Sort.]}
-    \item \textbf{KB05 (Hóa đơn, Loyalty $O(1)$ \& Báo cáo doanh thu):} \textit{[Chèn ảnh Execution Plan / Partition Elimination + nhận xét.]}
-    \item \textbf{KB06 (Tồn kho \& Thống kê CSKH):} \textit{[Chèn ảnh Execution Plan Trước/Sau + nhận xét.]}
+    \item \textbf{KB01 -- Check-in / Check-out dưới 50\,ms:} Trước tối ưu, bước xác thực quét toàn bộ 1.459 trang \texttt{CHECK\_IN} và 303 trang \texttt{DANG\_KY\_GOI}. Sau khi tạo \texttt{IX\_CHECK\_IN\_DangMo} và \texttt{IX\_DANG\_KY\_GOI\_\allowbreak XacThucVaoCong}, tổng số trang đọc giảm từ 1.773 xuống 11 trang, tức giảm 99,38\%. Đo lặp 50 lượt liên tiếp đạt trung bình 1,34--1,70\,ms ở SQL Server và không có lượt nào vượt 50\,ms.
 \end{itemize}
 
-\subsubsection{Thực nghiệm so sánh trực tiếp giữa hai giải pháp}
+\begin{center}
+\begin{tikzpicture}[scale=0.92, transform shape]
+    \node[epred, text width=3.9cm] (root) at (0, 0) {
+        \textbf{SELECT TOP (1) (Root)}\\[2pt]
+        Kiểm tra KB01 trước ghi\\
+        (pha đọc điều kiện)\\[2pt]
+        \textcolor{red!70!black}{\textbf{Cost: 2,1999 | Cold: 31 ms}}\\
+        \textcolor{red!70!black}{\textbf{Tổng Reads: 1.773 trang}}
+    };
 
-\textit{[Ghi chú biên soạn: Cô yêu cầu chuẩn bị một vài case có số liệu đối chứng định lượng trực tiếp giữa hai giải pháp A và B (chẳng hạn quét bảng vs Filtered Index, tính tổng $O(N)$ vs thuộc tính dẫn xuất $O(1)$, không Partition vs Partition theo thời gian).]}
+    \node[epamber, text width=4.3cm] (nl) at (5.1, 1.35) {
+        \textbf{Nested Loops}\\[2pt]
+        Kiểm tra phiên mở (\textbf{RBTV99})\\
+        + PK Seek \texttt{HOI\_VIEN} (3), \texttt{CHI\_NHANH} (2)\\[2pt]
+        \textcolor{orange!75!black}{\textbf{Subtree Cost: 1,4286}}
+    };
+
+    \node[epred, text width=4.6cm] (ci) at (11.1, 1.35) {
+        \textbf{Table Scan [CHECK\_IN]}\\[2pt]
+        Quét toàn bộ Heap 150.000 dòng\\[2pt]
+        \textcolor{red!70!black}{\textbf{Reads: 1.459 trang | Cost: 1,2483 (57\%)}}
+    };
+
+    \node[epamber, text width=4.3cm] (mj) at (5.1, -1.35) {
+        \textbf{Merge / Nested Join}\\[2pt]
+        Kiểm tra Gói \& Dịch vụ (\textbf{RBTV69--70})\\
+        (\texttt{GOI\_DV}: 2, \texttt{DICH\_VU}: 2, \texttt{CNDV}: 2)\\[2pt]
+        \textcolor{orange!75!black}{\textbf{Subtree Cost: 0,7681}}
+    };
+
+    \node[epred, text width=4.6cm] (dk) at (11.1, -1.35) {
+        \textbf{Clustered Index Scan [DANG\_KY\_GOI]}\\[2pt]
+        Quét toàn bộ \texttt{PK\_DANG\_KY\_GOI} (75.000 dòng)\\[2pt]
+        \textcolor{red!70!black}{\textbf{Reads: 303 + Table Spool | Cost: 0,7520}}
+    };
+
+    \draw[eparr] (ci.west) -- node[above, font=\tiny\bfseries] {150k rows} (nl.east);
+    \draw[eparr] (dk.west) -- node[above, font=\tiny\bfseries] {75k rows} (mj.east);
+    \draw[eparr] (nl.west) -- (root.east);
+    \draw[eparr] (mj.west) -- (root.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.4: Kế hoạch thực thi KB01 trước tối ưu}
+\end{center}
 
 \begin{center}
+\begin{tikzpicture}[scale=0.86, transform shape]
+    \node[epgreen, text width=4.2cm] (ins) at (0, 0) {
+        \textbf{\texttt{sp\_XuLyCheckIn} (INSERT)}\\[2pt]
+        Clustered Insert \texttt{CIX\_CHECK\_IN}\\
+        + \texttt{UQ\_MaCheckIn\_Global} \& \texttt{IX\_DangMo}\\[3pt]
+        \textcolor{green!50!black}{\textbf{Partition 36/42 ONLY (36..36)}}\\
+        \textcolor{green!50!black}{\textbf{Cost: 0,0699 | 0 Trigger}}
+    };
+
+    \node[epgreen, text width=4.6cm] (hv) at (5.3, 3.05) {
+        \textbf{Clustered Index Seek (RBTV100)}\\[1pt]
+        \texttt{[HOI\_VIEN].[PK\_HOI\_VIEN] (HOLDLOCK)}\\
+        \textcolor{green!50!black}{\textbf{Reads: 3 | Cost: 0,0033}}
+    };
+
+    \node[epgreen, text width=4.6cm] (cn) at (5.3, 1.15) {
+        \textbf{Clustered Index Seek (RBTV71, 100)}\\[1pt]
+        \texttt{[CHI\_NHANH].[PK\_CHI\_NHANH] (HOLDLOCK)}\\
+        \textcolor{green!50!black}{\textbf{Reads: 2 | Cost: 0,0033}}
+    };
+
+    \node[epgreen, text width=4.6cm] (dm) at (5.3, -0.9) {
+        \textbf{Filtered Index Seek (RBTV99)}\\[1pt]
+        \texttt{[CHECK\_IN].[IX\_CHECK\_IN\_DangMo]}\\
+        \texttt{(UPDLOCK, HOLDLOCK)}\\
+        \textcolor{green!50!black}{\textbf{Reads: 2 (-99,86\%) | Cost: 0,0033}}
+    };
+
+    \node[epblue, text width=4.6cm] (j) at (5.3, -3.05) {
+        \textbf{Nested Loops + TopN Sort}\\[1pt]
+        Xác thực Gói \& Dịch vụ (\textbf{RBTV69--70})\\
+        \textcolor{blue!65!black}{\textbf{Cost: 0,0311 (Tổng 4 bước: 0,0410)}}
+    };
+
+    \node[epblue, text width=4.7cm] (dk2) at (11.1, -1.25) {
+        \textbf{Filtered Seek (RBTV69)}\\[1pt]
+        \texttt{[DANG\_KY\_GOI].[IX\_XacThucVaoCong]}\\
+        \textcolor{blue!65!black}{\textbf{Reads: 3 (từ 303, -99,01\%)}}
+    };
+
+    \node[epblue, text width=4.7cm] (gdv) at (11.1, -2.85) {
+        \textbf{Clustered Index Seek}\\[1pt]
+        \texttt{[GOI\_DICH\_VU].[PK\_GOI\_DICH\_VU]}\\
+        \textcolor{blue!65!black}{\textbf{Reads: 2 | Actual Rows: 1}}
+    };
+
+    \node[epblue, text width=4.7cm] (cndv) at (11.1, -4.45) {
+        \textbf{Index Seek (RBTV70)}\\[1pt]
+        \texttt{[CHI\_NHANH\_DICH\_VU].[IX\_KiemTraDV]}\\
+        \textcolor{blue!65!black}{\textbf{Reads: 4 (2 seek) + DICH\_VU: 4}}
+    };
+
+    \draw[eparr] (hv.west) -- (ins.east);
+    \draw[eparr] (cn.west) -- (ins.east);
+    \draw[eparr] (dm.west) -- (ins.east);
+    \draw[eparr] (j.west) -- (ins.east);
+    \draw[eparr] (dk2.west) -- (j.east);
+    \draw[eparr] (gdv.west) -- (j.east);
+    \draw[eparr] (cndv.west) -- (j.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.5: Kế hoạch thực thi KB01 sau tối ưu}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{KB02 -- Tra cứu Check-in và Báo cáo tỷ lệ lấp đầy:} Nhờ phân vùng \texttt{pf\_CheckIn\_TheoThang} và chỉ mục \texttt{IX\_CHECK\_IN\_\allowbreak BaoCaoLapDay} kết hợp điều kiện SARGable, báo cáo tháng 10/2026 tại \texttt{CN001} chỉ truy cập 1/42 phân vùng \texttt{P34}, đọc 5 trang trong 6,19\,ms thay vì quét 1.459 trang. Báo cáo toàn hệ thống Quý 3/2026 chỉ đọc đúng 3/42 phân vùng \texttt{P31}--\texttt{P33} với 110 trang, giảm 92,46\%.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.87, transform shape]
+    % Top row: Before
+    \node[epred, text width=5.6cm] (b1) at (0, 1.35) {
+        \textbf{Đếm lượt KB02 -- TRƯỚC TỐI ƯU}\\[2pt]
+        Stream / Hash Aggregate trên Heap\\
+        Chỉ đếm lượt, chưa tính lấp đầy\\[2pt]
+        \textcolor{red!70!black}{\textbf{Stmt Cost: 1,5074 | Thời gian lạnh: 21 ms}}
+    };
+    \node[epred, text width=6.6cm] (b2) at (8.4, 1.35) {
+        \textbf{Table Scan [CHECK\_IN] -- Chưa phân vùng}\\[2pt]
+        Không có Partition Elimination, quét trọn 150.000 dòng\\[2pt]
+        \textcolor{red!70!black}{\textbf{Reads CHECK\_IN: 1.459 trang}}\\[1pt]
+        \textcolor{red!70!black}{\textbf{Actual Rows: 150.000}}
+    };
+    \draw[eparr] (b2.west) -- node[above, font=\tiny\bfseries] {150.000 dòng} (b1.east);
+
+    % Bottom row: After
+    \node[epblue, text width=4.1cm] (a1) at (-1.0, -1.45) {
+        \textbf{Kết quả KB02 -- SAU TỐI ƯU}\\[2pt]
+        4 khung giờ $\times$ 3 chỉ số\\
+        Sáng 49 | Trưa 48\\
+        CĐ 144 | Tối 73\\[2pt]
+        \textcolor{blue!65!black}{\textbf{Trọn SP (496 mốc): 91,28 ms}}
+    };
+    \node[epblue, text width=4.3cm] (a2) at (4.65, -1.45) {
+        \textbf{Xử lý trên \texttt{\#CheckInTrongKy}}\\[2pt]
+        Đọc 1 lần vào bảng tạm có CIX,\\
+        nội suy 496 mốc giờ trên \texttt{tempdb}\\[2pt]
+        \textcolor{blue!65!black}{\textbf{Không chạm lại CHECK\_IN 150K}}
+    };
+    \node[epgreen, text width=4.6cm] (a3) at (10.95, -1.45) {
+        \textbf{Index Seek [\texttt{IX\_BaoCaoLapDay}]}\\[2pt]
+        Partition Elimination trên \texttt{ps\_CheckIn}\\[2pt]
+        \textcolor{green!50!black}{\textbf{PartitionsAccessed: 1/42 (P34)}}\\
+        \textcolor{green!50!black}{\textbf{Reads: 5 (-99,66\%) | Đọc: 6,19 ms}}
+    };
+    \draw[eparr] (a3.west) -- node[above, font=\tiny\bfseries] {314 dòng} (a2.east);
+    \draw[eparr] (a2.west) -- node[above, font=\tiny\bfseries] {4 dòng} (a1.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.6: Minh chứng Partition Elimination trên \texttt{CHECK\_IN} (KB02, Tháng 10/2026)}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{KB03 -- Đặt lịch PT chống Overbooking:} Chỉ mục lọc \texttt{IX\_LICH\_HEN\_PT\_\allowbreak ChongTrungLichHLV} chuyển bước kiểm tra trùng lịch từ \textit{Clustered Index Scan} tốn 868 reads và 21\,ms sang \textit{Index Seek} chỉ còn 10 reads và 1\,ms. Khi thử chạy hai phiên đặt cùng HLV \texttt{MaNV=13} trong cùng khung giờ, phiên thứ hai bị chặn tại khóa phạm vi và tự \texttt{ROLLBACK} theo \textbf{RBTV07} ngay sau khi phiên đầu \texttt{COMMIT}.
+    \item \textbf{KB04 -- Hoàn thành buổi PT, Điều chuyển và Hoa hồng lịch sử:} Thay điều kiện \texttt{CAST} Non-SARGable bằng khoảng \texttt{DATETIME2} kết hợp chỉ mục \texttt{IX\_LICH\_SU\_CONG\_TAC\_\allowbreak DieuChuyenNS} giúp tổng số trang đọc giảm từ 1.741 xuống 497 trang, giảm 71,45\%, và thời gian giảm từ 163\,ms xuống 65\,ms. Thử nghiệm trên HLV \texttt{MaNV=13} cho thấy hoa hồng tháng 07/2023 vẫn được tính đúng về chi nhánh lịch sử \texttt{CN002} dù HLV đã chuyển sang \texttt{CN001} từ năm 2024.
+    \item \textbf{KB05 -- Hóa đơn, Loyalty $O(1)$ và Báo cáo doanh thu:} Phân vùng \texttt{HOA\_DON} theo quý giúp báo cáo doanh thu \texttt{CN001} Quý 3/2025 giảm từ 1.108 xuống 6 reads và từ 18\,ms xuống 2\,ms, còn báo cáo cả năm 2025 chỉ quét 4/17 phân vùng. Với xét hạng Loyalty, việc lưu sẵn và cập nhật qua Trigger giảm chi phí đọc từ 1.084 xuống 3--6 reads mỗi lượt, tránh chậm dần khi hóa đơn tăng lên.
+    \item \textbf{KB06 -- Tồn kho và Thống kê CSKH:} Chỉ mục \texttt{IX\_LICH\_SU\_KHO\_\allowbreak TruyXuatLichSu} giảm truy vấn lịch sử kho từ 1.277 xuống 3 trang, giảm 99,77\%, và loại bỏ hoàn toàn toán tử \textit{Top N Sort}. Tương tự, chỉ mục lọc \texttt{IX\_DANG\_KY\_GOI\_\allowbreak HoiVienSapHetHan} giảm đọc trên \texttt{DANG\_KY\_GOI} từ 741 xuống 46 trang, giảm 93,79\%, rút ngắn tổng thời gian thủ tục từ 459\,ms xuống 347\,ms.
+\end{itemize}
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.95\textwidth]{images/tv4_kb09_before.png}
+    \\[4pt]
+    \textit{Hình 5.7: Actual Execution Plan truy vấn lịch sử kho (KB06) trước tối ưu}
+\end{minipage}
+\end{center}
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.95\textwidth]{images/tv4_kb09_after.png}
+    \\[4pt]
+    \textit{Hình 5.8: Actual Execution Plan truy vấn lịch sử kho (KB06) sau tối ưu}
+\end{minipage}
+\end{center}
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.95\textwidth]{images/tv4_kb10_before.png}
+    \\[4pt]
+    \textit{Hình 5.9: Actual Execution Plan thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} trước tối ưu}
+\end{minipage}
+\end{center}
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.86\textwidth]{images/tv4_kb10_after.png}
+    \\[4pt]
+    \textit{Hình 5.10: Actual Execution Plan thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} sau tối ưu}
+\end{minipage}
+\end{center}
+
+\subsubsection{Thực nghiệm so sánh định lượng trực tiếp giữa hai giải pháp (A vs B)}
+
+Bảng đối chứng dưới đây tổng hợp ba tình huống thực nghiệm trực tiếp giữa phương án thay thế (\textbf{A}) và phương án được chọn (\textbf{B}) trên cùng tập dữ liệu \textbf{FitLifeHub}:
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
 \small
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{3.0cm}|C{1.9cm}|C{1.9cm}|>{\raggedright\arraybackslash}X|}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.75cm}|>{\raggedright\arraybackslash}m{3.15cm}|C{2.15cm}|C{2.25cm}|>{\raggedright\arraybackslash}X|}
 \hline
-\textbf{Bài toán đối chứng} & \textbf{Hai giải pháp so sánh} & \textbf{Logical Reads (A / B)} & \textbf{Thời gian TB (A / B)} & \textbf{Kết luận lựa chọn} \\
+\textbf{Bài toán đối chứng} & \textbf{Hai giải pháp so sánh} & \textbf{Logical Reads (A / B)} & \textbf{Thời gian (A / B)} & \textbf{Kết luận lựa chọn} \\
 \hline
-Case 1: KB03\newline Trùng lịch PT & A: Clustered Scan\newline B: Filtered Index & \textit{[Điền A / B]} & \textit{[Điền A / B]} & \textit{[Điền nhận định]} \\
+Case 1: KB03\newline Kiểm tra trùng lịch PT & A: Clustered Scan\newline B: Filtered Index & 868 / \textbf{10}\newline (-98,85\%) & 21\,ms / \textbf{1\,ms}\newline (CPU: 31 / 0\,ms) & Chọn \textbf{B}: vừa giảm gần 99\% I/O vừa thu hẹp Key-Range Lock theo từng HLV. \\
 \hline
-Case 2: KB05\newline Xét hạng Loyalty & A: \texttt{SUM(HOA\_DON)} $O(N)$\newline B: Denorm + Trigger $O(1)$ & \textit{[Điền A / B]} & \textit{[Điền A / B]} & \textit{[Điền nhận định]} \\
+Case 2: KB05\newline Xét hạng Loyalty & A: \texttt{SUM(HOA\_DON)} 12T ($O(N)$)\newline B: Denorm + Trigger ($O(1)$) & 1.084 / \textbf{3--6}\newline (-99,45\%) & 23\,ms / \textbf{$<$1\,ms}\newline (1.000 lượt đọc: 17.946\,ms) & Chọn \textbf{B}: chi phí xét hạng không tăng theo lịch sử hóa đơn; quầy POS ổn định lâu dài. \\
 \hline
-Case 3: KB02/KB05\newline Báo cáo theo kỳ & A: Bảng không phân vùng\newline B: Partition theo thời gian & \textit{[Điền A / B]} & \textit{[Điền A / B]} & \textit{[Điền nhận định]} \\
+Case 3: KB02 \& KB05\newline Báo cáo theo kỳ & A: Bảng không phân vùng\newline B: Partition theo thời gian + Aligned Covering & \texttt{CI}: 1.459 / \textbf{5}\newline \texttt{HD}: 1.108 / \textbf{6}\newline (-99,5\%+) & \texttt{CI}: 21 / \textbf{6,19\,ms}\newline \texttt{HD}: 18 / \textbf{2\,ms} & Chọn \textbf{B}: Partition Elimination loại bỏ 94--97\% phân vùng ngoài kỳ lọc. \\
 \hline
 \end{tabularx}
-\par\vspace{6pt}
-\textit{So sánh định lượng giữa hai giải pháp trên các tình huống đối chứng tiêu biểu}
+\par\vspace{5pt}
+\textit{Bảng 5.21: So sánh định lượng giữa hai giải pháp A và B}
+\end{minipage}
 \end{center}
 
 \subsubsection{Bộ kịch bản mẫu kiểm chứng tính đúng đắn (Verification Test Cases)}
 
 \begin{center}
 \scriptsize
-\begin{tabularx}{\textwidth}{|C{1.05cm}|C{1.0cm}|>{\raggedright\arraybackslash}p{2.35cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}X|}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{|C{0.9cm}|C{0.9cm}|>{\raggedright\arraybackslash}m{2.15cm}|>{\raggedright\arraybackslash}m{4.65cm}|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{Mã TC} & \textbf{KB} & \textbf{Loại kiểm thử} & \textbf{Dữ liệu đầu vào mẫu} & \textbf{Kết quả kỳ vọng \& Thực tế} \\
 \hline
-TC01 & KB01 & Hợp lệ (Positive) & \textit{[Hội viên có gói hợp lệ check-in đúng chi nhánh]} & \textit{[Kỳ vọng / Thực tế / Đạt]} \\
+TC01 & KB01 & Hợp lệ (Positive) & \texttt{sp\_XuLyCheckIn @MaHV=30004, @MaCN='CN001', @MaThietBi='GATE\_CN01\_01'} (gói Gym đang hiệu lực, trong giờ mở cửa). & Kỳ vọng: Mở cửa \textit{Hợp lệ}, độ trễ $< 50\text{ ms}$. Thực tế: Ghi \texttt{CHECK\_IN} hợp lệ, SQL = 1,50\,ms, RT = 3,80\,ms $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC02 & KB01 & Vi phạm RBTV & \textit{[Check-in trùng phiên chưa Check-out hoặc gói hết hạn]} & \textit{[Kỳ vọng mã lỗi / Thực tế / Đạt]} \\
+TC02 & KB01 & Vi phạm RBTV \& Đồng thời & (a) 2 luồng \texttt{Barrier(2)} check-in cùng \texttt{MaHV=30001} (\textbf{RBTV99}); (b) \texttt{MaHV=25} trạng thái \textit{Ngưng} (\textbf{RBTV100}); (c) \texttt{MaHV=1} hết hạn gói (\textbf{RBTV69}). & Kỳ vọng: Đúng 1 phiên hợp lệ, các ca vi phạm bị \textit{Từ chối} kèm log lý do. Thực tế: 22/22 kiểm thử tự động đều khớp $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC03 & KB02 & Đọc đúng dữ liệu & \textit{[Tra cứu Check-in trong khoảng ngày cụ thể]} & \textit{[Kỳ vọng / Thực tế / Đạt]} \\
+TC03 & KB02 & Đọc đúng dữ liệu & \texttt{sp\_TraCuuCheckInTrongNgay @MaCN='CN001', @Ngay='2026-10-02'} (17h--20h); \texttt{sp\_ThongKeTyLeLapDay} T10/2026. & Kỳ vọng: Đọc đúng 1/42 phân vùng \texttt{P34}, trả về 24 lượt ngày 02/10 và 314 lượt T10/2026. Thực tế: Khớp 100\%, đọc 4--5 trang $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC04 & KB03 & Đồng thời (2 Sessions) & \textit{[Hai phiên cùng đặt 1 HLV trùng khung giờ]} & \textit{[1 phiên thành công, 1 phiên bị chặn]} \\
+TC04 & KB03 & Đồng thời (2 Sessions) & Session~1 (\texttt{MaHV=1, MaDK=1}, \texttt{@WaitDelay='00:00:05'}) và Session~2 (\texttt{MaHV=2, MaDK=2}) cùng đặt \texttt{MaNV=13, CN001}, 14h--15h. & Kỳ vọng: Session~1 COMMIT, Session~2 bị chặn rồi ROLLBACK lỗi \textbf{RBTV07}. Thực tế: Khớp hoàn toàn, không Overbooking $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC05 & KB03 & Vi phạm RBTV & \textit{[Đặt lịch vượt số buổi còn lại / HLV khác chi nhánh]} & \textit{[Kỳ vọng mã lỗi / Thực tế / Đạt]} \\
+TC05 & KB03 & Vi phạm RBTV & Thời lượng 10 phút hoặc 240 phút (\textbf{RBTV101}); tham số \texttt{NULL}; đặt vượt \texttt{SoBuoiConLai} (\textbf{RBTV76}); HLV khác CN (\textbf{RBTV77}). & Kỳ vọng: Chặn sớm bằng \texttt{RAISERROR}, không chèn dòng lỗi. Thực tế: Bắt đúng từng mã lỗi RBTV $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC06 & KB04 & Nghiệp vụ + Lịch sử & \textit{[Hoàn thành buổi PT rồi điều chuyển HLV sang CN khác]} & \textit{[Trừ 1 buổi; hoa hồng giữ đúng CN cũ]} \\
+TC06 & KB04 & Hoàn thành PT \& Lịch sử & Hoàn thành lịch PT (\texttt{sp\_HoanThanhBuoiPT}); điều chuyển nhân sự (\textbf{RBTV09--11}, \textbf{82}); gọi \texttt{sp\_TinhLuongHoaHongPT @Thang=7, @Nam=2023, @MaNV=13}. & Kỳ vọng: Trừ đúng 1 buổi qua Trigger; hoa hồng 07/2023 của \texttt{MaNV=13} gán về \texttt{CN002} (lương 10,5tr, 155 buổi). Thực tế: Khớp 100\% $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC07 & KB05 & Idempotency \& Loyalty & \textit{[Thanh toán 2 lần cùng MaGDNgoai; vượt ngưỡng Gold/Platinum]} & \textit{[Chặn trùng GD; cộng điểm \& nâng hạng đúng]} \\
+TC07 & KB05 & Chống trùng \& Loyalty $O(1)$ & Lập HĐ JSON (\texttt{GOI02} + 3 \texttt{SP001}), thanh toán 2 lần cùng \texttt{MaGiaoDichNgoai} (\textbf{RBTV05}); thanh toán vượt ngưỡng 15tr/40tr. & Kỳ vọng: Chặn trùng mã GD ngoài; tự chốt HĐ, kích hoạt gói, cộng $\lfloor\text{ThanhTien}/100.000\rfloor$ điểm và nhảy hạng. Thực tế: Khớp $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC08 & KB05 & Đọc báo cáo quý & \textit{[Gọi \texttt{sp\_BaoCaoDoanhThu} và \texttt{sp\_TopGoiDichVuBanChay}]} & \textit{[Khớp số liệu đối soát / Đạt]} \\
+TC08 & KB05 & Đọc báo cáo quý & \texttt{sp\_BaoCaoDoanhThu @MaCN='CN001', Q3/2025} và \texttt{sp\_TopGoiDichVuBanChay @TopN=10, @SoThang=6}. & Kỳ vọng: Chỉ tính HĐ \textit{Đã thanh toán}, Partition Elimination đọc 6 trang trên \texttt{HOA\_DON}. Thực tế: Khớp số liệu đối soát $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC09 & KB06 & Chống âm kho / lặp & \textit{[Xuất kho vượt tồn; xuất lặp cùng hóa đơn]} & \textit{[Rollback lỗi / Không trừ kho 2 lần]} \\
+TC09 & KB06 & Chống âm kho / lặp / thẩm quyền & Điều chỉnh \texttt{-999.999} (\textbf{RBTV38}); \texttt{MaNV=182} (CN002) thao tác tại CN001 (\textbf{RBTV92}); xuất lặp lần 2 cho \texttt{MaHD=40001} (\textbf{RBTV91}, \textbf{104}). & Kỳ vọng: Toàn bộ ca sai bị \texttt{ROLLBACK} kèm \texttt{RAISERROR}; ca nhập hợp lệ 20 \texttt{SP005} tại CN001 cập nhật đúng \texttt{TON\_KHO}. Thực tế: Khớp $\rightarrow$ \textbf{Đạt}. \\
 \hline
-TC10 & KB06 & Cảnh báo định mức & \textit{[Gọi \texttt{sp\_BaoCaoTonKho} \& \texttt{sp\_ThongKeHoiVienSapHetHan}]} & \textit{[Liệt kê đúng SP dưới ngưỡng và HV sắp hết hạn]} \\
+TC10 & KB06 & Cảnh báo định mức \& CSKH & \texttt{sp\_BaoCaoTonKho @MaCN='CN001', @ChiBaoCaoDuoiDinhMuc=1}; \texttt{sp\_ThongKeHoiVienSapHetHan @SoNgayToi=15, @CheDo=1}. & Kỳ vọng: Liệt kê chính xác SP $\le$ mức tối thiểu và 4.800 HV sắp hết hạn xếp theo hạng ưu tiên. Thực tế: Khớp 100\%, đọc 46 trang \texttt{DANG\_KY\_GOI} $\rightarrow$ \textbf{Đạt}. \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}
-\textit{Bộ kịch bản mẫu kiểm chứng tính đúng đắn (Verification Test Cases) cho 6 kịch bản}
+\textit{Bảng 5.22: Bộ 10 kịch bản kiểm chứng cho 6 kịch bản trọng tâm}
 \end{center}
