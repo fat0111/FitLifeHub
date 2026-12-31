@@ -2,6 +2,15 @@
 
 \subsubsection{Phân bổ cài đặt Ràng buộc toàn vẹn: Tĩnh, Stored Procedure và Trigger}
 
+Từ kết quả nhận diện điểm nghẽn ở Mục~5.2 và Mục~5.3, nhóm đóng gói toàn bộ nghiệp vụ của 6 kịch bản vào các đối tượng thực thi trên SQL Server (\texttt{03\_VanDe1\_CheckIn.sql}--\texttt{08\_Kho\_Va\_ThongKe.sql}):
+\begin{itemize}[itemsep=1pt, topsep=3pt]
+    \item \textbf{KB01:} \texttt{sp\_XuLyCheckIn}, \texttt{sp\_XuLyCheckOut}.
+    \item \textbf{KB02:} \texttt{sp\_TraCuuCheckInTrongNgay}, \texttt{sp\_ThongKeTyLeLapDay}.
+    \item \textbf{KB03:} \texttt{sp\_DatLichPT}, \texttt{fn\_LayChiNhanhHLV}.
+    \item \textbf{KB04:} \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}, \texttt{trg\_SauKhiSuDungPT}, \texttt{trg\_DongBoCongTac}.
+    \item \textbf{KB05:} \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay}, \texttt{trg\_CapNhatThanhToan\_\allowbreak Va\_Loyalty}.
+    \item \textbf{KB06:} \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVien\allowbreak SapHetHan}, \texttt{sp\_ThongKePhanBo\allowbreak HangHoiVien}, \texttt{trg\_CapNhatTonKho}.
+\end{itemize}
 Toàn bộ 106 ràng buộc toàn vẹn từ \textbf{RBTV01} đến \textbf{RBTV106} (Chương~4) được phân bổ có chủ đích vào ba lớp thực thi ở tầng SQL Server nhằm cân bằng giữa độ an toàn dữ liệu và hiệu năng xử lý giờ cao điểm:
 
 \begin{center}
@@ -13,15 +22,15 @@ Toàn bộ 106 ràng buộc toàn vẹn từ \textbf{RBTV01} đến \textbf{RBTV
 \hline
 \textbf{Cơ chế cài đặt} & \textbf{Phạm vi RBTV đại diện} & \textbf{Ưu điểm chính} & \textbf{Hạn chế / Đánh đổi} \\
 \hline
-Ràng buộc tĩnh\newline \texttt{CHECK}, \texttt{UNIQUE}, \texttt{FK} & 63 RBTV tĩnh trong \texttt{01\_Create\_Schema.sql}, gồm \textbf{RBTV01}--\textbf{06}, \textbf{RBTV10}, \textbf{RBTV14}--\textbf{62} và 8 ràng buộc duy nhất như \texttt{UQ\_THANHTOAN\_\allowbreak MaGDNgoai\_RBTV05}, \texttt{UQ\_LSD\_\allowbreak CongDiemMoiHD\_RBTV06}, \texttt{UQ\_LSCT\_\allowbreak DangHieuLuc\_RBTV10}. & Chặn trực tiếp ở tầng lưu trữ với chi phí thấp, không thể bị bỏ qua kể cả khi thao tác SQL trực tiếp. & Không biểu diễn được điều kiện liên bảng phức tạp hoặc kiểm tra khoảng thời gian chồng lấn. \\
+Ràng buộc tĩnh\newline \texttt{CHECK}, \texttt{UNIQUE}, \texttt{FK} & 56 RBTV tĩnh trong \texttt{01\_Create\_Schema.sql}, gồm \textbf{RBTV01}--\textbf{06}, \textbf{RBTV10}, \textbf{RBTV14}--\textbf{62} (kèm 8 ràng buộc duy nhất như \texttt{UQ\_THANHTOAN\_\allowbreak MaGDNgoai\_RBTV05}, \texttt{UQ\_LSD\_\allowbreak CongDiemMoiHD\_RBTV06}, \texttt{UQ\_LSCT\_\allowbreak DangHieuLuc\_RBTV10}). Riêng \textbf{RBTV12} thuộc bảng danh mục tĩnh 3 dòng \texttt{HANG\_HOI\_VIEN}, kiểm soát qua dữ liệu chuẩn và quy trình quản trị danh mục. & Chặn trực tiếp ở tầng lưu trữ với chi phí thấp, không thể bị bỏ qua kể cả khi thao tác SQL trực tiếp. & Không biểu diễn được điều kiện liên bảng phức tạp, so sánh liên dòng (\textbf{RBTV12}) hoặc kiểm tra khoảng thời gian chồng lấn. \\
 \hline
-Stored Procedure & Luồng ghi nóng và kiểm tra liên bảng cho \texttt{KB01} và \texttt{KB03}--\texttt{KB06}, bao gồm các nhóm \textbf{RBTV07}--\textbf{09}, \textbf{11}, \textbf{13}, \textbf{63}--\textbf{65}, \textbf{69}--\textbf{80}, \textbf{82}--\textbf{83}, \textbf{85}--\textbf{89}, \textbf{91}--\textbf{92} và \textbf{99}--\textbf{106}. & Kiểm soát tường minh thứ tự khóa \texttt{HOLDLOCK}/\texttt{UPDLOCK}, mức cô lập \texttt{SERIALIZABLE}, kiểm tra sớm trước khi ghi và trả lỗi chuẩn bằng \texttt{RAISERROR}. & Không tự chặn nếu tài khoản đặc quyền thao tác \texttt{INSERT}/\texttt{UPDATE} trực tiếp vào bảng bỏ qua SP; cần siết bằng phân quyền \texttt{GRANT EXECUTE}. \\
+Stored Procedure & 37 RBTV ở các luồng ghi nóng và kiểm tra liên bảng cho \texttt{KB01} và \texttt{KB03}--\texttt{KB06}, gồm \textbf{RBTV07}--\textbf{09}, \textbf{11}, \textbf{13}, \textbf{63}--\textbf{65}, \textbf{69}--\textbf{80}, \textbf{82}--\textbf{83}, \textbf{85}--\textbf{89}, \textbf{91}--\textbf{92} và \textbf{99}--\textbf{106}. & Kiểm soát tường minh thứ tự khóa \texttt{HOLDLOCK}/\texttt{UPDLOCK}, mức cô lập \texttt{SERIALIZABLE}, kiểm tra sớm trước khi ghi và trả lỗi chuẩn bằng \texttt{RAISERROR}. & Không tự chặn nếu tài khoản đặc quyền thao tác \texttt{INSERT}/\texttt{UPDATE} trực tiếp vào bảng bỏ qua SP; cần siết bằng phân quyền \texttt{GRANT EXECUTE}. \\
 \hline
-Trigger tập hợp & 4 Trigger đồng bộ dữ liệu dẫn xuất: \texttt{trg\_CapNhat\allowbreak ThanhToan\_Va\_Loyalty}, \texttt{trg\_SauKhiSuDungPT}, \texttt{trg\_DongBoCongTac} và \texttt{trg\_CapNhatTonKho} cho các \textbf{RBTV38}, \textbf{66}, \textbf{68}, \textbf{81}, \textbf{84}, \textbf{90}, \textbf{93}--\textbf{98}. & Bảo đảm nhất quán giữa bảng sự kiện và thuộc tính dẫn xuất bất kể ghi qua SP hay SQL trực tiếp; hỗ trợ ghi nhiều dòng cùng lúc. & Tăng thêm chi phí ghi trên mỗi giao dịch; đòi hỏi viết theo tập hợp và tránh Trigger lồng nhau gây khó gỡ lỗi. \\
+Trigger tập hợp & 13 RBTV (12 RBTV riêng và \textbf{RBTV38} bảo vệ 2 lớp cùng ràng buộc tĩnh \texttt{CHECK}) do 4 Trigger đồng bộ dữ liệu dẫn xuất đảm nhiệm: \texttt{trg\_CapNhat\allowbreak ThanhToan\_Va\_Loyalty}, \texttt{trg\_SauKhiSuDungPT}, \texttt{trg\_DongBoCongTac} và \texttt{trg\_CapNhatTonKho} cho \textbf{RBTV38}, \textbf{66}--\textbf{68}, \textbf{81}, \textbf{84}, \textbf{90}, \textbf{93}--\textbf{98}. & Bảo đảm nhất quán giữa bảng sự kiện và thuộc tính dẫn xuất bất kể ghi qua SP hay SQL trực tiếp (riêng \textbf{RBTV67} được đảm bảo tự động khi Trigger lấy \texttt{MaHV} từ \texttt{HOA\_DON} để sinh \texttt{DANG\_KY\_GOI}). & Tăng thêm chi phí ghi trên mỗi giao dịch; đòi hỏi viết theo tập hợp và tránh Trigger lồng nhau gây khó gỡ lỗi. \\
 \hline
 \end{tabularx}
 \par\vspace{5pt}
-\textit{Bảng 5.10: Phân bổ cơ chế cài đặt 106 ràng buộc toàn vẹn ở mức vật lý}
+\textit{Bảng 5.10: Phân bổ cơ chế cài đặt 106 ràng buộc toàn vẹn ở mức vật lý (56 tĩnh + 1 danh mục chuẩn + 37 SP + 12 Trigger riêng = 106; \textbf{RBTV38} bảo vệ 2 lớp)}
 \end{minipage}
 \end{center}
 
@@ -43,48 +52,14 @@ Nhóm áp dụng phân vùng \texttt{RANGE RIGHT} theo trục thời gian cho ha
 \hline
 \texttt{CHECK\_IN}\newline KB01, KB02 & \texttt{pf\_CheckIn\_\allowbreak TheoThang}\newline \texttt{ps\_CheckIn\_\allowbreak TheoThang} & \texttt{ThoiGianVao}, \texttt{RANGE RIGHT}, 41 mốc $\rightarrow$ \textbf{42 phân vùng} theo tháng, 02/2024--06/2027 & Mọi truy vấn tra cứu ngày và báo cáo lấp đầy đều lọc theo khoảng ngày/tháng; thuận tiện lưu trữ dữ liệu lịch sử theo tháng và tránh chênh lệch dung lượng giữa các chi nhánh. & Đặt \texttt{UQ\_CHECK\_IN\_\allowbreak MaCheckIn\_Global} và \texttt{IX\_CHECK\_IN\_DangMo} trên 1 cây B-Tree ở \texttt{[PRIMARY]} để không phải dò 42 phân vùng khi Check-in/Check-out. \\
 \hline
-\texttt{HOA\_DON}\newline KB05 & \texttt{pf\_HoaDon\_\allowbreak TheoQuy}\newline \texttt{ps\_HoaDon\_\allowbreak TheoQuy} & \texttt{NgayLap}, \texttt{RANGE RIGHT}, 16 mốc $\rightarrow$ \textbf{17 phân vùng} theo quý, Q1/2024--Q4/2027 & Báo cáo doanh thu, đối soát kế toán và Top 6 tháng đều lọc theo quý/năm; mỗi phân vùng seed chứa khoảng 7.000 dòng cân bằng giữa các kỳ. & Giữ \texttt{PK\_HOA\_DON} dạng \texttt{NONCLUSTERED} trên \texttt{[PRIMARY]} nên không vướng khóa ngoại và tra cứu hóa đơn theo mã luôn đạt $O(\log N)$ trên 1 cây. \\
+\texttt{HOA\_DON}\newline KB05 & \texttt{pf\_HoaDon\_\allowbreak TheoQuy}\newline \texttt{ps\_HoaDon\_\allowbreak TheoQuy} & \texttt{NgayLap}, \texttt{RANGE RIGHT}, 16 mốc $\rightarrow$ \textbf{17 phân vùng} theo quý, Q1/2024--Q4/2027 & Báo cáo doanh thu, đối soát kế toán và Top 6 tháng đều lọc theo quý/năm; mỗi phân vùng seed chứa khoảng 6.700 dòng cân bằng giữa các kỳ. & Giữ \texttt{PK\_HOA\_DON} dạng \texttt{NONCLUSTERED} trên \texttt{[PRIMARY]} nên không vướng khóa ngoại và tra cứu hóa đơn theo mã luôn đạt $O(\log N)$ trên 1 cây. \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}
 \textit{Bảng 5.11: Tổng hợp giải pháp phân vùng dữ liệu trên CSDL FitLifeHub}
 \end{center}
 
-\textbf{Tóm tắt mã lệnh cài đặt phân vùng} (\texttt{05\_VanDe3\_Log\_BaoCao.sql} và \texttt{06\_VanDe4\_HangHoiVien.sql}):
-
-\noindent\begin{minipage}{\textwidth}
-\begin{small}
-\begin{verbatim}
--- 1. Phan vung CHECK_IN theo thang (42 phan vung, RANGE RIGHT)
-CREATE PARTITION FUNCTION pf_CheckIn_TheoThang (DATETIME2)
-AS RANGE RIGHT FOR VALUES ('2024-02-01T00:00:00', ..., '2027-06-01T00:00:00');
-CREATE PARTITION SCHEME ps_CheckIn_TheoThang
-AS PARTITION pf_CheckIn_TheoThang ALL TO ([PRIMARY]);
-
-CREATE CLUSTERED INDEX CIX_CHECK_IN_ThoiGianVao
-ON dbo.CHECK_IN (ThoiGianVao, MaCheckIn) ON ps_CheckIn_TheoThang (ThoiGianVao);
-ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT PK_CHECK_IN
-PRIMARY KEY NONCLUSTERED (MaCheckIn, ThoiGianVao) ON ps_CheckIn_TheoThang (ThoiGianVao);
-CREATE UNIQUE NONCLUSTERED INDEX UQ_CHECK_IN_MaCheckIn_Global
-ON dbo.CHECK_IN (MaCheckIn) ON [PRIMARY];
-\end{verbatim}
-\end{small}
-\end{minipage}
-
-\noindent\begin{minipage}{\textwidth}
-\begin{small}
-\begin{verbatim}
--- 2. Phan vung HOA_DON theo quy (17 phan vung, RANGE RIGHT)
-CREATE PARTITION FUNCTION pf_HoaDon_TheoQuy (DATETIME2)
-AS RANGE RIGHT FOR VALUES ('2024-01-01', '2024-04-01', ..., '2027-10-01');
-CREATE PARTITION SCHEME ps_HoaDon_TheoQuy
-AS PARTITION pf_HoaDon_TheoQuy ALL TO ([PRIMARY]);
-
-CREATE UNIQUE CLUSTERED INDEX CIX_HOA_DON_NgayLap
-ON dbo.HOA_DON (NgayLap, MaHD) ON ps_HoaDon_TheoQuy (NgayLap);
-\end{verbatim}
-\end{small}
-\end{minipage}
+Chi tiết mã lệnh khai báo hàm/sơ đồ phân vùng và hai chỉ mục cụm phân vùng (\texttt{CIX\_CHECK\_IN\_ThoiGianVao}, \texttt{CIX\_HOA\_DON\_NgayLap}) được cài đặt tại \texttt{05\_VanDe3\_Log\_BaoCao.sql} và \texttt{06\_VanDe4\_HangHoiVien.sql}. Hình~5.2 minh họa phân bố dữ liệu thực tế của bảng \texttt{CHECK\_IN} trên 42 phân vùng theo tháng sau khi cài đặt.
 
 \begin{center}
     \includegraphics[width=0.96\textwidth]{images/tv4_checkin_partitions_42.png}
@@ -94,17 +69,17 @@ ON dbo.HOA_DON (NgayLap, MaHD) ON ps_HoaDon_TheoQuy (NgayLap);
 
 \textbf{Lưu ý giới hạn triển khai hiện tại:} Cả \texttt{ps\_CheckIn\_TheoThang} và \texttt{ps\_HoaDon\_TheoQuy} đều ánh xạ \texttt{ALL TO ([PRIMARY])}, tức phân vùng logic để tách thành nhiều cây B-Tree độc lập và kích hoạt \textit{Partition Elimination}, chưa tách I/O vật lý qua nhiều filegroup khác nhau. Khi triển khai thực tế, có thể chuyển các phân vùng lịch sử cũ sang filegroup \texttt{READ\_ONLY} kèm nén trang dữ liệu.
 
+\newpage
 \subsubsection{Giải pháp Chỉ mục (Indexing Strategy)}
 
 Dựa vào các thuộc tính \texttt{WHERE}, \texttt{JOIN}, \texttt{GROUP BY} và \texttt{ORDER BY} đã phân tích ở Mục~5.3 cùng các nguyên tắc chọn chỉ mục ở Chương~09, nhóm cài đặt 16 chỉ mục không cụm kết hợp 2 chỉ mục cụm phân vùng cho 6 kịch bản:
 
-\newpage
 \begin{center}
 \noindent\begin{minipage}{\textwidth}
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.2pt}
-\renewcommand{\arraystretch}{0.91}
+\renewcommand{\arraystretch}{0.85}
 \begin{tabularx}{\textwidth}{|C{0.85cm}|>{\raggedright\arraybackslash}m{2.55cm}|>{\raggedright\arraybackslash}m{3.25cm}|>{\raggedright\arraybackslash}m{2.0cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}m{2.85cm}|}
 \hline
 \textbf{KB} & \textbf{Bảng} & \textbf{Tên Index} & \textbf{Loại Index} & \textbf{Khóa (Key) / Bao phủ (INCLUDE) / Lọc (WHERE)} & \textbf{Đánh đổi chi phí ghi (Write overhead)} \\
@@ -117,15 +92,15 @@ KB01 & \texttt{CHECK\_IN} & \texttt{IX\_CHECK\_IN\_DangMo} & Filtered Covering (
 \hline
 KB02 & \texttt{CHECK\_IN} & \texttt{IX\_CHECK\_IN\_\allowbreak BaoCaoLapDay} & Aligned Covering & Key: \texttt{(MaCN, ThoiGianVao, KetQuaXacThuc)}; INC: \texttt{(MaHV, ThoiGianRa)} \texttt{ON ps\_CheckIn\_TheoThang}. & Trung bình: cập nhật cùng mỗi lượt Check-in/out nhưng chỉ ghi vào đúng 1 phân vùng tháng hiện tại. \\
 \hline
-KB03 & \texttt{LICH\_HEN\_PT} & \texttt{IX\_LICH\_HEN\_PT\_\allowbreak ChongTrungLichHLV}\newline \texttt{IX\_LICH\_HEN\_PT\_\allowbreak ChongTrungLichHV}\newline \texttt{IX\_LICH\_HEN\_PT\_\allowbreak KiemTraSoBuoiDat} & 3 Filtered Covering & Key lần lượt theo \texttt{(MaNV, TGBatDau, TGKetThuc)}, \texttt{(MaHV, TGBatDau, TGKetThuc)} (\texttt{WHERE TrangThai <> N'Hủy'}) và \texttt{(MaDK, TrangThai)} (\texttt{WHERE TrangThai = N'Đã đặt'}). & Chấp nhận được: tần suất đặt/hủy PT 100--300 lượt/ngày; bù lại thu hẹp Key-Range Lock chống Overbooking. \\
+KB03 & \texttt{LICH\_HEN\_PT} & \texttt{IX\_LICH\_HEN\_PT\_\allowbreak ChongTrungLichHLV}\newline \texttt{IX\_LICH\_HEN\_PT\_\allowbreak ChongTrungLichHV}\newline \texttt{IX\_LICH\_HEN\_PT\_\allowbreak KiemTraSoBuoiDat} & 2 Filtered Covering +\newline 1 Filtered & Key \texttt{(MaNV, ThoiGianBatDau, ThoiGianKetThuc)} INC \texttt{(MaHV, TrangThai, MaCN)} và \texttt{(MaHV, ThoiGianBatDau, ThoiGianKetThuc)} INC \texttt{(MaNV, TrangThai, MaCN)} (\texttt{WHERE TrangThai <> N'Hủy'}); Key \texttt{(MaDK, TrangThai)} (\texttt{WHERE TrangThai = N'Đã đặt'}). & Chấp nhận được: tần suất đặt/hủy PT 100--300 lượt/ngày; bù lại thu hẹp Key-Range Lock chống Overbooking. \\
 \hline
 KB03\newline KB04 & \texttt{LICH\_SU\_\allowbreak CONG\_TAC} & \texttt{IX\_LICH\_SU\_CONG\_TAC\_\allowbreak TraCuuChiNhanhHLV}\newline \texttt{IX\_LICH\_SU\_CONG\_TAC\_\allowbreak DieuChuyenNS} & 2 Composite Covering & Key: \texttt{(MaNV, ChucVu, NgayBatDau, NgayKetThuc)} INC \texttt{(MaCN)}; và \texttt{(MaNV, NgayBatDau, NgayKetThuc)} INC \texttt{(MaCN, ChucVu, LuongCoBan)}. & Rất thấp: tần suất điều chuyển nhân sự chỉ 1--10 giao dịch/ngày. \\
 \hline
 KB04 & \texttt{LICH\_SU\_SU\_\allowbreak DUNG\_PT} & \texttt{IX\_LICH\_SU\_SU\_DUNG\_PT\_\allowbreak TraCuuBuoiTap} & Composite Covering & Key: \texttt{(MaDK, ThoiDiemXacNhan)}; INC: \texttt{(SoBuoiSuDung, MaLich)}. & Thấp: chỉ tăng 1 entry khi xác nhận hoàn thành buổi tập. \\
 \hline
-KB05 & \texttt{HOA\_DON}\newline \texttt{CHI\_TIET\_\allowbreak HOA\_DON}\newline \texttt{THANH\_TOAN} & \texttt{IX\_HOA\_DON\_\allowbreak BaoCaoDoanhThu}\newline \texttt{IX\_CHI\_TIET\_HOA\_DON\_\allowbreak TopBanChay}\newline \texttt{IX\_THANH\_TOAN\_\allowbreak KiemTraTongTien} & Aligned Filtered Covering /\newline Covering /\newline Filtered & \texttt{HOA\_DON(MaCN, NgayLap)} INC \texttt{(ThanhTien, GiamGia)} lọc \textit{Đã thanh toán} (aligned); \texttt{CTHD(MaGoi, MaSP)} INC \texttt{(MaHD, SoLuong, ThanhTien)}; \texttt{TT(MaHD, TrangThaiTT)} INC \texttt{(SoTien)} lọc \textit{Thành công}. & Trung bình: phát sinh khi chốt hóa đơn/thanh toán; lọc theo trạng thái thành công giúp cắt giảm kích thước cây chỉ mục. \\
+KB05 & \texttt{HOA\_DON}\newline \texttt{CHI\_TIET\_\allowbreak HOA\_DON}\newline \texttt{THANH\_TOAN} & \texttt{IX\_HOA\_DON\_\allowbreak BaoCaoDoanhThu}\newline \texttt{IX\_CHI\_TIET\_HOA\_DON\_\allowbreak TopBanChay}\newline \texttt{IX\_THANH\_TOAN\_\allowbreak KiemTraTongTien} & Aligned Filtered Covering /\newline Covering /\newline Filtered & \texttt{HOA\_DON(MaCN, NgayLap)} INC \texttt{(ThanhTien, GiamGia)} lọc \textit{Đã thanh toán} (aligned); \texttt{CHI\_TIET\_HOA\_DON(MaGoi, MaSP)} INC \texttt{(MaHD, SoLuong, ThanhTien)}; \texttt{THANH\_TOAN(MaHD, TrangThaiTT)} INC \texttt{(SoTien)} lọc \textit{Thành công}. & Trung bình: phát sinh khi chốt hóa đơn/thanh toán; lọc theo trạng thái thành công giúp cắt giảm kích thước cây chỉ mục. \\
 \hline
-KB06 & \texttt{TON\_KHO}\newline \texttt{LICH\_SU\_KHO}\newline \texttt{DANG\_KY\_GOI} & \texttt{IX\_TON\_KHO\_\allowbreak CanhBaoMucTon}\newline \texttt{IX\_LICH\_SU\_KHO\_\allowbreak TruyXuatLichSu}\newline \texttt{IX\_DANG\_KY\_GOI\_\allowbreak HoiVienSapHetHan} & Composite Covering /\newline Filtered Covering & \texttt{TON\_KHO(MaCN, SoLuongTon, MucTonToiThieu)} INC \texttt{(MaSP, NgayCapNhat)} (SQL Server không hỗ trợ Filtered Index so sánh 2 cột); \texttt{LSK(MaCN, MaSP, ThoiGian DESC)} INC \texttt{(LoaiGD, SLThayDoi, MaNV, MaHD)}; \texttt{DKG(TrangThai, NgayKetThuc)} INC \texttt{(MaHV, MaGoi, NgayBD, SoBuoi)} lọc \textit{Đang hiệu lực}. & Thấp: chỉ cập nhật khi có giao dịch kho (50--150/ngày) hoặc đổi trạng thái gói; triệt tiêu hoàn toàn \textit{Top N Sort} ở lịch sử kho. \\
+KB06 & \texttt{TON\_KHO}\newline \texttt{LICH\_SU\_KHO}\newline \texttt{DANG\_KY\_GOI} & \texttt{IX\_TON\_KHO\_\allowbreak CanhBaoMucTon}\newline \texttt{IX\_LICH\_SU\_KHO\_\allowbreak TruyXuatLichSu}\newline \texttt{IX\_DANG\_KY\_GOI\_\allowbreak HoiVienSapHetHan} & Composite Covering /\newline Filtered Covering & \texttt{TON\_KHO(MaCN, SoLuongTon, MucTonToiThieu)} INC \texttt{(MaSP, NgayCapNhat)} (SQL Server không hỗ trợ Filtered Index so sánh 2 cột); \texttt{LICH\_SU\_KHO(MaCN, MaSP, ThoiGian DESC)} INC \texttt{(LoaiGiaoDich, SoLuongThayDoi, MaNV, MaHD)}; \texttt{DANG\_KY\_GOI(TrangThai, NgayKetThuc)} INC \texttt{(MaHV, MaGoi, NgayBatDau, SoBuoiConLai)} lọc \textit{Đang hiệu lực}. & Thấp: chỉ cập nhật khi có giao dịch kho (50--150/ngày) hoặc đổi trạng thái gói; triệt tiêu hoàn toàn \textit{Top N Sort} ở lịch sử kho. \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -175,9 +150,9 @@ Sáu bảng dưới đây đối chiếu trực tiếp hai phương án \textbf{
 \noindent\begin{minipage}{\textwidth}
 \textbf{Cặp so sánh 1 -- KB01: Chống Check-in trùng và xác thực gói giờ cao điểm}
 \begin{center}
-\small
-\renewcommand{\arraystretch}{1.08}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.7cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.5cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{Tiêu chí} & \textbf{Phương án A (Không chọn)} & \textbf{Phương án B (Được chọn)} \\
 \hline
@@ -187,7 +162,7 @@ Mô tả kỹ thuật & Cài \texttt{AFTER INSERT Trigger} trên \texttt{CHECK\_
 \hline
 Nhược điểm / Đánh đổi & Kéo dài thời gian giữ khóa ghi trên \texttt{CHECK\_IN} giờ cao điểm; Index thường phình to theo 150.000+ lượt lịch sử. & Ứng dụng bắt buộc gọi qua Stored Procedure và cần phân quyền \texttt{GRANT EXECUTE} thay vì cấp quyền \texttt{INSERT} trực tiếp. \\
 \hline
-Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Ưu tiên mục tiêu phản hồi dưới 50\,ms cho hơn 10.000 lượt quét thẻ mỗi ngày; rủi ro ghi trực tiếp được kiểm soát bằng kiến trúc chỉ gọi SP và phân quyền CSDL.} \\
+Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.5cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Ưu tiên mục tiêu phản hồi dưới 50\,ms cho hơn 10.000 lượt quét thẻ mỗi ngày; rủi ro ghi trực tiếp được kiểm soát bằng kiến trúc chỉ gọi SP và phân quyền CSDL.} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -199,9 +174,9 @@ Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwid
 \noindent\begin{minipage}{\textwidth}
 \textbf{Cặp so sánh 2 -- KB03: Kiểm soát Overbooking khi đặt lịch PT}
 \begin{center}
-\small
-\renewcommand{\arraystretch}{1.08}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.7cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.5cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{Tiêu chí} & \textbf{Phương án A (Không chọn)} & \textbf{Phương án B (Được chọn)} \\
 \hline
@@ -211,7 +186,7 @@ Mô tả kỹ thuật & Dùng mức cô lập \texttt{READ COMMITTED} kết hợ
 \hline
 Nhược điểm / Đánh đổi & \texttt{READ COMMITTED} dễ lọt Overbooking; Trigger dễ gây Deadlock khi nâng cấp khóa; \texttt{SERIALIZABLE} thiếu Index sẽ khóa lan toàn bảng. & Tăng nhẹ chi phí bảo trì 3 Filtered Index khi thêm hoặc hủy lịch hẹn, tuy nhiên tần suất đặt lịch chỉ 100--300 lượt/ngày nên chi phí này không đáng kể. \\
 \hline
-Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Đảm bảo tính đúng đắn tuyệt đối của nghiệp vụ đặt lịch đồng thời mà không gây nghẽn chéo giữa các HLV khác nhau và không phát sinh Deadlock.} \\
+Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.5cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Đảm bảo tính đúng đắn tuyệt đối của nghiệp vụ đặt lịch đồng thời mà không gây nghẽn chéo giữa các HLV khác nhau và không phát sinh Deadlock.} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -223,9 +198,9 @@ Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwid
 \noindent\begin{minipage}{\textwidth}
 \textbf{Cặp so sánh 3 -- KB05: Tính toán điểm thưởng và xét hạng Loyalty}
 \begin{center}
-\small
-\renewcommand{\arraystretch}{1.08}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.7cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.5cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{Tiêu chí} & \textbf{Phương án A (Không chọn)} & \textbf{Phương án B (Được chọn)} \\
 \hline
@@ -235,7 +210,7 @@ Mô tả kỹ thuật & Giữ chuẩn 3NF hoàn toàn, không lưu cột tổng 
 \hline
 Nhược điểm / Đánh đổi & Chi phí đọc tăng tuyến tính theo số hóa đơn với 1.084 reads/lượt, làm chậm trực tiếp quầy thu ngân POS. & Tăng thêm chi phí ghi trong Trigger khi thanh toán và cần tác vụ đặt lại \texttt{TongChiTieuNam} khi sang năm xét hạng mới. \\
 \hline
-Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Loại bỏ phép tổng hợp $O(N)$ trên quầy thu ngân; rủi ro dữ liệu dư thừa được kiểm soát bằng một điểm ghi duy nhất ở Trigger và chỉ mục duy nhất chống cộng điểm trùng.} \\
+Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.5cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Loại bỏ phép tổng hợp $O(N)$ trên quầy thu ngân; rủi ro dữ liệu dư thừa được kiểm soát bằng một điểm ghi duy nhất ở Trigger và chỉ mục duy nhất chống cộng điểm trùng.} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -247,9 +222,9 @@ Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwid
 \noindent\begin{minipage}{\textwidth}
 \textbf{Cặp so sánh 4 -- KB02 \& KB05: Chiến lược khóa Phân vùng}
 \begin{center}
-\small
-\renewcommand{\arraystretch}{1.08}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.7cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.5cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{Tiêu chí} & \textbf{Phương án A (Không chọn)} & \textbf{Phương án B (Được chọn)} \\
 \hline
@@ -259,7 +234,7 @@ Mô tả kỹ thuật & Phân vùng bảng \texttt{CHECK\_IN} và \texttt{HOA\_D
 \hline
 Nhược điểm / Đánh đổi & Phân vùng theo \texttt{MaCN} dễ lệch dung lượng, phải sửa Partition Function khi mở thêm chi nhánh và báo cáo toàn hệ thống theo tháng vẫn quét toàn bộ lịch sử nhiều năm. & Cần bảo trì định kỳ \texttt{SPLIT RANGE} trước khi sang tháng/quý mới và truy vấn không truyền khoảng thời gian phải đi qua chỉ mục non-aligned. \\
 \hline
-Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Phân vùng theo thời gian kết hợp cột \texttt{MaCN} ở đầu Aligned Covering Index giúp tận dụng đồng thời cả \textit{Partition Elimination} theo thời gian và \textit{Index Seek} theo chi nhánh.} \\
+Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.5cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Phân vùng theo thời gian kết hợp cột \texttt{MaCN} ở đầu Aligned Covering Index giúp tận dụng đồng thời cả \textit{Partition Elimination} theo thời gian và \textit{Index Seek} theo chi nhánh.} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -271,9 +246,9 @@ Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwid
 \noindent\begin{minipage}{\textwidth}
 \textbf{Cặp so sánh 5 -- KB04 \& KB06: Đồng bộ dữ liệu lịch sử công tác, buổi PT và tồn kho}
 \begin{center}
-\small
-\renewcommand{\arraystretch}{1.08}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.7cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.5cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{Tiêu chí} & \textbf{Phương án A (Không chọn)} & \textbf{Phương án B (Được chọn)} \\
 \hline
@@ -283,7 +258,7 @@ Mô tả kỹ thuật & Ghi đè trực tiếp cột \texttt{MaCNHienTai}, \text
 \hline
 Nhược điểm / Đánh đổi & Mất dữ liệu lịch sử chi nhánh khi nhân viên điều chuyển gây sai báo cáo doanh thu; dễ lệch tồn kho khi nhiều quầy xuất hàng cùng lúc. & Tăng dung lượng lưu trữ các bảng nhật ký và cần bổ sung 2--3 chỉ mục bao phủ để tăng tốc truy xuất lịch sử. \\
 \hline
-Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Tính chính xác tài chính, chống âm kho và tính hoa hồng đúng chi nhánh lịch sử là yêu cầu nghiệp vụ cốt lõi không thể đánh đổi.} \\
+Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.5cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Tính chính xác tài chính, chống âm kho và tính hoa hồng đúng chi nhánh lịch sử là yêu cầu nghiệp vụ cốt lõi không thể đánh đổi.} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -295,9 +270,9 @@ Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwid
 \noindent\begin{minipage}{\textwidth}
 \textbf{Cặp so sánh 6 -- Phân vùng toàn bộ và Kết hợp chỉ mục Non-aligned}
 \begin{center}
-\small
-\renewcommand{\arraystretch}{1.08}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.7cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.5cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{Tiêu chí} & \textbf{Phương án A (Không chọn)} & \textbf{Phương án B (Được chọn)} \\
 \hline
@@ -307,10 +282,19 @@ Mô tả kỹ thuật & Phân vùng toàn bộ kể cả các chỉ mục tra c�
 \hline
 Nhược điểm / Đánh đổi & Truy vấn giờ cao điểm không có khóa phân vùng phải dò nhiều cây B-Tree làm tăng Logical Reads; chỉ mục \texttt{UNIQUE} 1 cột không đảm bảo duy nhất toàn cục nếu phân vùng đồng bộ. & Chưa dùng trực tiếp \texttt{SWITCH PARTITION} khi chưa tạm gỡ chỉ mục non-aligned; các bảng khác cần cân nhắc phân vùng bổ sung nếu dữ liệu tăng rất lớn. \\
 \hline
-Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Ưu tiên tốc độ cho các giao dịch giờ cao điểm như Check-out chỉ tốn 2 reads thay vì dò 42 phân vùng, đồng thời đảm bảo tính duy nhất toàn cục của khóa chính.} \\
+Lý do chọn & \multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr\textwidth-2.5cm-4\tabcolsep-3\arrayrulewidth\relax}|}{Ưu tiên tốc độ cho các giao dịch giờ cao điểm như Check-out chỉ tốn 2 reads thay vì dò 42 phân vùng, đồng thời đảm bảo tính duy nhất toàn cục của khóa chính.} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
 \textit{Bảng 5.19: So sánh giữa phân vùng toàn bộ và kết hợp chỉ mục Non-aligned}
 \end{center}
 \end{minipage}
+
+\vspace{6pt}
+\textbf{Kế hoạch vận hành và bảo trì thiết kế vật lý (Maintenance Plan):}
+\begin{itemize}[itemsep=2pt, topsep=3pt]
+    \item \textbf{Mở rộng phân vùng định kỳ:} Thiết lập SQL Server Agent Job thực hiện \texttt{ALTER PARTITION FUNCTION ... SPLIT RANGE} trước khi kết thúc mốc phân vùng cuối cùng (tháng 06/2027 cho \texttt{CHECK\_IN} và Q4/2027 cho \texttt{HOA\_DON}) để tránh dồn dữ liệu mới vào phân vùng cuối.
+    \item \textbf{Tách filegroup lưu trữ dữ liệu lạnh:} Khi triển khai sản phẩm thực tế, di chuyển các phân vùng lịch sử trên 12 tháng từ \texttt{[PRIMARY]} sang các filegroup \texttt{READ\_ONLY} kèm bật nén trang (\texttt{DATA\_COMPRESSION = PAGE}) nhằm tiết kiệm dung lượng đĩa và giảm phạm vi sao lưu hằng ngày.
+    \item \textbf{Chốt kỳ xét hạng Loyalty đầu năm:} Lên lịch tác vụ cuối ngày 31/12 hằng năm chốt lịch sử hạng vào \texttt{LICH\_SU\_HANG} và đặt lại cột \texttt{HOI\_VIEN.TongChiTieuNam} cho chu kỳ xét hạng năm mới.
+    \item \textbf{Bảo trì chỉ mục và thống kê:} Định kỳ hằng tuần chạy \texttt{REORGANIZE}/\texttt{REBUILD} đối với các chỉ mục có tỷ lệ phân mảnh vượt ngưỡng trên \texttt{CHECK\_IN}, \texttt{LICH\_HEN\_PT} và cập nhật \texttt{STATISTICS} để bộ tối ưu truy vấn luôn chọn đúng \textit{Index Seek}.
+\end{itemize}

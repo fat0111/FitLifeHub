@@ -30,10 +30,10 @@ Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_Phan
     arr/.style={-{Stealth[length=2.4mm]}, thick, black!80}
 ]
     % Layer 1: Presentation
-    \node[box, text width=3.2cm] (m1) {\textbf{Phân hệ TV1}\\Tab 1: Check-in/Out\\Tab 2: Tỷ lệ lấp đầy};
-    \node[box, text width=3.2cm, right=0.35cm of m1] (m2) {\textbf{Phân hệ TV2}\\Tab 3: Đặt lịch PT\\Tab 4: Nhân sự \& HH};
-    \node[box, text width=3.2cm, right=0.35cm of m2] (m3) {\textbf{Phân hệ TV3}\\Tab 5: POS Loyalty\\Tab 6: Doanh thu};
-    \node[box, text width=3.2cm, right=0.35cm of m3] (m4) {\textbf{Phân hệ TV4}\\Tab 7: Tồn kho\\Tab 8: GĐ \& CSKH};
+    \node[box, text width=3.2cm] (m1) {\textbf{Tab 1 \& Tab 2}\\Check-in/Out\\Tỷ lệ lấp đầy};
+    \node[box, text width=3.2cm, right=0.35cm of m1] (m2) {\textbf{Tab 3 \& Tab 4}\\Đặt lịch PT\\Nhân sự \& HH};
+    \node[box, text width=3.2cm, right=0.35cm of m2] (m3) {\textbf{Tab 5 \& Tab 6}\\POS Loyalty\\Báo cáo doanh thu};
+    \node[box, text width=3.2cm, right=0.35cm of m3] (m4) {\textbf{Tab 7 \& Tab 8}\\Quản lý tồn kho\\Giám đốc \& CSKH};
 
     \begin{scope}[on background layer]
         \node[layer, fit=(m1)(m2)(m3)(m4), label={[font=\scriptsize\bfseries]above:1. Presentation Layer --- Ứng dụng Web Hợp nhất Streamlit 8 Tabs (\texttt{App\_Demo/app.py})}] (L1) {};
@@ -43,7 +43,7 @@ Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_Phan
     \node[box, text width=14.0cm, below=0.95cm of L1] (dal) {\textbf{2. Data Access Layer --- \texttt{App\_Demo/db.py} (\texttt{SqlServerClient} qua \texttt{pyodbc} / ODBC Driver 18)}\\Parameterized \texttt{EXEC dbo.sp\_*} $\bullet$ Bật/tắt \texttt{SET STATISTICS IO ON} đo Logical Reads $\bullet$ Đa luồng \texttt{threading.Barrier} mô phỏng Overbooking};
 
     % Layer 3: DB
-    \node[box, text width=4.3cm, below=0.95cm of dal, xshift=-4.8cm] (db1) {\textbf{Lược đồ \& Ràng buộc}\\20 bảng (931K dòng)\\63 RBTV tĩnh (CK/UQ/FK)};
+    \node[box, text width=4.3cm, below=0.95cm of dal, xshift=-4.8cm] (db1) {\textbf{Lược đồ \& Ràng buộc}\\20 bảng (931K dòng)\\56 RBTV tĩnh (CK/UQ/FK)};
     \node[box, text width=4.3cm, below=0.95cm of dal] (db2) {\textbf{Nghiệp vụ \& Đồng bộ}\\18 Stored Procedures nghiệp vụ\\4 Set-based Triggers, 2 Functions};
     \node[box, text width=4.3cm, below=0.95cm of dal, xshift=4.8cm] (db3) {\textbf{Tối ưu vật lý}\\2 Partition Schemes (42 \& 17 PV)\\16 Covering/Filtered Indexes};
 
@@ -74,7 +74,7 @@ Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_Phan
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_XuLyCheckIn}, \texttt{sp\_XuLyCheckOut}, \texttt{sp\_TraCuuCheckInTrongNgay}, \texttt{sp\_ThongKeTyLeLapDay}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
     \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 1 -- Kiosk Check-in/Out:} Chọn hội viên \texttt{MaHV = 30004} tại \texttt{CN001} rồi bấm \textbf{Quét thẻ Check-in}, giao diện hiện thẻ xanh hợp lệ với độ trễ dưới 50\,ms. Thử quét lặp khi chưa check-out để kiểm tra \textbf{RBTV99}, hoặc chọn hội viên đã ngưng \texttt{MaHV = 25} theo \textbf{RBTV100} và hội viên hết hạn gói \texttt{MaHV = 1} theo \textbf{RBTV69}, giao diện đổi thẻ đỏ từ chối kèm lý do cụ thể.
+        \item \textit{Tab 1 -- Kiosk Check-in/Out:} Chọn hội viên \texttt{MaHV = 30004} tại \texttt{CN001} rồi bấm \textbf{Thực hiện Check-in}, giao diện hiện thẻ xanh hợp lệ với độ trễ dưới 50\,ms. Thử quét lặp khi chưa check-out để kiểm tra RBTV99, hoặc chọn hội viên đã ngưng \texttt{MaHV = 25} theo RBTV100 và hội viên hết hạn gói \texttt{MaHV = 1} theo RBTV69, giao diện đổi thẻ đỏ từ chối kèm lý do cụ thể.
         \item \textit{Tab 2 -- Báo cáo tỷ lệ lấp đầy:} Chọn \texttt{CN001}, khoảng ngày \texttt{02/10/2026}--\texttt{31/10/2026} và sức chứa 200 lượt/ca để xem biểu đồ cột 4 khung giờ, bảng 3 chỉ số lấp đầy, số trang đọc trên \texttt{CHECK\_IN} và danh sách 24 lượt check-in ngày 02/10/2026.
     \end{enumerate}
 \end{itemize}
@@ -91,7 +91,7 @@ Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_Phan
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_DatLichPT}, \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
     \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 3 -- Đặt lịch PT đồng thời:} Chọn 2 hội viên cùng đặt HLV \texttt{MaNV = 13} tại \texttt{CN001} trong cùng khung giờ và bấm \textbf{Chạy mô phỏng 2 luồng đồng thời}. Hai luồng gọi song song \texttt{sp\_DatLichPT} qua \texttt{threading.Barrier(2)} cho kết quả Luồng 1 thành công, Luồng 2 bị chặn và \texttt{ROLLBACK} theo \textbf{RBTV07}. Khi bấm \textbf{Xác nhận hoàn thành buổi PT}, \texttt{SoBuoiConLai} tự giảm đúng 1 buổi nhờ \texttt{trg\_SauKhiSuDungPT}.
+        \item \textit{Tab 3 -- Đặt lịch PT đồng thời:} Chọn 2 hội viên cùng đặt HLV \texttt{MaNV = 13} tại \texttt{CN001} trong cùng khung giờ và bấm \textbf{Chạy mô phỏng 2 luồng đồng thời}. Hai luồng gọi song song \texttt{sp\_DatLichPT} qua \texttt{threading.Barrier(2)} cho kết quả Luồng 1 thành công, Luồng 2 bị chặn và \texttt{ROLLBACK} theo RBTV07. Khi bấm \textbf{Xác nhận hoàn thành buổi PT}, \texttt{SoBuoiConLai} tự giảm đúng 1 buổi nhờ \texttt{trg\_SauKhiSuDungPT}.
         \item \textit{Tab 4 -- Điều chuyển nhân sự \& Hoa hồng lịch sử:} Điều chuyển một nhân viên sang chi nhánh mới rồi đối chiếu bảng \texttt{NHAN\_VIEN} được đồng bộ qua \texttt{trg\_DongBoCongTac} và bảng \texttt{LICH\_SU\_CONG\_TAC}. Tra cứu hoa hồng tháng \texttt{07/2023} của \texttt{MaNV = 13} trả về đúng chi nhánh lịch sử \texttt{CN002} với 155 buổi thay vì \texttt{CN001}.
     \end{enumerate}
 \end{itemize}
@@ -108,7 +108,7 @@ Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_Phan
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
     \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 5 -- POS Thu ngân \& Nhảy hạng $O(1)$:} Chọn một hội viên hạng \textit{Silver}, thêm gói dịch vụ và sản phẩm vào giỏ hàng, lập hóa đơn rồi thanh toán. Thẻ đối chiếu trước -- sau lập tức cập nhật điểm tích lũy, tổng chi tiêu năm và nâng hạng. Thử gửi trùng \texttt{MaGiaoDichNgoai} để kiểm chứng chặn lỗi theo \textbf{RBTV05} và kiểm tra đổi điểm qua \texttt{sp\_DoiDiemThuong}.
+        \item \textit{Tab 5 -- POS Thu ngân \& Nhảy hạng $O(1)$:} Chọn một hội viên hạng \textit{Silver}, thêm gói dịch vụ và sản phẩm vào giỏ hàng, lập hóa đơn rồi thanh toán. Thẻ đối chiếu trước -- sau lập tức cập nhật điểm tích lũy, tổng chi tiêu năm và nâng hạng. Thử gửi trùng \texttt{MaGiaoDichNgoai} để kiểm chứng chặn lỗi theo RBTV05 và kiểm tra đổi điểm qua \texttt{sp\_DoiDiemThuong}.
         \item \textit{Tab 6 -- Doanh thu \& Top dịch vụ:} Lọc báo cáo doanh thu \texttt{CN001} Quý 3/2025 để xem biểu đồ doanh thu kèm chỉ số Logical Reads thấp nhờ phân vùng \texttt{ps\_HoaDon\_TheoQuy}, cùng bảng Top 10 gói và sản phẩm bán chạy trong 6 tháng.
     \end{enumerate}
 \end{itemize}
@@ -125,7 +125,7 @@ Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_Phan
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVienSapHetHan}, \texttt{sp\_ThongKePhanBoHangHoiVien}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
     \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 7 -- Quản lý Tồn kho \& Cảnh báo:} Lọc tồn kho tại \texttt{CN001}, các sản phẩm có \texttt{SoLuongTon <= MucTonToiThieu} được tô đỏ cảnh báo. Thực hiện một giao dịch nhập hàng hợp lệ thấy tồn kho tự động cộng dồn qua \texttt{trg\_CapNhatTonKho}; thử điều chỉnh âm vượt tồn theo \textbf{RBTV38} hoặc dùng nhân viên khác chi nhánh theo \textbf{RBTV92} thì ứng dụng báo lỗi và giữ nguyên tồn kho.
+        \item \textit{Tab 7 -- Quản lý Tồn kho \& Cảnh báo:} Lọc tồn kho tại \texttt{CN001}, các sản phẩm có \texttt{SoLuongTon <= MucTonToiThieu} được tô đỏ cảnh báo. Thực hiện một giao dịch nhập hàng hợp lệ thấy tồn kho tự động cộng dồn qua \texttt{trg\_CapNhatTonKho}; thử điều chỉnh âm vượt tồn theo RBTV38 hoặc dùng nhân viên khác chi nhánh theo RBTV92 thì ứng dụng báo lỗi và giữ nguyên tồn kho.
         \item \textit{Tab 8 -- Dashboard Giám đốc \& CSKH:} Hiển thị biểu đồ phân bổ 3 hạng hội viên trên 70.000 hồ sơ và danh sách hội viên sắp hết hạn trong 15 ngày hoặc không check-in 30 ngày kèm nút xuất tệp CSV.
     \end{enumerate}
 \end{itemize}

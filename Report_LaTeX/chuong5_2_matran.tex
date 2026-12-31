@@ -2,7 +2,7 @@
 
 \subsubsection{Ma trận tham chiếu truy vấn (6 kịch bản \texorpdfstring{$\times$}{x} 20 bảng theo I/R/U/D)}
 
-Theo mẫu thiết kế cơ sở dữ liệu mức vật lý (Chương 09), ma trận dưới đây biểu diễn chính xác các đường dẫn thao tác dữ liệu giữa \textbf{6 kịch bản trọng tâm} (\texttt{KB01}--\texttt{KB06}) và toàn bộ \textbf{20 quan hệ} trong lược đồ \textbf{FitLifeHub}, được đối chiếu trực tiếp từ mã nguồn cài đặt thực tế trong các tệp \texttt{03\_VanDe1\_CheckIn.sql} đến \texttt{08\_Kho\_Va\_ThongKe.sql}.
+Theo mẫu thiết kế cơ sở dữ liệu mức vật lý (Chương 09), ma trận dưới đây biểu diễn các đường dẫn thao tác dữ liệu giữa 6 kịch bản trọng tâm (\texttt{KB01}--\texttt{KB06}) và toàn bộ 20 quan hệ trong lược đồ FitLifeHub, được tổng hợp từ đặc tả nghiệp vụ ở Mục~5.1 và đối chiếu với lược đồ mức logic ở Chương~4.
 
 \textbf{Quy ước ký hiệu:} \textbf{I} = Insert (Thêm mới); \textbf{R} = Read (Đọc/Truy vấn); \textbf{U} = Update (Cập nhật); \textbf{D} = Delete (Xóa vật lý); dấu \textbf{X} thể hiện kịch bản có thực hiện thao tác tương ứng lên quan hệ.
 
@@ -10,7 +10,7 @@ Theo mẫu thiết kế cơ sở dữ liệu mức vật lý (Chương 09), ma t
 \scriptsize
 \setlength{\tabcolsep}{1.5pt}
 \renewcommand{\arraystretch}{1.18}
-\begin{tabularx}{\textwidth}{|C{0.48cm}|>{\raggedright\arraybackslash}m{3.55cm}|*{6}{C{0.31cm}|C{0.31cm}|C{0.31cm}|C{0.31cm}|}>{\raggedright\arraybackslash}X|}
+\begin{tabularx}{\textwidth}{|C{0.62cm}|>{\raggedright\arraybackslash}m{3.40cm}|*{6}{C{0.31cm}|C{0.31cm}|C{0.31cm}|C{0.31cm}|}>{\raggedright\arraybackslash}X|}
 \hline
 \multirow{2}{*}{\textbf{STT}} & \multirow{2}{*}{\textbf{Quan hệ (20 bảng)}} & \multicolumn{4}{c|}{\textbf{KB01}} & \multicolumn{4}{c|}{\textbf{KB02}} & \multicolumn{4}{c|}{\textbf{KB03}} & \multicolumn{4}{c|}{\textbf{KB04}} & \multicolumn{4}{c|}{\textbf{KB05}} & \multicolumn{4}{c|}{\textbf{KB06}} & \multirow{2}{*}{\textbf{KL (dòng)}} \\
 \cline{3-26}
@@ -40,7 +40,7 @@ Theo mẫu thiết kế cơ sở dữ liệu mức vật lý (Chương 09), ma t
 \hline
 12 & \texttt{CHI\_TIET\_HOA\_DON} & & & & & & & & & & & & & & & & & X & X & & & & X & & & 120.000 \\
 \hline
-13 & \texttt{THANH\_TOAN} & & & & & & & & & & & & & & & & & X & X & X & & & & & & 80.000 \\
+13 & \texttt{THANH\_TOAN} & & & & & & & & & & & & & & & & & X & X & & & & & & & 80.000 \\
 \hline
 14 & \texttt{DANG\_KY\_GOI} & & X & & & & & & & & X & & & & X & X & & X & X & X & & & X & & & 75.000 \\
 \hline
@@ -65,11 +65,11 @@ Theo mẫu thiết kế cơ sở dữ liệu mức vật lý (Chương 09), ma t
 
 Từ ma trận tham chiếu truy vấn kết hợp khối lượng dữ liệu (KL) của 20 quan hệ, nhóm rút ra sáu nhận xét chính làm cơ sở cho các đề xuất thiết kế vật lý ở Mục~5.4:
 
-\begin{itemize}
-    \item \textbf{1. Không có thao tác xóa vật lý trong toàn bộ nghiệp vụ:} Cả 6 kịch bản chỉ thực hiện thêm, đọc, cập nhật và giữ lại lịch sử bằng cách chuyển trạng thái thay vì dùng \texttt{DELETE}. Cách làm này giúp bảo toàn dữ liệu đối soát tài chính và hoa hồng, nhưng làm các bảng giao dịch tăng dần theo thời gian, đòi hỏi áp dụng phân vùng dữ liệu và chỉ mục lọc.
-    \item \textbf{2. Nhóm bảng được truy xuất nhiều ở đa số kịch bản:} \texttt{DANG\_KY\_GOI} với 75.000 dòng xuất hiện ở 5/6 kịch bản, tiếp theo là \texttt{HOI\_VIEN} ở 5/6 kịch bản và \texttt{CHI\_NHANH} ở cả 6 kịch bản. Vì \texttt{DANG\_KY\_GOI} lưu cả gói đã hết hạn và đã hủy trong khi luồng nghiệp vụ chính chỉ cần gói đang hiệu lực, nên sử dụng Filtered Covering Index để thu gọn kích thước chỉ mục.
-    \item \textbf{3. Nhóm bảng giao dịch tăng nhanh theo thời gian:} \texttt{CHECK\_IN} hiện có 150.000 dòng và tăng khoảng 300.000 dòng/tháng; \texttt{HOA\_DON} có 80.000 dòng và \texttt{CHI\_TIET\_HOA\_DON} có 120.000 dòng. Do phần lớn truy vấn báo cáo trên \texttt{CHECK\_IN} và \texttt{HOA\_DON} đều lọc theo khoảng ngày/tháng/quý, đây là hai bảng phù hợp nhất để phân vùng \texttt{RANGE RIGHT} theo \texttt{ThoiGianVao} từng tháng và \texttt{NgayLap} từng quý.
-    \item \textbf{4. Nhóm bảng dễ xảy ra tranh chấp ghi đồng thời:} Gồm \texttt{CHECK\_IN} khi hai cổng quét cùng một hội viên, \texttt{LICH\_HEN\_PT} khi hai hội viên đặt trùng một HLV, \texttt{DANG\_KY\_GOI} khi đặt vượt số buổi còn lại và \texttt{TON\_KHO}/\texttt{LICH\_SU\_KHO} khi xuất âm kho hoặc xuất lặp hóa đơn. Các luồng này cần kết hợp khóa \texttt{UPDLOCK}, \texttt{HOLDLOCK} ở tầng CSDL cùng chỉ mục lọc để thu hẹp phạm vi khóa.
-    \item \textbf{5. Nhóm bảng có thuộc tính dẫn xuất thường xuyên được đọc:} Các cột tổng hợp trên \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{NHAN\_VIEN} và \texttt{TON\_KHO} có tỷ lệ đọc cao hơn nhiều so với ghi. Việc đồng bộ sẵn các thuộc tính này bằng 4 Trigger tập hợp giúp truy xuất đạt $O(1)$ thay vì phải tổng hợp lại từ bảng lịch sử.
-    \item \textbf{6. Nhóm bảng danh mục kích thước nhỏ:} Sáu bảng danh mục từ 3 đến 60 dòng gồm \texttt{HANG\_HOI\_VIEN}, \texttt{DICH\_VU}, \texttt{CHI\_NHANH}, \texttt{GOI\_DICH\_VU}, \texttt{SAN\_PHAM} và \texttt{CHI\_NHANH\_DICH\_VU} hầu như chỉ đọc và chiếm rất ít trang nhớ. Theo nguyên tắc chọn chỉ mục ở Chương~09, nhóm không phân vùng và không đánh dư chỉ mục trên các bảng này, chỉ bổ sung một chỉ mục ghép trên \texttt{CHI\_NHANH\_DICH\_VU} cho bước kiểm tra giờ cao điểm.
-\end{itemize}
+\begin{enumerate}[itemsep=3pt]
+    \item \textbf{Không có thao tác xóa vật lý trong toàn bộ nghiệp vụ:} Cả 6 kịch bản chỉ thực hiện thêm, đọc, cập nhật và lưu vết lịch sử bằng cách chuyển trạng thái thay vì dùng \texttt{DELETE}. Cách làm này bảo toàn dữ liệu đối soát tài chính và hoa hồng, nhưng làm các bảng giao dịch phình to dần theo thời gian, cần cân nhắc các giải pháp quản lý dữ liệu theo kỳ và chỉ mục có điều kiện lọc ở bước thiết kế vật lý.
+    \item \textbf{Nhóm bảng dữ liệu lớn được truy xuất ở đa số kịch bản:} Trong nhóm bảng có khối lượng lớn, \texttt{DANG\_KY\_GOI} (75.000 dòng) và \texttt{HOI\_VIEN} (70.000 dòng) cùng xuất hiện ở 5/6 kịch bản (bên cạnh hai bảng danh mục nhỏ là \texttt{CHI\_NHANH} ở 6/6 và \texttt{GOI\_DICH\_VU} ở 5/6 kịch bản). Vì \texttt{DANG\_KY\_GOI} lưu lẫn cả gói đã hết hạn và đã hủy trong khi các nghiệp vụ nóng chủ yếu chỉ truy xuất gói đang hiệu lực, đây là đối tượng trọng điểm cần phân tích sâu về chỉ mục lọc.
+    \item \textbf{Nhóm bảng giao dịch tăng trưởng mạnh theo trục thời gian:} \texttt{CHECK\_IN} (150.000 dòng), \texttt{HOA\_DON} (80.000 dòng) và \texttt{CHI\_TIET\_HOA\_DON} (120.000 dòng) là nhóm có khối lượng lớn nhất và phát sinh liên tục mỗi ngày. Do các truy vấn báo cáo trên \texttt{CHECK\_IN} và \texttt{HOA\_DON} chủ yếu lọc theo khoảng ngày/tháng/quý, hai bảng này là ứng viên hàng đầu để khảo sát giải pháp phân vùng dữ liệu theo thời gian ở Mục~5.4.
+    \item \textbf{Nhóm bảng dễ phát sinh tranh chấp ghi đồng thời:} Gồm \texttt{CHECK\_IN} (hai cổng quét cùng một hội viên), \texttt{LICH\_HEN\_PT} (nhiều hội viên đặt trùng cùng HLV), \texttt{DANG\_KY\_GOI} (đặt vượt số buổi còn lại) và \texttt{TON\_KHO}/\texttt{LICH\_SU\_KHO} (xuất âm kho hoặc xuất lặp theo hóa đơn). Các luồng này đòi hỏi cơ chế kiểm soát đồng thời chặt chẽ ở tầng CSDL kết hợp chỉ mục thu hẹp phạm vi khóa.
+    \item \textbf{Nhóm bảng có thuộc tính dẫn xuất thường xuyên được đọc:} Các cột tổng hợp trên \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{NHAN\_VIEN} và \texttt{TON\_KHO} có tỷ lệ đọc cao hơn nhiều so với ghi. Đây là căn cứ để ở Mục~5.4 cân nhắc lưu sẵn giá trị dẫn xuất và thiết kế cơ chế đồng bộ tự động thay vì tính tổng lại từ bảng lịch sử trong mỗi giao dịch.
+    \item \textbf{Nhóm bảng danh mục kích thước nhỏ:} Sáu bảng danh mục từ 3 đến 60 dòng gồm \texttt{HANG\_HOI\_VIEN}, \texttt{DICH\_VU}, \texttt{CHI\_NHANH}, \texttt{GOI\_DICH\_VU}, \texttt{SAN\_PHAM} và \texttt{CHI\_NHANH\_DICH\_VU} hầu như chỉ đọc và chiếm rất ít trang nhớ. Theo nguyên tắc chọn chỉ mục ở Chương~09, nhóm sẽ tránh phân vùng hoặc đánh dư chỉ mục trên các bảng nhỏ này, chỉ cân nhắc chỉ mục hỗ trợ ở những bước xác thực có tần suất rất cao.
+\end{enumerate}

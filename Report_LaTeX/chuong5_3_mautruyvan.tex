@@ -2,20 +2,21 @@
 
 \subsubsection{Quy ước lập Mẫu phân tích truy vấn}
 
-Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi kịch bản trọng tâm từ \texttt{KB01} đến \texttt{KB06} được phân tích qua truy vấn đại diện gồm bốn thành phần: mô tả truy vấn và tần suất trung bình/cao điểm theo giờ; câu lệnh SQL cốt lõi kèm 6 nhóm thuộc tính; đồ thị con đường truy xuất dữ liệu kèm khối lượng bảng và bản số kết nối; và bảng ước lượng số bộ truy xuất trước khi tối ưu để xác định điểm nghẽn I/O.
+Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi kịch bản trọng tâm từ \texttt{KB01} đến \texttt{KB06} được phân tích qua truy vấn đại diện gồm bốn thành phần: mô tả truy vấn và tần suất trung bình/cao điểm theo giờ; câu lệnh SQL cốt lõi kèm 6 nhóm thuộc tính; đồ thị con đường truy xuất dữ liệu kèm khối lượng bảng, giả định độ chọn lọc tại điểm vào và bản số kết nối (\textit{mũi tên đậm} chỉ điểm vào, \textit{mũi tên kép} $\twoheadrightarrow$ thể hiện chiều $1 \rightarrow N$ kèm bộ $(\min, \text{avg}, \max)$, \textit{mũi tên đơn} $\rightarrow$ thể hiện chiều $N \rightarrow 1$); và bảng ước lượng số bộ truy xuất. Lưu ý rằng trên đồ thị thể hiện \textbf{bản số kết nối logic} giữa các quan hệ, còn bảng thông số bên dưới phản ánh \textbf{số bộ quét vật lý trước tối ưu} (khi chưa có chỉ mục phụ trên khóa ngoại hoặc cột lọc nên SQL Server phải quét toàn bảng thay vì đi trực tiếp theo bản số logic), làm căn cứ định lượng cho các đề xuất chỉ mục và phân vùng ở Mục~5.4.
 
-% Style chung cho Đồ thị con đường truy xuất dữ liệu (TikZ)
+% Style chung cho Đồ thị con đường truy xuất dữ liệu (TikZ - chuẩn Chương 09)
+% Quy ước: Mũi tên đậm = điểm vào; Mũi tên kép (->>) = chiều 1->N kèm (min,avg,max); Mũi tên đơn (->) = chiều N->1
 \tikzset{
     apnode/.style={
-        ellipse, draw=black!80, thick, fill=gray!6,
+        ellipse, draw=black!85, semithick, fill=gray!5,
         align=center, font=\scriptsize,
-        minimum width=2.55cm, minimum height=0.95cm, inner sep=2pt
+        minimum width=2.85cm, minimum height=1.18cm, inner sep=2pt
     },
     aplbl/.style={font=\scriptsize\bfseries, align=center},
     apcard/.style={font=\tiny, fill=white, inner sep=1pt},
-    apentry/.style={-{Stealth[length=2.8mm,width=2.2mm]}, line width=1.4pt, black},
-    apedge/.style={-{Stealth[length=2mm]}, semithick, black!80},
-    apmulti/.style={-{Stealth[length=2mm]Stealth[length=2mm]}, semithick, black!80}
+    apentry/.style={-{Straight Barb[length=2.8mm,width=2.6mm]}, line width=1.8pt, black},
+    apone/.style={-{Straight Barb[length=2.1mm,width=1.9mm]}, semithick, black!85},
+    apmany/.style={-{Straight Barb[length=1.9mm,width=1.8mm]Straight Barb[length=1.9mm,width=1.8mm]}, semithick, black!85}
 }
 
 \newpage
@@ -24,69 +25,92 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 % ============================================================================
 % MẪU 1 - KB01
 % ============================================================================
-\noindent\textbf{Mẫu 1 -- KB01: Xác thực gói dịch vụ, chống Double Check-in và Ghi nhận Check-in (R/W)}
+\noindent\textbf{Mẫu 1 -- KB01: Xác thực gói dịch vụ và chống Check-in trùng phiên (R/W)}
 
 \begin{center}
 \scriptsize
 \begin{tabular}{|>{\raggedright\arraybackslash}p{8.7cm}|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}
 \hline
-\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB01 (\texttt{sp\_XuLyCheckIn} / \texttt{sp\_XuLyCheckOut})}} \\
+\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB01: Xác thực gói dịch vụ và kiểm tra phiên Check-in}} \\
 \hline
-\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Kiểm tra hội viên hoạt động, chưa có phiên check-in đang mở (\texttt{RBTV99}), có gói Gym/Yoga hiệu lực phù hợp dịch vụ tại chi nhánh và ghi nhận lượt vào cổng (\texttt{CHECK\_IN}).} \\
+\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Kiểm tra hội viên đang hoạt động (\texttt{RBTV100}), có gói Gym/Yoga hiệu lực phù hợp dịch vụ tại chi nhánh (\texttt{RBTV69}--\texttt{70}) và chưa có phiên check-in nào đang mở (\texttt{RBTV99}) trước khi ghi nhận lượt vào cổng.} \\
 \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Tần suất TV:} Trung bình: \textbf{600 lượt/giờ} ($\sim$10.000 lượt/ngày trên 12 CN); \quad Cao điểm: \textbf{1.700 lượt/giờ} (17h00--20h00 hằng ngày).} \\
 \hline
 \textbf{Câu lệnh SQL cốt lõi (trước tối ưu):}\vspace{2pt}\newline
-\texttt{SELECT TOP 1 MaCheckIn}\newline
-\texttt{FROM CHECK\_IN}\newline
-\texttt{WHERE MaHV = @MaHV}\newline
-\texttt{\ \ AND ThoiGianRa IS NULL}\newline
-\texttt{\ \ AND KetQuaXacThuc = N'Hợp lệ';}\vspace{3pt}\newline
-\texttt{SELECT TOP 1 dk.MaDK}\newline
-\texttt{FROM DANG\_KY\_GOI dk}\newline
+\texttt{SELECT TOP 1 hv.MaHV, dk.MaDK, g.TenGoi}\newline
+\texttt{FROM HOI\_VIEN hv}\newline
+\texttt{JOIN DANG\_KY\_GOI dk ON hv.MaHV = dk.MaHV}\newline
 \texttt{JOIN GOI\_DICH\_VU g ON dk.MaGoi = g.MaGoi}\newline
 \texttt{JOIN DICH\_VU dv ON dv.LoaiDV = g.LoaiGoi}\newline
-\texttt{JOIN CHI\_NHANH\_DICH\_VU cndv}\newline
-\texttt{\ \ ON cndv.MaDV = dv.MaDV}\newline
-\texttt{\ \ AND cndv.MaCN = @MaCN}\newline
-\texttt{WHERE dk.MaHV = @MaHV}\newline
+\texttt{JOIN CHI\_NHANH\_DICH\_VU cndv ON cndv.MaDV = dv.MaDV}\newline
+\texttt{WHERE hv.MaHV = @MaHV}\newline
+\texttt{\ \ AND hv.TrangThai = N'Hoạt động'}\newline
 \texttt{\ \ AND dk.TrangThai = N'Đang hiệu lực'}\newline
-\texttt{\ \ AND @NgayQuet BETWEEN dk.NgayBatDau AND dk.NgayKetThuc;}\vspace{3pt}\newline
-\texttt{INSERT INTO CHECK\_IN(...) VALUES(...);}
+\texttt{\ \ AND @NgayQuet BETWEEN dk.NgayBatDau AND dk.NgayKetThuc}\newline
+\texttt{\ \ AND cndv.MaCN = @MaCN}\newline
+\texttt{\ \ AND NOT EXISTS (}\newline
+\texttt{\ \ \ \ SELECT 1 FROM CHECK\_IN ci}\newline
+\texttt{\ \ \ \ WHERE ci.MaHV = hv.MaHV}\newline
+\texttt{\ \ \ \ \ \ AND ci.ThoiGianRa IS NULL}\newline
+\texttt{\ \ \ \ \ \ AND ci.KetQuaXacThuc = N'Hợp lệ');}\vspace{3pt}\newline
+\textit{(Nếu hợp lệ, hệ thống ghi nhận 1 dòng \texttt{INSERT} vào \texttt{CHECK\_IN}).}
 &
-\textbf{Điều kiện:} \texttt{MaHV = @MaHV}, \texttt{MaCN = @MaCN}, \texttt{ThoiGianRa IS NULL}, \texttt{KetQuaXacThuc = N'Hợp lệ'}, \texttt{dk.TrangThai = N'Đang hiệu lực'}, \texttt{NgayBatDau <= @NgayQuet <= NgayKetThuc}.\vspace{3pt}\newline
-\textbf{Thuộc tính kết:} \texttt{dk.MaGoi = g.MaGoi}; \texttt{dv.LoaiDV = g.LoaiGoi}; \texttt{cndv.MaDV = dv.MaDV}.\vspace{3pt}\newline
-\textbf{Thuộc tính sắp xếp:} \texttt{ThoiGianVao DESC} (khi Check-out).\vspace{3pt}\newline
+\textbf{Điều kiện:} \texttt{hv.MaHV = @MaHV}, \texttt{hv.TrangThai = N'Hoạt động'}, \texttt{dk.TrangThai = N'Đang hiệu lực'}, \texttt{NgayBatDau <= @NgayQuet <= NgayKetThuc}, \texttt{cndv.MaCN = @MaCN}, \texttt{ci.ThoiGianRa IS NULL}, \texttt{ci.KetQuaXacThuc = N'Hợp lệ'}.\vspace{3pt}\newline
+\textbf{Thuộc tính kết:} \texttt{hv.MaHV = dk.MaHV}; \texttt{dk.MaGoi = g.MaGoi}; \texttt{dv.LoaiDV = g.LoaiGoi}; \texttt{cndv.MaDV = dv.MaDV}; \texttt{ci.MaHV = hv.MaHV}.\vspace{3pt}\newline
+\textbf{Thuộc tính sắp xếp:} Không.\vspace{3pt}\newline
 \textbf{Thuộc tính gom nhóm:} Không.\vspace{3pt}\newline
-\textbf{Các hàm xây dựng:} Không (\texttt{TOP 1} / \texttt{EXISTS}).\vspace{3pt}\newline
-\textbf{Thuộc tính cập nhật:} \texttt{INSERT CHECK\_IN}; \texttt{UPDATE CHECK\_IN.ThoiGianRa} (Check-out). \\
+\textbf{Các hàm xây dựng:} Không (\texttt{TOP 1}, \texttt{NOT EXISTS}).\vspace{3pt}\newline
+\textbf{Thuộc tính cập nhật:} \texttt{INSERT CHECK\_IN} (sau pha xác thực). \\
 \hline
 \multicolumn{2}{|c|}{%
 \begin{minipage}{0.96\textwidth}
 \vspace{4pt}
 \textbf{Đồ thị con đường truy xuất dữ liệu (KB01):}
 \begin{center}
-\begin{tikzpicture}[node distance=1.2cm and 1.9cm]
-    \node[apnode] (hv) {\texttt{MaHV}/\dots};
-    \node[aplbl, above=1pt of hv] {HOI\_VIEN\\(KL: 70.000)};
+\begin{tikzpicture}[scale=0.74, transform shape]
+    % Hàng trên: HOI_VIEN (điểm vào) <-> CHECK_IN
+    \node[apnode] (hv) at (0, 1.50) {\texttt{MaHV}/\texttt{TrangThai}};
+    \node[aplbl, above=1pt of hv] {HOI\_VIEN (KL: 70.000)\\{\normalfont\tiny Giả sử lọc 1 HV theo \texttt{@MaHV}}};
 
-    \node[apnode, right=2.1cm of hv, yshift=0.75cm] (ci) {\texttt{MaCheckIn}/\\\texttt{MaHV, MaCN},\dots};
-    \node[aplbl, above=1pt of ci] {CHECK\_IN (KL: 150.000)};
+    \node[apnode] (ci) at (5.4, 1.50) {\texttt{MaCheckIn}/\\\texttt{MaHV, TGRa, KQ}};
+    \node[aplbl, above=1pt of ci] {CHECK\_IN\\(KL: 150.000)};
 
-    \node[apnode, right=2.1cm of hv, yshift=-0.85cm] (dk) {\texttt{MaDK}/\\\texttt{MaHV, MaGoi},\dots};
-    \node[aplbl, below=1pt of dk] {DANG\_KY\_GOI (KL: 75.000)};
+    % Hàng dưới: DANG_KY_GOI <-> GOI_DICH_VU <-> DICH_VU <-> CHI_NHANH_DICH_VU
+    \node[apnode] (dk) at (0, -1.50) {\texttt{MaDK}/\\\texttt{MaHV, MaGoi, TT}};
+    \node[aplbl, below=1pt of dk] {DANG\_KY\_GOI\\(KL: 75.000)};
 
-    \node[apnode, right=2.1cm of dk] (gdv) {\texttt{MaGoi}/\texttt{LoaiGoi}};
-    \node[aplbl, below=1pt of gdv] {GOI\_DICH\_VU (KL: 16)};
+    \node[apnode] (gdv) at (4.0, -1.50) {\texttt{MaGoi}/\\\texttt{LoaiGoi, TenGoi}};
+    \node[aplbl, below=1pt of gdv] {GOI\_DICH\_VU\\(KL: 16)};
 
-    \node[apnode, right=2.1cm of ci] (cn) {\texttt{MaCN}/\texttt{MaDV},\dots};
-    \node[aplbl, above=1pt of cn] {CHI\_NHANH \& CNDV (KL: 12 / 60)};
+    \node[apnode] (dv) at (8.0, -1.50) {\texttt{MaDV}/\\\texttt{LoaiDV}};
+    \node[aplbl, below=1pt of dv] {DICH\_VU\\(KL: 5)};
 
-    \draw[apentry] ([xshift=-0.85cm,yshift=0.45cm]hv.west) -- (hv.west);
-    \draw[apmulti] (hv.east) -- node[apcard, above, sloped] {(-, 2, 15)} (ci.west);
-    \draw[apmulti] (hv.east) -- node[apcard, below, sloped] {(-, 1, 4)} (dk.west);
-    \draw[apedge] (dk.east) -- node[apcard, above] {(-, 1, 1)} (gdv.west);
-    \draw[apedge] (gdv.north) -- node[apcard, right] {(-, 1, 5)} (cn.south);
+    \node[apnode] (cndv) at (12.0, -1.50) {\texttt{MaCN, MaDV}/\\\texttt{NgayBD..KT}};
+    \node[aplbl, below=1pt of cndv] {CHI\_NHANH\_DICH\_VU\\(KL: 60)};
+
+    % Mũi tên đậm điểm vào HOI_VIEN (khớp FROM HOI_VIEN hv)
+    \draw[apentry] ([xshift=-0.85cm,yshift=0.55cm]hv.west) -- (hv.155);
+
+    % HOI_VIEN (1) <-> CHECK_IN (N)
+    \draw[apone] (ci.166) -- (hv.14);
+    \draw[apmany] (hv.-14) -- node[apcard, below=2pt] {(-, 2, 15)} (ci.194);
+
+    % HOI_VIEN (1) <-> DANG_KY_GOI (N)
+    \draw[apone] (dk.102) -- (hv.-102);
+    \draw[apmany] (hv.-78) -- node[apcard, right=2pt] {(-, 1, 4)} (dk.78);
+
+    % DANG_KY_GOI (N) <-> GOI_DICH_VU (1)
+    \draw[apone] (dk.14) -- (gdv.166);
+    \draw[apmany] (gdv.194) -- node[apcard, below=2pt] {(-, 4.700, 8.000)} (dk.-14);
+
+    % GOI_DICH_VU (N) <-> DICH_VU (1)
+    \draw[apone] (gdv.14) -- (dv.166);
+    \draw[apmany] (dv.194) -- node[apcard, below=2pt] {(-, 3, 5)} (gdv.-14);
+
+    % DICH_VU (1) <-> CHI_NHANH_DICH_VU (N)
+    \draw[apone] (cndv.166) -- (dv.14);
+    \draw[apmany] (dv.-14) -- node[apcard, below=2pt] {(-, 12, 12)} (cndv.194);
 \end{tikzpicture}
 \end{center}
 \vspace{2pt}
@@ -94,25 +118,27 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \hline
 \end{tabular}
 \vspace{-1pt}
-\begin{tabularx}{\textwidth}{|C{1.3cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{1.6cm}|C{2.4cm}|C{2.9cm}|>{\centering\arraybackslash}X|}
+\begin{tabularx}{\textwidth}{|C{1.15cm}|>{\raggedright\arraybackslash}m{3.75cm}|C{1.8cm}|C{2.15cm}|C{2.35cm}|>{\centering\arraybackslash}X|}
 \hline
 \multirow{2}{*}{\textbf{Truy xuất}} & \multirow{2}{*}{\textbf{Quan hệ}} & \multirow{2}{*}{\textbf{Loại (I/R/U/D)}} & \multicolumn{3}{c|}{\textbf{Thông số ước lượng số bộ truy xuất (trước tối ưu)}} \\
 \cline{4-6}
  & & & \textbf{Trên truy vấn} & \textbf{Trung bình/h} & \textbf{Cao điểm/h} \\
 \hline
-1 & \texttt{HOI\_VIEN} (PK Seek) & R & 1 & 600 & 1.700 \\
+1 & \texttt{HOI\_VIEN} (PK Seek theo \texttt{@MaHV}) & R & 1 & 600 & 1.700 \\
 \hline
-2 & \texttt{CHI\_NHANH} (PK Seek) & R & 1 & 600 & 1.700 \\
+2 & \texttt{CHECK\_IN} (Heap Scan kiểm tra phiên mở) & R & 150.000 & 90.000.000 & 255.000.000 \\
 \hline
-3 & \texttt{CHECK\_IN} (Heap Scan) & R & 150.000 & 90.000.000 & 255.000.000 \\
+3 & \texttt{DANG\_KY\_GOI} (Clustered Scan) & R & 75.000 & 45.000.000 & 127.500.000 \\
 \hline
-4 & \texttt{DANG\_KY\_GOI} (Clustered Scan) & R & 75.000 & 45.000.000 & 127.500.000 \\
+4 & \texttt{GOI\_DICH\_VU} (PK Seek) & R & 1 & 600 & 1.700 \\
 \hline
-5 & \texttt{GOI\_DICH\_VU}, \texttt{DICH\_VU}, \texttt{CHI\_NHANH\_DICH\_VU} & R & 3 & 1.800 & 5.100 \\
+5 & \texttt{DICH\_VU} (Quét danh mục) & R & 5 & 3.000 & 8.500 \\
 \hline
-6 & \texttt{CHECK\_IN} (Ghi log / Check-out) & I / U & 1 & 600 & 1.700 \\
+6 & \texttt{CHI\_NHANH\_DICH\_VU} (Quét danh mục) & R & 60 & 36.000 & 102.000 \\
 \hline
-\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{225.006} & \textbf{135.003.600} & \textbf{382.510.200} \\
+7 & \texttt{CHECK\_IN} (Ghi lượt vào cổng) & I & 1 & 600 & 1.700 \\
+\hline
+\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{225.068} & \textbf{135.040.800} & \textbf{382.615.600} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -129,30 +155,30 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \scriptsize
 \begin{tabular}{|>{\raggedright\arraybackslash}p{8.7cm}|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}
 \hline
-\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB02 (\texttt{sp\_TraCuuCheckInTrongNgay} / \texttt{sp\_ThongKeTyLeLapDay})}} \\
+\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB02: Tra cứu danh sách Check-in hợp lệ theo chi nhánh và ngày}} \\
 \hline
-\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Tra cứu danh sách lượt check-in hợp lệ trong ngày kèm thông tin hội viên/hạng và thống kê số lượt tập, tỷ lệ lấp đầy theo 4 khung giờ tại 1 chi nhánh hoặc toàn hệ thống 12 chi nhánh.} \\
+\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Tra cứu danh sách lượt check-in hợp lệ trong ngày kèm thông tin hội viên và hạng tại một chi nhánh (làm nền cho báo cáo tỷ lệ lấp đầy theo 4 khung giờ trong tháng/quý).} \\
 \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Tần suất TV:} Trung bình: \textbf{10 lượt/giờ} (50--200 lượt/ngày); \quad Cao điểm: \textbf{25 lượt/giờ} (đầu/cuối ca và 17h00--20h00).} \\
 \hline
 \textbf{Câu lệnh SQL cốt lõi (trước tối ưu):}\vspace{2pt}\newline
 \texttt{SELECT ci.MaCheckIn, ci.ThoiGianVao, ci.ThoiGianRa,}\newline
 \texttt{\ \ hv.HoTen, hh.TenHang, cn.TenCN}\newline
-\texttt{FROM CHECK\_IN ci}\newline
+\texttt{FROM CHI\_NHANH cn}\newline
+\texttt{JOIN CHECK\_IN ci ON cn.MaCN = ci.MaCN}\newline
 \texttt{JOIN HOI\_VIEN hv ON ci.MaHV = hv.MaHV}\newline
 \texttt{JOIN HANG\_HOI\_VIEN hh ON hv.MaHang = hh.MaHang}\newline
-\texttt{JOIN CHI\_NHANH cn ON ci.MaCN = cn.MaCN}\newline
-\texttt{WHERE ci.MaCN = @MaCN}\newline
+\texttt{WHERE cn.MaCN = @MaCN}\newline
 \texttt{\ \ AND ci.KetQuaXacThuc = N'Hợp lệ'}\newline
-\texttt{\ \ AND ci.ThoiGianVao BETWEEN @TuLuc AND @DenLuc}\newline
-\texttt{ORDER BY ci.ThoiGianVao DESC;}\vspace{2pt}\newline
-\textit{(Nhánh lấp đầy dùng \texttt{GROUP BY} khung giờ, \texttt{COUNT(*)} trên \texttt{CHECK\_IN}).}
+\texttt{\ \ AND CAST(ci.ThoiGianVao AS DATE) = @Ngay}\newline
+\texttt{ORDER BY ci.ThoiGianVao DESC;}\vspace{3pt}\newline
+\textit{(Nhánh thống kê lấp đầy lọc \texttt{CHECK\_IN} theo khoảng tháng/quý và \texttt{GROUP BY} 4 khung giờ).}
 &
-\textbf{Điều kiện:} \texttt{ci.MaCN = @MaCN} (hoặc toàn hệ thống), \texttt{ci.KetQuaXacThuc = N'Hợp lệ'}, \texttt{ci.ThoiGianVao} trong khoảng ngày/tháng/quý.\vspace{3pt}\newline
-\textbf{Thuộc tính kết:} \texttt{ci.MaHV = hv.MaHV}; \texttt{hv.MaHang = hh.MaHang}; \texttt{ci.MaCN = cn.MaCN}.\vspace{3pt}\newline
-\textbf{Thuộc tính sắp xếp:} \texttt{ci.ThoiGianVao DESC} (tra cứu) / thứ tự 4 khung giờ.\vspace{3pt}\newline
-\textbf{Thuộc tính gom nhóm:} 4 khung giờ (Sáng, Trưa/Chiều, Cao điểm, Tối).\vspace{3pt}\newline
-\textbf{Các hàm xây dựng:} \texttt{COUNT(*)}, \texttt{AVG()} (hiện diện đồng thời theo 16 mốc giờ).\vspace{3pt}\newline
+\textbf{Điều kiện:} \texttt{cn.MaCN = @MaCN}, \texttt{ci.KetQuaXacThuc = N'Hợp lệ'}, \texttt{CAST(ci.ThoiGianVao AS DATE) = @Ngay} (Non-SARGable).\vspace{3pt}\newline
+\textbf{Thuộc tính kết:} \texttt{cn.MaCN = ci.MaCN}; \texttt{ci.MaHV = hv.MaHV}; \texttt{hv.MaHang = hh.MaHang}.\vspace{3pt}\newline
+\textbf{Thuộc tính sắp xếp:} \texttt{ci.ThoiGianVao DESC}.\vspace{3pt}\newline
+\textbf{Thuộc tính gom nhóm:} Không (nhánh lấp đầy gom theo 4 khung giờ).\vspace{3pt}\newline
+\textbf{Các hàm xây dựng:} \texttt{CAST()} (nhánh lấp đầy dùng \texttt{COUNT(*)}, \texttt{AVG()}).\vspace{3pt}\newline
 \textbf{Thuộc tính cập nhật:} Không (truy vấn chỉ đọc). \\
 \hline
 \multicolumn{2}{|c|}{%
@@ -160,23 +186,33 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \vspace{4pt}
 \textbf{Đồ thị con đường truy xuất dữ liệu (KB02):}
 \begin{center}
-\begin{tikzpicture}[scale=0.80, transform shape, node distance=1.0cm and 1.3cm]
-    \node[apnode] (cn) {\texttt{MaCN}/\texttt{TenCN}};
-    \node[aplbl, above=1pt of cn] {CHI\_NHANH (KL: 12)};
+\begin{tikzpicture}[scale=0.74, transform shape]
+    \node[apnode] (cn) at (0, 0) {\texttt{MaCN}/\texttt{TenCN}};
+    \node[aplbl, above=1pt of cn] {CHI\_NHANH (KL: 12)\\{\normalfont\tiny Giả sử lọc 1 CN / 12 CN}};
 
-    \node[apnode, right=2.15cm of cn] (ci) {\texttt{MaCheckIn}/\\\texttt{MaCN, ThoiGianVao}};
-    \node[aplbl, above=1pt of ci] {CHECK\_IN (KL: 150.000)};
+    \node[apnode] (ci) at (4.6, 0) {\texttt{MaCheckIn}/\\\texttt{MaCN, ThoiGianVao}};
+    \node[aplbl, above=1pt of ci] {CHECK\_IN\\(KL: 150.000)};
 
-    \node[apnode, right=1.35cm of ci] (hv) {\texttt{MaHV}/\texttt{MaHang}};
-    \node[aplbl, above=1pt of hv] {HOI\_VIEN (KL: 70.000)};
+    \node[apnode] (hv) at (9.0, 0) {\texttt{MaHV}/\texttt{MaHang}};
+    \node[aplbl, above=1pt of hv] {HOI\_VIEN\\(KL: 70.000)};
 
-    \node[apnode, right=1.25cm of hv] (hh) {\texttt{MaHang}/\texttt{TenHang}};
-    \node[aplbl, above=1pt of hh] {HANG\_HOI\_VIEN (KL: 3)};
+    \node[apnode] (hh) at (13.4, 0) {\texttt{MaHang}/\texttt{TenHang}};
+    \node[aplbl, above=1pt of hh] {HANG\_HOI\_VIEN\\(KL: 3)};
 
-    \draw[apentry] ([xshift=-0.75cm,yshift=0.4cm]cn.west) -- (cn.west);
-    \draw[apmulti] (cn.east) -- node[apcard, above, yshift=2pt] {(-, 12.500, 15.000)} (ci.west);
-    \draw[apedge] (ci.east) -- node[apcard, above, yshift=2pt] {(-, 1, 1)} (hv.west);
-    \draw[apedge] (hv.east) -- node[apcard, above, yshift=2pt] {(-, 1, 1)} (hh.west);
+    % Mũi tên đậm điểm vào CHI_NHANH (khớp FROM CHI_NHANH cn)
+    \draw[apentry] ([xshift=-0.8cm,yshift=0.55cm]cn.west) -- (cn.155);
+
+    % CHI_NHANH (1) <-> CHECK_IN (N)
+    \draw[apone] (ci.166) -- (cn.14);
+    \draw[apmany] (cn.-14) -- node[apcard, below=2pt] {(-, 12.500, 15.000)} (ci.194);
+
+    % CHECK_IN (N) <-> HOI_VIEN (1)
+    \draw[apone] (ci.14) -- (hv.166);
+    \draw[apmany] (hv.194) -- node[apcard, below=2pt] {(-, 2, 15)} (ci.-14);
+
+    % HOI_VIEN (N) <-> HANG_HOI_VIEN (1)
+    \draw[apone] (hv.14) -- (hh.166);
+    \draw[apmany] (hh.194) -- node[apcard, below=2pt] {(-, 23.333, 49.000)} (hv.-14);
 \end{tikzpicture}
 \end{center}
 \vspace{2pt}
@@ -184,21 +220,21 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \hline
 \end{tabular}
 \vspace{-1pt}
-\begin{tabularx}{\textwidth}{|C{1.3cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{1.6cm}|C{2.4cm}|C{2.9cm}|>{\centering\arraybackslash}X|}
+\begin{tabularx}{\textwidth}{|C{1.15cm}|>{\raggedright\arraybackslash}m{3.75cm}|C{1.8cm}|C{2.15cm}|C{2.35cm}|>{\centering\arraybackslash}X|}
 \hline
 \multirow{2}{*}{\textbf{Truy xuất}} & \multirow{2}{*}{\textbf{Quan hệ}} & \multirow{2}{*}{\textbf{Loại (I/R/U/D)}} & \multicolumn{3}{c|}{\textbf{Thông số ước lượng số bộ truy xuất (trước tối ưu)}} \\
 \cline{4-6}
  & & & \textbf{Trên truy vấn} & \textbf{Trung bình/h} & \textbf{Cao điểm/h} \\
 \hline
-1 & \texttt{CHI\_NHANH} & R & 12 & 120 & 300 \\
+1 & \texttt{CHI\_NHANH} (PK Seek theo \texttt{@MaCN}) & R & 1 & 10 & 25 \\
 \hline
-2 & \texttt{CHECK\_IN} (Heap Scan toàn bảng) & R & 150.000 & 1.500.000 & 3.750.000 \\
+2 & \texttt{CHECK\_IN} (Heap Scan do \texttt{CAST}) & R & 150.000 & 1.500.000 & 3.750.000 \\
 \hline
-3 & \texttt{HOI\_VIEN} (nối $\sim$50 lượt/ngày) & R & 50 & 500 & 1.250 \\
+3 & \texttt{HOI\_VIEN} (PK Seek $\sim$50 lượt/ngày) & R & 50 & 500 & 1.250 \\
 \hline
-4 & \texttt{HANG\_HOI\_VIEN} & R & 3 & 30 & 75 \\
+4 & \texttt{HANG\_HOI\_VIEN} (PK Seek) & R & 3 & 30 & 75 \\
 \hline
-\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{150.065} & \textbf{1.500.650} & \textbf{3.751.625} \\
+\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{150.054} & \textbf{1.500.540} & \textbf{3.751.350} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -215,64 +251,72 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \scriptsize
 \begin{tabular}{|>{\raggedright\arraybackslash}p{8.7cm}|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}
 \hline
-\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB03 (\texttt{sp\_DatLichPT}, \texttt{fn\_LayChiNhanhHLV})}} \\
+\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB03: Kiểm tra điều kiện gói PT, chi nhánh HLV và trùng khung giờ}} \\
 \hline
-\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Kiểm tra hiệu lực gói PT, số buổi đang đặt, chi nhánh công tác của HLV tại ngày hẹn, kiểm tra không chồng lấn lịch HLV (\texttt{RBTV07}) và hội viên (\texttt{RBTV08}) dưới khóa đồng thời, rồi ghi nhận lịch hẹn mới.} \\
+\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Kiểm tra hiệu lực gói PT, số buổi đang đặt (\texttt{RBTV76}), chi nhánh công tác của HLV tại ngày hẹn (\texttt{RBTV77}) và bảo đảm không chồng lấn lịch HLV (\texttt{RBTV07}) hoặc hội viên (\texttt{RBTV08}) trước khi ghi nhận lịch hẹn mới.} \\
 \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Tần suất TV:} Trung bình: \textbf{15 lượt/giờ} (100--300 yêu cầu/ngày); \quad Cao điểm: \textbf{45 lượt/giờ} (18h00--21h00 và cuối tuần).} \\
 \hline
 \textbf{Câu lệnh SQL cốt lõi (trước tối ưu):}\vspace{2pt}\newline
-\texttt{SELECT COUNT(*)}\newline
-\texttt{FROM LICH\_HEN\_PT}\newline
-\texttt{WHERE MaDK = @MaDK}\newline
-\texttt{\ \ AND TrangThai = N'Đã đặt';}\vspace{3pt}\newline
-\texttt{IF EXISTS (}\newline
-\texttt{\ \ SELECT 1}\newline
-\texttt{\ \ FROM LICH\_HEN\_PT}\newline
-\texttt{\ \ WHERE MaNV = @MaNV}\newline
-\texttt{\ \ \ \ AND TrangThai <> N'Hủy'}\newline
-\texttt{\ \ \ \ AND ThoiGianBatDau < @ThoiGianKetThuc}\newline
-\texttt{\ \ \ \ AND ThoiGianKetThuc > @ThoiGianBatDau)}\newline
-\texttt{\ \ RAISERROR(N'Lỗi trùng lịch HLV', 16, 1);}\vspace{3pt}\newline
-\texttt{IF EXISTS (}\newline
-\texttt{\ \ SELECT 1}\newline
-\texttt{\ \ FROM LICH\_HEN\_PT}\newline
-\texttt{\ \ WHERE MaHV = @MaHV}\newline
-\texttt{\ \ \ \ AND TrangThai <> N'Hủy'}\newline
-\texttt{\ \ \ \ AND ThoiGianBatDau < @ThoiGianKetThuc}\newline
-\texttt{\ \ \ \ AND ThoiGianKetThuc > @ThoiGianBatDau)}\newline
-\texttt{\ \ RAISERROR(N'Lỗi trùng lịch HV', 16, 1);}\vspace{3pt}\newline
-\texttt{INSERT INTO LICH\_HEN\_PT(...) VALUES(...);}
+\texttt{SELECT dk.MaDK, nv.MaNV, lsct.MaCN,}\newline
+\texttt{\ \ (SELECT COUNT(*) FROM LICH\_HEN\_PT lh0}\newline
+\texttt{\ \ \ WHERE lh0.MaDK = dk.MaDK}\newline
+\texttt{\ \ \ \ AND lh0.TrangThai = N'Đã đặt') AS SoBuoiDangDat}\newline
+\texttt{FROM DANG\_KY\_GOI dk}\newline
+\texttt{JOIN NHAN\_VIEN nv ON nv.MaNV = @MaNV}\newline
+\texttt{JOIN LICH\_SU\_CONG\_TAC lsct ON lsct.MaNV = nv.MaNV}\newline
+\texttt{\ \ AND @NgayHen >= lsct.NgayBatDau}\newline
+\texttt{\ \ AND (lsct.NgayKetThuc IS NULL}\newline
+\texttt{\ \ \ \ OR @NgayHen <= lsct.NgayKetThuc)}\newline
+\texttt{WHERE dk.MaDK = @MaDK}\newline
+\texttt{\ \ AND dk.TrangThai = N'Đang hiệu lực'}\newline
+\texttt{\ \ AND NOT EXISTS (}\newline
+\texttt{\ \ \ \ SELECT 1 FROM LICH\_HEN\_PT lh}\newline
+\texttt{\ \ \ \ WHERE (lh.MaNV = nv.MaNV OR lh.MaHV = dk.MaHV)}\newline
+\texttt{\ \ \ \ \ \ AND lh.TrangThai <> N'Hủy'}\newline
+\texttt{\ \ \ \ \ \ AND lh.ThoiGianBatDau < @ThoiGianKetThuc}\newline
+\texttt{\ \ \ \ \ \ AND lh.ThoiGianKetThuc > @ThoiGianBatDau);}\vspace{3pt}\newline
+\textit{(Nếu hợp lệ và đủ số buổi, hệ thống ghi nhận 1 dòng \texttt{INSERT} vào \texttt{LICH\_HEN\_PT}).}
 &
-\textbf{Điều kiện:} \texttt{MaDK = @MaDK}, \texttt{MaNV = @MaNV}, \texttt{MaHV = @MaHV}, \texttt{TrangThai <> N'Hủy'}, giao nhau khung giờ \texttt{ThoiGianBatDau < @KetThuc AND ThoiGianKetThuc > @BatDau}.\vspace{3pt}\newline
-\textbf{Thuộc tính kết:} \texttt{dk.MaGoi = g.MaGoi}; \texttt{lsct.MaNV = nv.MaNV}; \texttt{cndv.MaCN = cn.MaCN}.\vspace{3pt}\newline
+\textbf{Điều kiện:} \texttt{dk.MaDK = @MaDK}, \texttt{dk.TrangThai = N'Đang hiệu lực'}, \texttt{nv.MaNV = @MaNV}, \texttt{@NgayHen} thuộc \texttt{[NgayBatDau, NgayKetThuc]}, \texttt{lh.TrangThai <> N'Hủy'}, giao khung giờ \texttt{ThoiGianBatDau < @KetThuc AND ThoiGianKetThuc > @BatDau}.\vspace{3pt}\newline
+\textbf{Thuộc tính kết:} \texttt{lsct.MaNV = nv.MaNV}; \texttt{lh0.MaDK = dk.MaDK}; \texttt{lh.MaNV = nv.MaNV}; \texttt{lh.MaHV = dk.MaHV}.\vspace{3pt}\newline
 \textbf{Thuộc tính sắp xếp:} Không.\vspace{3pt}\newline
 \textbf{Thuộc tính gom nhóm:} Không.\vspace{3pt}\newline
-\textbf{Các hàm xây dựng:} \texttt{COUNT(*)} (đếm lịch đang đặt của gói), \texttt{EXISTS}.\vspace{3pt}\newline
-\textbf{Thuộc tính cập nhật:} \texttt{INSERT LICH\_HEN\_PT}. \\
+\textbf{Các hàm xây dựng:} \texttt{COUNT(*)}, \texttt{NOT EXISTS}.\vspace{3pt}\newline
+\textbf{Thuộc tính cập nhật:} \texttt{INSERT LICH\_HEN\_PT} (sau pha kiểm tra). \\
 \hline
 \multicolumn{2}{|c|}{%
 \begin{minipage}{0.96\textwidth}
 \vspace{4pt}
 \textbf{Đồ thị con đường truy xuất dữ liệu (KB03):}
 \begin{center}
-\begin{tikzpicture}[node distance=1.0cm and 1.8cm]
-    \node[apnode] (dk) {\texttt{MaDK}/\texttt{MaHV, MaGoi}};
-    \node[aplbl, above=1pt of dk] {DANG\_KY\_GOI (KL: 75.000)};
+\begin{tikzpicture}[scale=0.74, transform shape]
+    \node[apnode] (dk) at (0, 0) {\texttt{MaDK}/\\\texttt{MaHV, MaGoi}};
+    \node[aplbl, above=1pt of dk] {DANG\_KY\_GOI (KL: 75.000)\\{\normalfont\tiny Giả sử lọc 1 gói PT (\texttt{@MaDK})}};
 
-    \node[apnode, right=2.0cm of dk] (lh) {\texttt{MaLich}/\\\texttt{MaNV, MaHV, MaDK}};
-    \node[aplbl, above=1pt of lh] {LICH\_HEN\_PT (KL: 75.000)};
+    \node[apnode] (lh) at (4.5, 0) {\texttt{MaLich}/\\\texttt{MaNV, MaHV, MaDK}};
+    \node[aplbl, above=1pt of lh] {LICH\_HEN\_PT\\(KL: 75.000)};
 
-    \node[apnode, right=2.0cm of lh, yshift=0.95cm] (nv) {\texttt{MaNV}/\texttt{ChucVu}};
-    \node[aplbl, above=1pt of nv] {NHAN\_VIEN (KL: 240)};
+    \node[apnode] (nv) at (9.0, 0) {\texttt{MaNV}/\texttt{ChucVu}};
+    \node[aplbl, above=1pt of nv] {NHAN\_VIEN\\(KL: 240)};
 
-    \node[apnode, right=2.0cm of lh, yshift=-1.05cm] (lsct) {\texttt{MaLSCT}/\\\texttt{MaNV, NgayBD..KT}};
-    \node[aplbl, below=1pt of lsct] {LICH\_SU\_CONG\_TAC (KL: 360)};
+    \node[apnode] (lsct) at (13.4, 0) {\texttt{MaLSCT}/\\\texttt{MaNV, NgayBD..KT}};
+    \node[aplbl, above=1pt of lsct] {LICH\_SU\_CONG\_TAC\\(KL: 360)};
 
-    \draw[apentry] ([xshift=-0.75cm,yshift=0.4cm]dk.west) -- (dk.west);
-    \draw[apmulti] (dk.east) -- node[apcard, above] {(-, 1, 20)} (lh.west);
-    \draw[apedge] (lh.east) -- node[apcard, above, sloped] {(-, 625, 900)} (nv.west);
-    \draw[apmulti] (nv.south) -- node[apcard, right=2pt] {(-, 1, 3)} (lsct.north);
+    % Mũi tên đậm điểm vào DANG_KY_GOI (khớp FROM DANG_KY_GOI dk)
+    \draw[apentry] ([xshift=-0.8cm,yshift=0.55cm]dk.west) -- (dk.155);
+
+    % DANG_KY_GOI (1) <-> LICH_HEN_PT (N)
+    \draw[apone] (lh.166) -- (dk.14);
+    \draw[apmany] (dk.-14) -- node[apcard, below=2pt] {(-, 2, 20)} (lh.194);
+
+    % LICH_HEN_PT (N) <-> NHAN_VIEN (1)
+    \draw[apone] (lh.14) -- (nv.166);
+    \draw[apmany] (nv.194) -- node[apcard, below=2pt] {(-, 625, 900)} (lh.-14);
+
+    % NHAN_VIEN (1) <-> LICH_SU_CONG_TAC (N)
+    \draw[apone] (lsct.166) -- (nv.14);
+    \draw[apmany] (nv.-14) -- node[apcard, below=2pt] {(-, 1.5, 3)} (lsct.194);
 \end{tikzpicture}
 \end{center}
 \vspace{2pt}
@@ -280,23 +324,23 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \hline
 \end{tabular}
 \vspace{-1pt}
-\begin{tabularx}{\textwidth}{|C{1.3cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{1.6cm}|C{2.4cm}|C{2.9cm}|>{\centering\arraybackslash}X|}
+\begin{tabularx}{\textwidth}{|C{1.15cm}|>{\raggedright\arraybackslash}m{3.75cm}|C{1.8cm}|C{2.15cm}|C{2.35cm}|>{\centering\arraybackslash}X|}
 \hline
 \multirow{2}{*}{\textbf{Truy xuất}} & \multirow{2}{*}{\textbf{Quan hệ}} & \multirow{2}{*}{\textbf{Loại (I/R/U/D)}} & \multicolumn{3}{c|}{\textbf{Thông số ước lượng số bộ truy xuất (trước tối ưu)}} \\
 \cline{4-6}
  & & & \textbf{Trên truy vấn} & \textbf{Trung bình/h} & \textbf{Cao điểm/h} \\
 \hline
-1 & \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{GOI\_DICH\_VU} & R & 3 & 45 & 135 \\
+1 & \texttt{DANG\_KY\_GOI} (PK Seek theo \texttt{@MaDK}) & R & 1 & 15 & 45 \\
 \hline
-2 & \texttt{NHAN\_VIEN}, \texttt{CHI\_NHANH}, \texttt{CHI\_NHANH\_DICH\_VU}, \texttt{DICH\_VU} & R & 4 & 60 & 180 \\
+2 & \texttt{NHAN\_VIEN} (PK Seek theo \texttt{@MaNV}) & R & 1 & 15 & 45 \\
 \hline
 3 & \texttt{LICH\_SU\_CONG\_TAC} (Clustered Scan) & R & 360 & 5.400 & 16.200 \\
 \hline
 4 & \texttt{LICH\_HEN\_PT} (3 lượt Clustered Scan) & R & 225.000 & 3.375.000 & 10.125.000 \\
 \hline
-5 & \texttt{LICH\_HEN\_PT} (Ghi lịch mới) & I & 1 & 15 & 45 \\
+5 & \texttt{LICH\_HEN\_PT} (Ghi lịch hẹn mới) & I & 1 & 15 & 45 \\
 \hline
-\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{225.368} & \textbf{3.380.520} & \textbf{10.141.560} \\
+\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{225.363} & \textbf{3.380.445} & \textbf{10.141.335} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -307,15 +351,15 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 % ============================================================================
 % MẪU 4 - KB04
 % ============================================================================
-\noindent\textbf{Mẫu 4 -- KB04: Hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng theo lịch sử (R/W)}
+\noindent\textbf{Mẫu 4 -- KB04: Tính lương hoa hồng PT theo chi nhánh công tác lịch sử (R/W)}
 
 \begin{center}
 \scriptsize
 \begin{tabular}{|>{\raggedright\arraybackslash}p{8.7cm}|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}
 \hline
-\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB04 (\texttt{sp\_TinhLuongHoaHongPT}, \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu})}} \\
+\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB04: Tổng hợp buổi dạy và tính hoa hồng PT theo lịch sử công tác}} \\
 \hline
-\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Tổng hợp số buổi dạy đã hoàn thành, doanh thu và tiền hoa hồng của HLV trong tháng/năm, phân bổ chính xác về chi nhánh và mức lương cơ bản tại thời điểm dạy theo \texttt{LICH\_SU\_CONG\_TAC} (kèm luồng ghi hoàn thành buổi PT trừ buổi tự động).} \\
+\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Tổng hợp số buổi dạy đã hoàn thành, doanh thu và hoa hồng của HLV trong tháng/năm, phân bổ chính xác về chi nhánh và mức lương cơ bản tại thời điểm dạy theo \texttt{LICH\_SU\_CONG\_TAC}.} \\
 \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Tần suất TV:} Trung bình: \textbf{15 lượt/giờ} (100--300 hoàn thành/ngày); \quad Cao điểm: \textbf{40 lượt/giờ} (cuối ca tối \& kỳ chốt lương cuối tháng).} \\
 \hline
@@ -334,41 +378,57 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \texttt{WHERE lh.TrangThai = N'Đã hoàn thành'}\newline
 \texttt{\ \ AND CAST(lh.ThoiGianBatDau AS DATE) BETWEEN @Tu AND @Den}\newline
 \texttt{GROUP BY lsct.MaCN, cn.TenCN, lh.MaNV, lsct.LuongCoBan}\newline
-\texttt{ORDER BY lsct.MaCN, lh.MaNV;}
+\texttt{ORDER BY lsct.MaCN, lh.MaNV;}\vspace{3pt}\newline
+\textit{(Luồng ghi đi kèm của KB04: hoàn thành buổi PT trừ buổi trên \texttt{DANG\_KY\_GOI} và điều chuyển nhân sự trên \texttt{LICH\_SU\_CONG\_TAC}, \texttt{NHAN\_VIEN}).}
 &
-\textbf{Điều kiện:} \texttt{lh.TrangThai = N'Đã hoàn thành'}, \texttt{lh.ThoiGianBatDau} trong tháng/năm, \texttt{lh.MaNV = @MaNV} (tùy chọn), dải ngày công tác \texttt{[NgayBatDau, NgayKetThuc]}.\vspace{3pt}\newline
+\textbf{Điều kiện:} \texttt{lh.TrangThai = N'Đã hoàn thành'}, \texttt{CAST(lh.ThoiGianBatDau AS DATE) BETWEEN @Tu AND @Den} (Non-SARGable), dải ngày công tác \texttt{[NgayBatDau, NgayKetThuc]}.\vspace{3pt}\newline
 \textbf{Thuộc tính kết:} \texttt{lh.MaNV = lsct.MaNV} (Temporal Range Join); \texttt{lh.MaDK = dk.MaDK}; \texttt{dk.MaGoi = gdv.MaGoi}; \texttt{lsct.MaCN = cn.MaCN}.\vspace{3pt}\newline
 \textbf{Thuộc tính sắp xếp:} \texttt{lsct.MaCN, lh.MaNV}.\vspace{3pt}\newline
 \textbf{Thuộc tính gom nhóm:} \texttt{lsct.MaCN, cn.TenCN, lh.MaNV, lsct.LuongCoBan}.\vspace{3pt}\newline
-\textbf{Các hàm xây dựng:} \texttt{COUNT()}, \texttt{SUM()}.\vspace{3pt}\newline
-\textbf{Thuộc tính cập nhật:} \texttt{INSERT LICH\_SU\_SU\_DUNG\_PT}; \texttt{UPDATE LICH\_HEN\_PT, DANG\_KY\_GOI}; \texttt{INSERT/UPDATE LICH\_SU\_CONG\_TAC, NHAN\_VIEN}. \\
+\textbf{Các hàm xây dựng:} \texttt{COUNT()}, \texttt{SUM()}, \texttt{CAST()}, \texttt{NULLIF()}.\vspace{3pt}\newline
+\textbf{Thuộc tính cập nhật:} \texttt{UPDATE LICH\_HEN\_PT, DANG\_KY\_GOI} (hoàn thành buổi PT); \texttt{INSERT LICH\_SU\_CONG\_TAC} (điều chuyển nhân sự). \\
 \hline
 \multicolumn{2}{|c|}{%
 \begin{minipage}{0.96\textwidth}
 \vspace{4pt}
 \textbf{Đồ thị con đường truy xuất dữ liệu (KB04):}
 \begin{center}
-\begin{tikzpicture}[node distance=1.0cm and 1.8cm]
-    \node[apnode] (lh) {\texttt{MaLich}/\\\texttt{MaNV, MaDK, TG}};
-    \node[aplbl, above=1pt of lh] {LICH\_HEN\_PT (KL: 75.000)};
+\begin{tikzpicture}[scale=0.78, transform shape]
+    % Hàng trên: LICH_HEN_PT <-> LICH_SU_CONG_TAC <-> CHI_NHANH (thẳng ngang 100%)
+    \node[apnode] (lh) at (0, 1.45) {\texttt{MaLich}/\\\texttt{MaNV, MaDK, TG}};
+    \node[aplbl, above=1pt of lh] {LICH\_HEN\_PT (KL: 75.000)\\{\normalfont\tiny Giả sử 1 HLV / 1 tháng ($\sim$155 buổi)}};
 
-    \node[apnode, right=2.0cm of lh, yshift=0.65cm] (lsct) {\texttt{MaLSCT}/\\\texttt{MaNV, MaCN, Ngay}};
+    \node[apnode] (lsct) at (5.2, 1.45) {\texttt{MaLSCT}/\\\texttt{MaNV, MaCN, Ngay}};
     \node[aplbl, above=1pt of lsct] {LICH\_SU\_CONG\_TAC (KL: 360)};
 
-    \node[apnode, right=2.0cm of lh, yshift=-0.8cm] (dk) {\texttt{MaDK}/\texttt{MaGoi}};
-    \node[aplbl, below=1pt of dk] {DANG\_KY\_GOI (KL: 75.000)};
-
-    \node[apnode, right=1.8cm of lsct] (cn) {\texttt{MaCN}/\texttt{TenCN}};
+    \node[apnode] (cn) at (10.2, 1.45) {\texttt{MaCN}/\texttt{TenCN}};
     \node[aplbl, above=1pt of cn] {CHI\_NHANH (KL: 12)};
 
-    \node[apnode, right=1.8cm of dk] (gdv) {\texttt{MaGoi}/\texttt{GiaTien, SoBuoi}};
+    % Hàng dưới: DANG_KY_GOI (dọc thẳng dưới LICH_HEN_PT) <-> GOI_DICH_VU (ngang thẳng 100%)
+    \node[apnode] (dk) at (0, -1.45) {\texttt{MaDK}/\texttt{MaGoi}};
+    \node[aplbl, below=1pt of dk] {DANG\_KY\_GOI (KL: 75.000)};
+
+    \node[apnode] (gdv) at (5.2, -1.45) {\texttt{MaGoi}/\\\texttt{GiaTien, SoBuoi}};
     \node[aplbl, below=1pt of gdv] {GOI\_DICH\_VU (KL: 16)};
 
-    \draw[apentry] ([xshift=-0.75cm,yshift=0.4cm]lh.west) -- (lh.west);
-    \draw[apedge] (lh.east) -- node[apcard, above, sloped] {(-, 1, 1)} (lsct.west);
-    \draw[apedge] (lh.east) -- node[apcard, below, sloped] {(-, 1, 1)} (dk.west);
-    \draw[apedge] (lsct.east) -- node[apcard, above] {(-, 1, 1)} (cn.west);
-    \draw[apedge] (dk.east) -- node[apcard, above] {(-, 1, 1)} (gdv.west);
+    % Mũi tên đậm điểm vào LICH_HEN_PT (khớp FROM LICH_HEN_PT lh)
+    \draw[apentry] ([xshift=-0.8cm,yshift=0.55cm]lh.west) -- (lh.155);
+
+    % LICH_HEN_PT (N) <-> LICH_SU_CONG_TAC (1 đợt công tác tại thời điểm dạy)
+    \draw[apone] (lh.14) -- (lsct.166);
+    \draw[apmany] (lsct.194) -- node[apcard, below=2pt] {(-, 208, 625)} (lh.-14);
+
+    % LICH_SU_CONG_TAC (N) <-> CHI_NHANH (1)
+    \draw[apone] (lsct.14) -- (cn.166);
+    \draw[apmany] (cn.194) -- node[apcard, below=2pt] {(-, 30, 40)} (lsct.-14);
+
+    % LICH_HEN_PT (N) <-> DANG_KY_GOI (1)
+    \draw[apone] (lh.-102) -- (dk.102);
+    \draw[apmany] (dk.78) -- node[apcard, right=2pt] {(-, 2, 20)} (lh.-78);
+
+    % DANG_KY_GOI (N) <-> GOI_DICH_VU (1)
+    \draw[apone] (dk.14) -- (gdv.166);
+    \draw[apmany] (gdv.194) -- node[apcard, below=2pt] {(-, 4.700, 8.000)} (dk.-14);
 \end{tikzpicture}
 \end{center}
 \vspace{2pt}
@@ -376,7 +436,7 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \hline
 \end{tabular}
 \vspace{-1pt}
-\begin{tabularx}{\textwidth}{|C{1.3cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{1.6cm}|C{2.4cm}|C{2.9cm}|>{\centering\arraybackslash}X|}
+\begin{tabularx}{\textwidth}{|C{1.15cm}|>{\raggedright\arraybackslash}m{3.75cm}|C{1.8cm}|C{2.15cm}|C{2.35cm}|>{\centering\arraybackslash}X|}
 \hline
 \multirow{2}{*}{\textbf{Truy xuất}} & \multirow{2}{*}{\textbf{Quan hệ}} & \multirow{2}{*}{\textbf{Loại (I/R/U/D)}} & \multicolumn{3}{c|}{\textbf{Thông số ước lượng số bộ truy xuất (trước tối ưu)}} \\
 \cline{4-6}
@@ -386,13 +446,19 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \hline
 2 & \texttt{LICH\_SU\_CONG\_TAC} (Range Join) & R & 360 & 5.400 & 14.400 \\
 \hline
-3 & \texttt{DANG\_KY\_GOI} (Seek cho $\sim$155 buổi/HLV) & R & 155 & 2.325 & 6.200 \\
+3 & \texttt{DANG\_KY\_GOI} (PK Seek $\sim$155 buổi/HLV) & R & 155 & 2.325 & 6.200 \\
 \hline
-4 & \texttt{GOI\_DICH\_VU}, \texttt{CHI\_NHANH}, \texttt{NHAN\_VIEN} & R & 18 & 270 & 720 \\
+4 & \texttt{GOI\_DICH\_VU} (PK Seek) & R & 16 & 240 & 640 \\
 \hline
-5 & Ghi hoàn thành PT / Điều chuyển (SP+Trigger) & I / U & 3 & 45 & 120 \\
+5 & \texttt{CHI\_NHANH} (PK Seek) & R & 12 & 180 & 480 \\
 \hline
-\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{75.536} & \textbf{1.133.040} & \textbf{3.021.440} \\
+6 & \texttt{LICH\_HEN\_PT} (Đổi trạng thái hoàn thành) & U & 1 & 15 & 40 \\
+\hline
+7 & \texttt{DANG\_KY\_GOI} (Trừ số buổi còn lại) & U & 1 & 15 & 40 \\
+\hline
+8 & \texttt{LICH\_SU\_CONG\_TAC} (Ghi đợt điều chuyển mới) & I & 1 & 15 & 40 \\
+\hline
+\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{75.546} & \textbf{1.133.190} & \textbf{3.021.840} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -403,97 +469,125 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 % ============================================================================
 % MẪU 5 - KB05
 % ============================================================================
-\noindent\textbf{Mẫu 5 -- KB05: Thanh toán tích điểm/xét hạng Loyalty và Báo cáo doanh thu (R/W)}
+\noindent\textbf{Mẫu 5 -- KB05: Thanh toán, Xét hạng Loyalty 12 tháng và Báo cáo doanh thu (R/W)}
 
 \begin{center}
 \scriptsize
 \begin{tabular}{|>{\raggedright\arraybackslash}p{8.7cm}|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}
 \hline
-\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB05 (\texttt{sp\_ThanhToanHoaDon}, \texttt{trg\_CapNhatThanhToan\_Va\_Loyalty}, \texttt{sp\_BaoCaoDoanhThu})}} \\
+\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB05: Kiểm tra thanh toán hóa đơn và tính tổng chi tiêu xét hạng 12 tháng}} \\
 \hline
-\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Ghi nhận thanh toán hóa đơn, kiểm tra đủ tiền, chốt hóa đơn, kích hoạt gói, tính điểm \& xét hạng Loyalty (so sánh cách cũ quét lại 12 tháng hóa đơn $O(N)$ với cách mới cộng dồn $O(1)$) và báo cáo doanh thu theo chi nhánh/kỳ.} \\
+\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Kiểm tra tổng tiền đã thanh toán của hóa đơn (\texttt{THANH\_TOAN}), xác nhận hóa đơn có chi tiết và tổng hợp chi tiêu 12 tháng gần nhất trên \texttt{HOA\_DON} để xét nâng hạng Loyalty cho hội viên trước khi chốt thanh toán.} \\
 \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Tần suất TV:} Trung bình: \textbf{40 lượt/giờ} (300--800 HĐ/ngày + báo cáo); \quad Cao điểm: \textbf{120 lượt/giờ} (17h00--21h00 \& chốt doanh thu cuối kỳ).} \\
 \hline
-\textbf{Câu lệnh SQL cốt lõi (cách cũ trước tối ưu):}\vspace{2pt}\newline
-\texttt{-- 1. Kiểm tra tổng đã thanh toán của HĐ}\newline
-\texttt{SELECT SUM(SoTien)}\newline
-\texttt{FROM THANH\_TOAN}\newline
-\texttt{WHERE MaHD = @MaHD}\newline
-\texttt{\ \ AND TrangThaiTT = N'Thành công';}\vspace{3pt}\newline
-\texttt{-- 2. Cách cũ O(N): quét 12 tháng HOA\_DON xét hạng}\newline
-\texttt{SELECT SUM(ThanhTien)}\newline
-\texttt{FROM HOA\_DON}\newline
-\texttt{WHERE MaHV = @MaHV}\newline
-\texttt{\ \ AND TrangThai = N'Đã thanh toán'}\newline
-\texttt{\ \ AND NgayLap >= DATEADD(MONTH, -12, SYSDATETIME());}\vspace{3pt}\newline
-\texttt{-- 3. Báo cáo doanh thu theo chi nhánh \& kỳ}\newline
-\texttt{SELECT MaCN, COUNT(*), SUM(ThanhTien), SUM(GiamGia)}\newline
-\texttt{FROM HOA\_DON}\newline
-\texttt{WHERE TrangThai = N'Đã thanh toán'}\newline
-\texttt{\ \ AND NgayLap >= @TuNgay}\newline
-\texttt{\ \ AND NgayLap < @DenNgay}\newline
-\texttt{GROUP BY MaCN, YEAR(NgayLap), MONTH(NgayLap);}
+\textbf{Câu lệnh SQL cốt lõi (trước tối ưu):}\vspace{2pt}\newline
+\texttt{SELECT hd.MaHD, hv.MaHV, hd.ThanhTien,}\newline
+\texttt{\ \ (SELECT SUM(tt.SoTien) FROM THANH\_TOAN tt}\newline
+\texttt{\ \ \ WHERE tt.MaHD = hd.MaHD}\newline
+\texttt{\ \ \ \ AND tt.TrangThaiTT = N'Thành công') AS TongDaTT,}\newline
+\texttt{\ \ (SELECT SUM(hd2.ThanhTien) FROM HOA\_DON hd2}\newline
+\texttt{\ \ \ WHERE hd2.MaHV = hv.MaHV}\newline
+\texttt{\ \ \ \ AND hd2.TrangThai = N'Đã thanh toán'}\newline
+\texttt{\ \ \ \ AND hd2.NgayLap >= DATEADD(MONTH,-12,SYSDATETIME()))}\newline
+\texttt{\ \ \ \ AS ChiTieu12Thang}\newline
+\texttt{FROM HOA\_DON hd}\newline
+\texttt{JOIN HOI\_VIEN hv ON hd.MaHV = hv.MaHV}\newline
+\texttt{WHERE hd.MaHD = @MaHD}\newline
+\texttt{\ \ AND EXISTS (SELECT 1 FROM CHI\_TIET\_HOA\_DON ct}\newline
+\texttt{\ \ \ \ WHERE ct.MaHD = hd.MaHD);}\vspace{3pt}\newline
+\textit{(Khi đủ tiền, hệ thống chốt \texttt{HOA\_DON}, ghi \texttt{LICH\_SU\_DIEM}/\texttt{HANG}; nhánh báo cáo lọc \texttt{HOA\_DON} theo \texttt{MaCN} và quý/năm).}
 &
-\textbf{Điều kiện:} \texttt{tt.MaHD = @MaHD}, \texttt{tt.TrangThaiTT = N'Thành công'}, \texttt{hd.TrangThai = N'Đã thanh toán'}, \texttt{hd.NgayLap} trong khoảng kỳ báo cáo, \texttt{hd.MaCN = @MaCN}.\vspace{3pt}\newline
-\textbf{Thuộc tính kết:} \texttt{ct.MaHD = hd.MaHD}; \texttt{tt.MaHD = hd.MaHD}; \texttt{hv.MaHang = hh.MaHang}.\vspace{3pt}\newline
-\textbf{Thuộc tính sắp xếp:} \texttt{SUM(ThanhTien) DESC} (Top bán chạy), kỳ thời gian.\vspace{3pt}\newline
-\textbf{Thuộc tính gom nhóm:} \texttt{MaCN}, kỳ (Ngày/Tháng/Quý/Năm); \texttt{(MaGoi, MaSP)}.\vspace{3pt}\newline
-\textbf{Các hàm xây dựng:} \texttt{SUM()}, \texttt{COUNT()}, \texttt{FLOOR()}.\vspace{3pt}\newline
-\textbf{Thuộc tính cập nhật:} \texttt{INSERT THANH\_TOAN, LICH\_SU\_DIEM}; \texttt{UPDATE HOA\_DON, DANG\_KY\_GOI, HOI\_VIEN}; \texttt{INSERT/UPDATE LICH\_SU\_HANG}. \\
+\textbf{Điều kiện:} \texttt{hd.MaHD = @MaHD}, \texttt{tt.TrangThaiTT = N'Thành công'}, \texttt{hd2.TrangThai = N'Đã thanh toán'}, \texttt{hd2.NgayLap >= DATEADD(MONTH, -12, SYSDATETIME())}.\vspace{3pt}\newline
+\textbf{Thuộc tính kết:} \texttt{hd.MaHV = hv.MaHV}; \texttt{tt.MaHD = hd.MaHD}; \texttt{ct.MaHD = hd.MaHD}; \texttt{hd2.MaHV = hv.MaHV}.\vspace{3pt}\newline
+\textbf{Thuộc tính sắp xếp:} Không (nhánh báo cáo sắp theo kỳ / doanh thu \texttt{DESC}).\vspace{3pt}\newline
+\textbf{Thuộc tính gom nhóm:} Không (nhánh báo cáo gom theo \texttt{MaCN}, kỳ thời gian).\vspace{3pt}\newline
+\textbf{Các hàm xây dựng:} \texttt{SUM()}, \texttt{EXISTS}, \texttt{DATEADD()}.\vspace{3pt}\newline
+\textbf{Thuộc tính cập nhật:} \texttt{INSERT THANH\_TOAN, LICH\_SU\_DIEM}; \texttt{UPDATE HOA\_DON, HOI\_VIEN}; \texttt{INSERT/UPDATE LICH\_SU\_HANG}. \\
 \hline
 \multicolumn{2}{|c|}{%
 \begin{minipage}{0.96\textwidth}
 \vspace{4pt}
 \textbf{Đồ thị con đường truy xuất dữ liệu (KB05):}
 \begin{center}
-\begin{tikzpicture}[node distance=1.0cm and 1.8cm]
-    \node[apnode] (hd) {\texttt{MaHD}/\\\texttt{MaCN, NgayLap, MaHV}};
-    \node[aplbl, above=1pt of hd] {HOA\_DON (KL: 80.000)};
+\begin{tikzpicture}[scale=0.67, transform shape]
+    % Hàng trên: THANH_TOAN <-> HOA_DON <-> HOI_VIEN <-> LICH_SU_DIEM (thẳng ngang 100%)
+    \node[apnode] (tt) at (0, 1.40) {\texttt{MaTT}/\\\texttt{MaHD, SoTien}};
+    \node[aplbl, above=1pt of tt] {THANH\_TOAN\\(KL: 80.000)};
 
-    \node[apnode, right=1.9cm of hd, yshift=0.95cm] (tt) {\texttt{MaTT}/\\\texttt{MaHD, SoTien}};
-    \node[aplbl, above=1pt of tt] {THANH\_TOAN (KL: 80.000)};
+    \node[apnode] (hd) at (4.8, 1.40) {\texttt{MaHD}/\\\texttt{MaCN, NgayLap, MaHV}};
+    \node[aplbl, above=1pt of hd] {HOA\_DON (KL: 80.000)\\{\normalfont\tiny Giả sử lọc 1 HĐ (\texttt{@MaHD})}};
 
-    \node[apnode, right=1.9cm of hd, yshift=-1.05cm] (ct) {\texttt{MaCTHD}/\\\texttt{MaHD, MaGoi, MaSP}};
+    \node[apnode] (hv) at (9.8, 1.40) {\texttt{MaHV}/\\\texttt{Diem, ChiTieu, MaHang}};
+    \node[aplbl, above=1pt of hv] {HOI\_VIEN\\(KL: 70.000)};
+
+    \node[apnode] (lsd) at (14.6, 1.40) {\texttt{MaLSD}/\\\texttt{MaHV, MaHD, Diem}};
+    \node[aplbl, above=1pt of lsd] {LICH\_SU\_DIEM\\(KL: 70.000)};
+
+    % Hàng dưới: CHI_TIET_HOA_DON (dưới HOA_DON) & LICH_SU_HANG (dưới HOI_VIEN) (thẳng dọc 100%)
+    \node[apnode] (ct) at (4.8, -1.40) {\texttt{MaCTHD}/\\\texttt{MaHD, MaGoi, MaSP}};
     \node[aplbl, below=1pt of ct] {CHI\_TIET\_HOA\_DON (KL: 120.000)};
 
-    \node[apnode, right=1.8cm of tt] (hv) {\texttt{MaHV}/\\\texttt{Diem, ChiTieu, MaHang}};
-    \node[aplbl, above=1pt of hv] {HOI\_VIEN (KL: 70.000)};
+    \node[apnode] (lsh) at (9.8, -1.40) {\texttt{MaLSH}/\\\texttt{MaHV, Nam, MaHang}};
+    \node[aplbl, below=1pt of lsh] {LICH\_SU\_HANG (KL: 70.000)};
 
-    \node[apnode, right=1.8cm of ct] (lsh) {\texttt{LICH\_SU\_DIEM}\\\&\ \texttt{LICH\_SU\_HANG}};
-    \node[aplbl, below=1pt of lsh] {Sổ điểm \& hạng (KL: 70.000)};
+    % Mũi tên đậm điểm vào HOA_DON (khớp FROM HOA_DON hd)
+    \draw[apentry] ([xshift=-0.85cm,yshift=-0.55cm]hd.south west) -- (hd.215);
 
-    \draw[apentry] ([xshift=-0.75cm,yshift=0.4cm]hd.west) -- (hd.west);
-    \draw[apmulti] (hd.east) -- node[apcard, above, sloped] {(-, 1, 3)} (tt.west);
-    \draw[apmulti] (hd.east) -- node[apcard, below, sloped] {(-, 1.5, 5)} (ct.west);
-    \draw[apedge] (tt.east) -- node[apcard, above] {(-, 1, 1)} (hv.west);
-    \draw[apmulti] (hv.south) -- node[apcard, right=2pt] {(-, 1, 12)} (lsh.north);
+    % THANH_TOAN (N) <-> HOA_DON (1)
+    \draw[apone] (tt.14) -- (hd.166);
+    \draw[apmany] (hd.194) -- node[apcard, below=2pt] {(-, 1, 3)} (tt.-14);
+
+    % HOA_DON (N) <-> HOI_VIEN (1)
+    \draw[apone] (hd.14) -- (hv.166);
+    \draw[apmany] (hv.194) -- node[apcard, below=2pt] {(-, 1, 5)} (hd.-14);
+
+    % HOI_VIEN (1) <-> LICH_SU_DIEM (N)
+    \draw[apone] (lsd.166) -- (hv.14);
+    \draw[apmany] (hv.-14) -- node[apcard, below=2pt] {(-, 1, 12)} (lsd.194);
+
+    % HOA_DON (1) <-> CHI_TIET_HOA_DON (N)
+    \draw[apone] (ct.102) -- (hd.-102);
+    \draw[apmany] (hd.-78) -- node[apcard, right=2pt] {(-, 1.5, 5)} (ct.78);
+
+    % HOI_VIEN (1) <-> LICH_SU_HANG (N)
+    \draw[apone] (lsh.102) -- (hv.-102);
+    \draw[apmany] (hv.-78) -- node[apcard, right=2pt] {(-, 1, 3)} (lsh.78);
 \end{tikzpicture}
 \end{center}
-\vspace{2pt}
+\vspace{1pt}
 \end{minipage}} \\
 \hline
 \end{tabular}
 \vspace{-1pt}
-\begin{tabularx}{\textwidth}{|C{1.3cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{1.6cm}|C{2.4cm}|C{2.9cm}|>{\centering\arraybackslash}X|}
+{\renewcommand{\arraystretch}{0.95}
+\begin{tabularx}{\textwidth}{|C{1.15cm}|>{\raggedright\arraybackslash}m{3.75cm}|C{1.8cm}|C{2.15cm}|C{2.35cm}|>{\centering\arraybackslash}X|}
 \hline
 \multirow{2}{*}{\textbf{Truy xuất}} & \multirow{2}{*}{\textbf{Quan hệ}} & \multirow{2}{*}{\textbf{Loại (I/R/U/D)}} & \multicolumn{3}{c|}{\textbf{Thông số ước lượng số bộ truy xuất (trước tối ưu)}} \\
 \cline{4-6}
  & & & \textbf{Trên truy vấn} & \textbf{Trung bình/h} & \textbf{Cao điểm/h} \\
 \hline
-1 & \texttt{HOA\_DON} (Heap Scan 12 tháng $O(N)$ / BC) & R & 80.000 & 3.200.000 & 9.600.000 \\
+1 & \texttt{HOA\_DON} (Heap Scan 12T xét hạng) & R & 80.000 & 3.200.000 & 9.600.000 \\
 \hline
 2 & \texttt{THANH\_TOAN} (Clustered Scan theo \texttt{MaHD}) & R & 80.000 & 3.200.000 & 9.600.000 \\
 \hline
-3 & \texttt{THANH\_TOAN} (Ghi giao dịch mới) & I & 1 & 40 & 120 \\
+3 & \texttt{CHI\_TIET\_HOA\_DON} (Clustered Scan theo \texttt{MaHD}) & R & 120.000 & 4.800.000 & 14.400.000 \\
 \hline
-4 & \texttt{HOA\_DON}, \texttt{DANG\_KY\_GOI}, \texttt{HOI\_VIEN} & U & 3 & 120 & 360 \\
+4 & \texttt{HOI\_VIEN} (PK Seek theo \texttt{MaHV}) & R & 1 & 40 & 120 \\
 \hline
-5 & \texttt{LICH\_SU\_DIEM}, \texttt{LICH\_SU\_HANG}, \texttt{HANG\_HOI\_VIEN} & I / R / U & 5 & 200 & 600 \\
+5 & \texttt{THANH\_TOAN} (Ghi giao dịch mới) & I & 1 & 40 & 120 \\
 \hline
-\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{160.009} & \textbf{6.400.360} & \textbf{19.201.080} \\
+6 & \texttt{HOA\_DON} (Chốt trạng thái thanh toán) & U & 1 & 40 & 120 \\
 \hline
-\end{tabularx}
+7 & \texttt{HOI\_VIEN} (Cập nhật điểm \& hạng) & U & 1 & 40 & 120 \\
+\hline
+8 & \texttt{LICH\_SU\_DIEM} (Ghi sổ cộng điểm) & I & 1 & 40 & 120 \\
+\hline
+9 & \texttt{LICH\_SU\_HANG} (Ghi lịch sử xét hạng) & I & 1 & 40 & 120 \\
+\hline
+\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{280.006} & \textbf{11.200.240} & \textbf{33.600.720} \\
+\hline
+\end{tabularx}}
 \par\vspace{4pt}
 \textit{Bảng 5.8: Mẫu phân tích truy vấn KB05}
 \end{center}
@@ -502,64 +596,64 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 % ============================================================================
 % MẪU 6 - KB06
 % ============================================================================
-\noindent\textbf{Mẫu 6 -- KB06: Giao dịch tồn kho, Cảnh báo định mức và Thống kê CSKH sắp hết hạn (R/W)}
+\noindent\textbf{Mẫu 6 -- KB06: Truy xuất lịch sử kho, Cảnh báo định mức và Thống kê CSKH (R/W)}
 
 \begin{center}
 \scriptsize
 \begin{tabular}{|>{\raggedright\arraybackslash}p{8.7cm}|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.7cm-4\tabcolsep-3\arrayrulewidth\relax}|}
 \hline
-\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB06 (\texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVienSapHetHan})}} \\
+\multicolumn{2}{|c|}{\textbf{MẪU PHÂN TÍCH TRUY VẤN -- KB06: Truy xuất Top 50 lịch sử biến động tồn kho theo chi nhánh và sản phẩm}} \\
 \hline
-\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Ghi nhận nhập/xuất/điều chỉnh kho an toàn không âm, truy xuất 50 giao dịch kho gần nhất theo chi nhánh và sản phẩm, cảnh báo sản phẩm dưới mức tồn tối thiểu và lọc danh sách hội viên có gói sắp hết hạn trong $N$ ngày tới.} \\
+\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Truy vấn:} Truy xuất 50 giao dịch nhập/xuất/điều chỉnh kho gần nhất của một sản phẩm tại chi nhánh kèm tồn kho hiện tại và mức tồn tối thiểu để đối soát kiểm kê và cảnh báo nhập hàng.} \\
 \hline
-\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Tần suất TV:} Trung bình: \textbf{10 lượt/giờ} (50--150 GD kho + báo cáo/ngày); \quad Cao điểm: \textbf{30 lượt/giờ} (kiểm kê cuối ngày \& lọc CSKH đầu tuần).} \\
+\multicolumn{2}{|>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth\relax}|}{\textbf{Tần suất TV:} Trung bình: \textbf{10 lượt/giờ} (50--150 GD kho + báo cáo/ngày); \quad Cao điểm: \textbf{30 lượt/giờ} (kiểm kê cuối ngày \& đầu tuần).} \\
 \hline
 \textbf{Câu lệnh SQL cốt lõi (trước tối ưu):}\vspace{2pt}\newline
-\texttt{-- 1. Truy xuất Top 50 lịch sử kho gần nhất}\newline
-\texttt{SELECT TOP 50 MaGiaoDichKho, LoaiGiaoDich,}\newline
-\texttt{\ \ SoLuongThayDoi, ThoiGian, MaNV, MaHD}\newline
-\texttt{FROM LICH\_SU\_KHO}\newline
-\texttt{WHERE MaCN = @MaCN}\newline
-\texttt{\ \ AND MaSP = @MaSP}\newline
-\texttt{ORDER BY ThoiGian DESC;}\vspace{3pt}\newline
-\texttt{-- 2. Lọc hội viên có gói tập sắp hết hạn}\newline
-\texttt{SELECT dk.MaHV, hv.HoTen, hv.SoDienThoai,}\newline
-\texttt{\ \ dk.NgayKetThuc, gdv.TenGoi}\newline
-\texttt{FROM DANG\_KY\_GOI dk}\newline
-\texttt{JOIN HOI\_VIEN hv ON dk.MaHV = hv.MaHV}\newline
-\texttt{JOIN GOI\_DICH\_VU gdv ON dk.MaGoi = gdv.MaGoi}\newline
-\texttt{WHERE dk.TrangThai = N'Đang hiệu lực'}\newline
-\texttt{\ \ AND dk.NgayKetThuc BETWEEN @HomNay AND @MocHetHan;}
+\texttt{SELECT TOP 50 lsk.MaGiaoDichKho, lsk.LoaiGiaoDich,}\newline
+\texttt{\ \ lsk.SoLuongThayDoi, lsk.ThoiGian,}\newline
+\texttt{\ \ sp.TenSP, tk.SoLuongTon, tk.MucTonToiThieu}\newline
+\texttt{FROM LICH\_SU\_KHO lsk}\newline
+\texttt{JOIN TON\_KHO tk}\newline
+\texttt{\ \ ON lsk.MaCN = tk.MaCN AND lsk.MaSP = tk.MaSP}\newline
+\texttt{JOIN SAN\_PHAM sp ON lsk.MaSP = sp.MaSP}\newline
+\texttt{WHERE lsk.MaCN = @MaCN}\newline
+\texttt{\ \ AND lsk.MaSP = @MaSP}\newline
+\texttt{ORDER BY lsk.ThoiGian DESC;}\vspace{3pt}\newline
+\textit{(Nhánh CSKH trong cùng kịch bản KB06 lọc \texttt{DANG\_KY\_GOI} theo \texttt{TrangThai = N'Đang hiệu lực'} và \texttt{NgayKetThuc} sắp hết hạn nối với \texttt{HOI\_VIEN}, \texttt{GOI\_DICH\_VU}).}
 &
-\textbf{Điều kiện:} \texttt{lsk.MaCN = @MaCN}, \texttt{lsk.MaSP = @MaSP}; \texttt{tk.SoLuongTon <= tk.MucTonToiThieu}; \texttt{dk.TrangThai = N'Đang hiệu lực'}, \texttt{dk.NgayKetThuc BETWEEN @HomNay AND @MocHetHan}.\vspace{3pt}\newline
-\textbf{Thuộc tính kết:} \texttt{dk.MaHV = hv.MaHV}; \texttt{dk.MaGoi = gdv.MaGoi}; \texttt{tk.MaSP = sp.MaSP}; \texttt{tk.MaCN = cn.MaCN}.\vspace{3pt}\newline
-\textbf{Thuộc tính sắp xếp:} \texttt{lsk.ThoiGian DESC}; ưu tiên \texttt{NgayKetThuc ASC} và thứ bậc hạng hội viên.\vspace{3pt}\newline
-\textbf{Thuộc tính gom nhóm:} \texttt{HOI\_VIEN.MaHang} (thống kê phân bổ hạng); \texttt{CHECK\_IN.MaHV} (\texttt{MAX(ThoiGianVao)}).\vspace{3pt}\newline
-\textbf{Các hàm xây dựng:} \texttt{MAX()}, \texttt{COUNT()}, \texttt{AVG()}, \texttt{SUM()}.\vspace{3pt}\newline
-\textbf{Thuộc tính cập nhật:} \texttt{INSERT LICH\_SU\_KHO}; \texttt{UPDATE TON\_KHO} (qua \texttt{trg\_CapNhatTonKho}). \\
+\textbf{Điều kiện:} \texttt{lsk.MaCN = @MaCN}, \texttt{lsk.MaSP = @MaSP} (nhánh cảnh báo lọc thêm \texttt{tk.SoLuongTon <= tk.MucTonToiThieu}).\vspace{3pt}\newline
+\textbf{Thuộc tính kết:} \texttt{lsk.MaCN = tk.MaCN AND lsk.MaSP = tk.MaSP}; \texttt{lsk.MaSP = sp.MaSP}.\vspace{3pt}\newline
+\textbf{Thuộc tính sắp xếp:} \texttt{lsk.ThoiGian DESC} (phát sinh \textit{Top N Sort} trước tối ưu).\vspace{3pt}\newline
+\textbf{Thuộc tính gom nhóm:} Không.\vspace{3pt}\newline
+\textbf{Các hàm xây dựng:} Không (\texttt{TOP 50}).\vspace{3pt}\newline
+\textbf{Thuộc tính cập nhật:} \texttt{INSERT LICH\_SU\_KHO}, \texttt{UPDATE TON\_KHO} (khi phát sinh giao dịch kho). \\
 \hline
 \multicolumn{2}{|c|}{%
 \begin{minipage}{0.96\textwidth}
 \vspace{4pt}
 \textbf{Đồ thị con đường truy xuất dữ liệu (KB06):}
 \begin{center}
-\begin{tikzpicture}[scale=0.82, transform shape, node distance=1.0cm and 1.35cm]
-    \node[apnode] (lsk) {\texttt{MaGDKho}/\\\texttt{MaCN, MaSP, TG}};
-    \node[aplbl, above=1pt of lsk] {LICH\_SU\_KHO (KL: 70.000)};
+\begin{tikzpicture}[scale=0.80, transform shape]
+    % Chuỗi thẳng 3 bảng: LICH_SU_KHO <-> TON_KHO <-> SAN_PHAM
+    \node[apnode] (lsk) at (0, 0) {\texttt{MaGDKho}/\\\texttt{MaCN, MaSP, TG}};
+    \node[aplbl, above=1pt of lsk] {LICH\_SU\_KHO (KL: 70.000)\\{\normalfont\tiny Giả sử 1 cặp (\texttt{@MaCN}, \texttt{@MaSP})}};
 
-    \node[apnode, right=1.35cm of lsk] (tk) {\texttt{MaCN, MaSP}/\\\texttt{SLTon, MucTT}};
-    \node[aplbl, above=1pt of tk] {TON\_KHO (KL: 360)};
+    \node[apnode] (tk) at (5.0, 0) {\texttt{MaCN, MaSP}/\\\texttt{SLTon, MucTT}};
+    \node[aplbl, above=1pt of tk] {TON\_KHO\\(KL: 360)};
 
-    \node[apnode, right=1.35cm of tk] (dk) {\texttt{MaDK}/\\\texttt{TrangThai, NgayKT}};
-    \node[aplbl, above=1pt of dk] {DANG\_KY\_GOI (KL: 75.000)};
+    \node[apnode] (sp) at (10.0, 0) {\texttt{MaSP}/\texttt{TenSP}};
+    \node[aplbl, above=1pt of sp] {SAN\_PHAM\\(KL: 30)};
 
-    \node[apnode, right=1.2cm of dk] (hv) {\texttt{MaHV}/\\\texttt{HoTen, MaHang}};
-    \node[aplbl, above=1pt of hv] {HOI\_VIEN (KL: 70.000)};
+    % Mũi tên đậm điểm vào LICH_SU_KHO (khớp FROM LICH_SU_KHO lsk)
+    \draw[apentry] ([xshift=-0.8cm,yshift=0.55cm]lsk.west) -- (lsk.155);
 
-    \draw[apentry] ([xshift=-0.7cm,yshift=0.4cm]lsk.west) -- (lsk.west);
-    \draw[apedge] (lsk.east) -- node[apcard, above] {(-, 1, 1)} (tk.west);
-    \draw[apentry] ([xshift=-0.5cm,yshift=-0.85cm]dk.south) -- (dk.south);
-    \draw[apedge] (dk.east) -- node[apcard, above] {(-, 1, 1)} (hv.west);
+    % LICH_SU_KHO (N) <-> TON_KHO (1)
+    \draw[apone] (lsk.14) -- (tk.166);
+    \draw[apmany] (tk.194) -- node[apcard, below=2pt] {(-, 194, 400)} (lsk.-14);
+
+    % TON_KHO (N) <-> SAN_PHAM (1)
+    \draw[apone] (tk.14) -- (sp.166);
+    \draw[apmany] (sp.194) -- node[apcard, below=2pt] {(-, 12, 12)} (tk.-14);
 \end{tikzpicture}
 \end{center}
 \vspace{2pt}
@@ -567,23 +661,23 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 \hline
 \end{tabular}
 \vspace{-1pt}
-\begin{tabularx}{\textwidth}{|C{1.3cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{1.6cm}|C{2.4cm}|C{2.9cm}|>{\centering\arraybackslash}X|}
+\begin{tabularx}{\textwidth}{|C{1.15cm}|>{\raggedright\arraybackslash}m{3.75cm}|C{1.8cm}|C{2.15cm}|C{2.35cm}|>{\centering\arraybackslash}X|}
 \hline
 \multirow{2}{*}{\textbf{Truy xuất}} & \multirow{2}{*}{\textbf{Quan hệ}} & \multirow{2}{*}{\textbf{Loại (I/R/U/D)}} & \multicolumn{3}{c|}{\textbf{Thông số ước lượng số bộ truy xuất (trước tối ưu)}} \\
 \cline{4-6}
  & & & \textbf{Trên truy vấn} & \textbf{Trung bình/h} & \textbf{Cao điểm/h} \\
 \hline
-1 & \texttt{LICH\_SU\_KHO} (Clustered Scan + Sort) & I / R & 70.000 & 700.000 & 2.100.000 \\
+1 & \texttt{LICH\_SU\_KHO} (Clustered Scan + Sort) & R & 70.000 & 700.000 & 2.100.000 \\
 \hline
-2 & \texttt{TON\_KHO} (cảnh báo \& cập nhật tồn) & R / U & 360 & 3.600 & 10.800 \\
+2 & \texttt{TON\_KHO} (PK Seek theo \texttt{MaCN, MaSP}) & R & 1 & 10 & 30 \\
 \hline
-3 & \texttt{DANG\_KY\_GOI} (Clustered Scan toàn bảng) & R & 75.000 & 750.000 & 2.250.000 \\
+3 & \texttt{SAN\_PHAM} (PK Seek theo \texttt{@MaSP}) & R & 1 & 10 & 30 \\
 \hline
-4 & \texttt{HOI\_VIEN} (nối $\sim$4.800 HV sắp hết hạn) & R & 70.000 & 700.000 & 2.100.000 \\
+4 & \texttt{LICH\_SU\_KHO} (Ghi giao dịch kho mới) & I & 1 & 10 & 30 \\
 \hline
-5 & \texttt{SAN\_PHAM}, \texttt{CHI\_NHANH}, \texttt{HANG\_HOI\_VIEN} & R & 45 & 450 & 1.350 \\
+5 & \texttt{TON\_KHO} (Cập nhật số lượng tồn) & U & 1 & 10 & 30 \\
 \hline
-\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{215.405} & \textbf{2.154.050} & \textbf{6.462.150} \\
+\multicolumn{3}{|r|}{\textbf{Tổng cộng truy xuất}} & \textbf{70.004} & \textbf{700.040} & \textbf{2.100.120} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
@@ -594,9 +688,9 @@ Tuân thủ cấu trúc Mẫu phân tích truy vấn của Chương~09, mỗi k�
 
 Đối chiếu 6 mẫu phân tích truy vấn ở trên cùng kết quả đo thực nghiệm sơ khởi bằng \texttt{SET STATISTICS IO ON} cho thấy bốn nhóm điểm nghẽn chính cần xử lý ở Mục~5.4:
 
-\begin{itemize}
-    \item \textbf{1. Quét toàn bảng:} Khi chưa có chỉ mục phụ và phân vùng, cả 6 kịch bản đều phải quét toàn bộ các bảng lớn hàng chục đến hàng trăm nghìn dòng như \texttt{CHECK\_IN} 1.459 trang, \texttt{DANG\_KY\_GOI} 303--741 trang, \texttt{LICH\_HEN\_PT} 868--1.736 trang, \texttt{HOA\_DON} 1.108 trang và \texttt{LICH\_SU\_KHO} 1.277 trang. Ở giờ cao điểm \texttt{KB01} với 1.700 lượt/giờ, tổng lượng bộ truy xuất vượt 382 triệu bộ/giờ, không thể đạt mục tiêu dưới 50\,ms.
-    \item \textbf{2. Sắp xếp dư thừa và điều kiện Non-SARGable:} Việc bọc hàm \texttt{CAST(... AS DATE)} lên cột thời gian ở \texttt{KB02} và \texttt{KB04} khiến SQL Server không dùng được \textit{Index Seek}. Truy vấn lịch sử kho ở \texttt{KB06} phát sinh thêm toán tử \textit{Top N Sort} do thứ tự lưu trữ chưa khớp \texttt{ThoiGian DESC}.
-    \item \textbf{3. Tranh chấp đồng thời và ghi lặp dữ liệu:} Ở mức cô lập mặc định \texttt{READ COMMITTED}, hai phiên chạy song song dễ vượt qua bước kiểm tra tồn tại gây \textit{Double Check-in} ở \texttt{KB01}, \textit{Overbooking PT} ở \texttt{KB03}, thanh toán trùng ở \texttt{KB05} hoặc xuất âm kho ở \texttt{KB06}. Riêng ở \texttt{KB03}, nếu bật \texttt{SERIALIZABLE} khi thiếu chỉ mục lọc trên \texttt{LICH\_HEN\_PT}, khóa sẽ lan ra toàn bảng gây nghẽn các HLV khác.
-    \item \textbf{4. Tính toán lại dữ liệu tổng hợp nhiều lần:} Việc cộng dồn lại 12 tháng \texttt{HOA\_DON} mỗi lần thanh toán ở \texttt{KB05} tốn 1.084 logical reads/lượt và tăng dần theo thời gian. Tương tự, số buổi PT còn lại ở \texttt{KB04} và tồn kho ở \texttt{KB06} cần được lưu sẵn và đồng bộ tự động qua Trigger thay vì tính lại từ bảng lịch sử.
-\end{itemize}
+\begin{enumerate}[itemsep=3pt]
+    \item \textbf{Quét toàn bảng:} Khi chưa có chỉ mục phụ và phân vùng, cả 6 kịch bản đều phải quét toàn bộ các bảng lớn hàng chục đến hàng trăm nghìn dòng như \texttt{CHECK\_IN} 1.459 trang, \texttt{DANG\_KY\_GOI} 303--741 trang, \texttt{LICH\_HEN\_PT} 868--1.736 trang, \texttt{HOA\_DON} 1.108 trang và \texttt{LICH\_SU\_KHO} 1.277 trang. Ở giờ cao điểm \texttt{KB01} với 1.700 lượt/giờ, tổng lượng bộ truy xuất vượt 382 triệu bộ/giờ, không thể đạt mục tiêu dưới 50\,ms.
+    \item \textbf{Sắp xếp dư thừa và điều kiện Non-SARGable:} Việc bọc hàm \texttt{CAST(... AS DATE)} lên cột thời gian ở \texttt{KB02} và \texttt{KB04} khiến SQL Server không dùng được \textit{Index Seek}. Truy vấn lịch sử kho ở \texttt{KB06} phát sinh thêm toán tử \textit{Top N Sort} do thứ tự lưu trữ chưa khớp \texttt{ThoiGian DESC}.
+    \item \textbf{Tranh chấp đồng thời và ghi lặp dữ liệu:} Ở mức cô lập mặc định \texttt{READ COMMITTED}, hai phiên chạy song song dễ vượt qua bước kiểm tra tồn tại gây \textit{Double Check-in} ở \texttt{KB01}, \textit{Overbooking PT} ở \texttt{KB03}, thanh toán trùng ở \texttt{KB05} hoặc xuất âm kho ở \texttt{KB06}. Riêng ở \texttt{KB03}, nếu bật \texttt{SERIALIZABLE} khi thiếu chỉ mục lọc trên \texttt{LICH\_HEN\_PT}, khóa sẽ lan ra toàn bảng gây nghẽn các HLV khác.
+    \item \textbf{Tính toán lại dữ liệu tổng hợp nhiều lần:} Việc cộng dồn lại 12 tháng \texttt{HOA\_DON} mỗi lần thanh toán ở \texttt{KB05} tốn 1.084 logical reads/lượt và tăng dần theo thời gian. Tương tự, số buổi PT còn lại ở \texttt{KB04} và tồn kho ở \texttt{KB06} cần được lưu sẵn và đồng bộ tự động thay vì tính lại từ bảng lịch sử.
+\end{enumerate}

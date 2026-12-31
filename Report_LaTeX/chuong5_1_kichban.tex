@@ -6,101 +6,100 @@
 \begin{enumerate}[itemsep=2pt]
     \item Tần suất thực thi cao trong vận hành hằng ngày theo phân tích ở Chương~2, hoặc thuộc nhóm báo cáo định kỳ phải tổng hợp lượng dữ liệu lớn.
     \item Dễ phát sinh tranh chấp ghi đồng thời hoặc quét toàn bảng gây nghẽn I/O nếu chưa có thiết kế vật lý phù hợp.
-    \item Thể hiện rõ sự đánh đổi giữa các cơ chế cài đặt ở tầng CSDL: Stored Procedure và Trigger, chỉ mục bao phủ và chỉ mục lọc, phân vùng bảng, cũng như lưu thuộc tính dẫn xuất $O(1)$.
+    \item Đòi hỏi độ trễ thấp, đảm bảo toàn vẹn dữ liệu khi nhiều phiên thao tác đồng thời, tối ưu tra cứu theo khoảng thời gian hoặc tổng hợp số liệu dẫn xuất trên các bảng giao dịch lớn.
 \end{enumerate}
 
 \begin{center}
-\small
-\begin{tabularx}{\textwidth}{|C{1.1cm}|>{\raggedright\arraybackslash}X|C{1.45cm}|>{\raggedright\arraybackslash}m{4.15cm}|C{2.45cm}|C{1.35cm}|}
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{|C{1.05cm}|>{\raggedright\arraybackslash}X|C{1.35cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{2.45cm}|C{1.25cm}|}
 \hline
-\textbf{Mã KB} & \textbf{Tên kịch bản} & \textbf{Loại (R/W)} & \textbf{Thủ tục / Hàm / Trigger chính} & \textbf{Tần suất ước lượng (12 CN)} & \textbf{Mức ưu tiên} \\
+\textbf{Mã KB} & \textbf{Tên kịch bản} & \textbf{Loại (R/W)} & \textbf{Mục tiêu nghiệp vụ \& Hiệu năng} & \textbf{Tần suất ước lượng (12 CN)} & \textbf{Mức ưu tiên} \\
 \hline
-KB01 & Xác thực Check-in / Check-out giờ cao điểm (TV1) & Đọc + Ghi (R/W) & \texttt{sp\_XuLyCheckIn}\newline \texttt{sp\_XuLyCheckOut} & $\sim$10.000 lượt/ngày;\newline cao điểm 17h--20h & Rất cao \\
+KB01 & Xác thực Check-in / Check-out giờ cao điểm & Đọc + Ghi (R/W) & Xác thực gói hợp lệ, chống trùng phiên đang mở; phản hồi $< 50$\,ms. & $\sim$10.000 lượt/ngày;\newline cao điểm 17h--20h & Rất cao \\
 \hline
-KB02 & Tra cứu Check-in trong ngày và Báo cáo tỷ lệ lấp đầy (TV1) & Đọc (R) & \texttt{sp\_TraCuuCheckIn\allowbreak TrongNgay}\newline \texttt{sp\_ThongKeTyLe\allowbreak LapDay} & 50--200 lượt/ngày\newline (báo cáo 20--100/ngày) & Cao \\
+KB02 & Tra cứu Check-in trong ngày và Báo cáo tỷ lệ lấp đầy & Đọc (R) & Tra cứu lượt vào/ra theo ngày và tính tỷ lệ lấp đầy theo 4 khung giờ. & 50--200 lượt/ngày\newline (báo cáo 20--100/ngày) & Cao \\
 \hline
-KB03 & Đặt lịch huấn luyện viên cá nhân (PT) chống Overbooking (TV2) & Đọc + Ghi (R/W) & \texttt{sp\_DatLichPT}\newline \texttt{fn\_LayChiNhanhHLV} & 100--300 yêu cầu/ngày;\newline cao điểm tối \& T7--CN & Rất cao \\
+KB03 & Đặt lịch huấn luyện viên cá nhân (PT) chống Overbooking & Đọc + Ghi (R/W) & Kiểm tra gói PT, chi nhánh HLV; chặn tuyệt đối trùng lịch đồng thời. & 100--300 yêu cầu/ngày;\newline cao điểm tối \& T7--CN & Rất cao \\
 \hline
-KB04 & Hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng theo lịch sử (TV2) & Đọc + Ghi (R/W) & \texttt{sp\_HoanThanhBuoiPT}\newline \texttt{sp\_DieuChuyenNhanSu}\newline \texttt{sp\_TinhLuongHoaHongPT}\newline \texttt{trg\_SauKhiSuDungPT}\newline \texttt{trg\_DongBoCongTac} & 100--300 hoàn thành/ngày;\newline 1--10 điều chuyển/ngày;\newline lương cuối tháng & Cao \\
+KB04 & Hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng & Đọc + Ghi (R/W) & Trừ buổi chính xác, lưu vết điều chuyển và tính hoa hồng theo lịch sử. & 100--300 hoàn thành/ngày;\newline 1--10 điều chuyển/ngày;\newline lương cuối tháng & Cao \\
 \hline
-KB05 & Lập hóa đơn, Thanh toán tích điểm/xét hạng Loyalty $O(1)$ và Báo cáo doanh thu (TV3) & Đọc + Ghi (R/W) & \texttt{sp\_TaoHoaDon}\newline \texttt{sp\_ThemChiTietHoaDon}\newline \texttt{sp\_ThanhToanHoaDon}\newline \texttt{sp\_DoiDiemThuong}\newline \texttt{trg\_CapNhatThanhToan\_\allowbreak Va\_Loyalty}\newline \texttt{sp\_BaoCaoDoanhThu}\newline \texttt{sp\_TopGoiDichVuBanChay} & 300--800 HĐ/ngày;\newline báo cáo 20--100/ngày & Rất cao \\
+KB05 & Hóa đơn, Thanh toán tích điểm/xét hạng Loyalty và Doanh thu & Đọc + Ghi (R/W) & Chống thanh toán trùng, cộng điểm/xét hạng nhanh và báo cáo doanh thu. & 300--800 HĐ/ngày;\newline báo cáo 20--100/ngày & Rất cao \\
 \hline
-KB06 & Giao dịch tồn kho sản phẩm, Cảnh báo dưới định mức và Thống kê CSKH (TV4) & Đọc + Ghi (R/W) & \texttt{sp\_GiaoDichKho}\newline \texttt{sp\_BaoCaoTonKho}\newline \texttt{trg\_CapNhatTonKho}\newline \texttt{sp\_ThongKeHoiVien\allowbreak SapHetHan}\newline \texttt{sp\_ThongKePhanBo\allowbreak HangHoiVien} & 50--150 GD kho/ngày;\newline báo cáo/CSKH 10--50/ngày & Trung bình -- Cao \\
+KB06 & Giao dịch tồn kho, Cảnh báo dưới định mức và Thống kê CSKH & Đọc + Ghi (R/W) & Kho không âm, không xuất lặp HĐ; cảnh báo tồn thấp và lọc HV CSKH. & 50--150 GD kho/ngày;\newline báo cáo/CSKH 10--50/ngày & Trung bình -- Cao \\
 \hline
 \end{tabularx}
-\par\vspace{6pt}
+\par\vspace{5pt}
 \textit{Bảng 5.1: Danh mục 6 kịch bản truy vấn trọng tâm}
 \end{center}
 
 \subsubsection{Đặc tả chi tiết từng kịch bản}
 
-\begin{itemize}
-    \item \textbf{KB01 -- Xác thực Check-in / Check-out giờ cao điểm (TV1, Đọc + Ghi):}
-    \begin{itemize}
+\begin{itemize}[itemsep=3pt]
+    \item \textbf{KB01 -- Xác thực Check-in / Check-out giờ cao điểm (Đọc + Ghi):}
+    \begin{itemize}[itemsep=1pt]
         \item \textit{Mục đích:} Phục vụ các cổng kiểm soát thẻ từ và mã QR tại 12 chi nhánh trong khung giờ cao điểm 17h--20h với hơn 10.000 lượt/ngày, đảm bảo xác thực quyền vào tập và ghi nhận lượt ra vào dưới 50\,ms.
-        \item \textit{Luồng Đọc/Ghi:} Đọc kiểm tra hội viên trên \texttt{HOI\_VIEN}, chi nhánh trên \texttt{CHI\_NHANH}, gói Gym/Yoga hiệu lực trên \texttt{DANG\_KY\_GOI} và \texttt{GOI\_DICH\_VU}, phạm vi dịch vụ trên \texttt{CHI\_NHANH\_\allowbreak DICH\_VU} và \texttt{DICH\_VU}, phiên đang mở trên \texttt{CHECK\_IN}; sau đó thực hiện \texttt{INSERT} dòng mới khi check-in hoặc \texttt{UPDATE ThoiGianRa} khi check-out.
-        \item \textit{RBTV liên quan:} Ràng buộc tĩnh \textbf{RBTV26}, \textbf{RBTV52}; ràng buộc động cài trong SP gồm \textbf{RBTV69}--\textbf{RBTV72}, \textbf{RBTV99} và \textbf{RBTV100}.
+        \item \textit{Luồng Đọc/Ghi:} Đọc kiểm tra trạng thái hội viên trên \texttt{HOI\_VIEN}, giờ hoạt động chi nhánh trên \texttt{CHI\_NHANH}, gói Gym/Yoga hiệu lực trên \texttt{DANG\_KY\_GOI} và \texttt{GOI\_DICH\_VU}, phạm vi dịch vụ trên \texttt{CHI\_NHANH\_\allowbreak DICH\_VU} và \texttt{DICH\_VU}, phiên đang mở trên \texttt{CHECK\_IN}; sau đó ghi mới lượt vào khi check-in hoặc cập nhật \texttt{ThoiGianRa} khi check-out.
+        \item \textit{RBTV liên quan:} RBTV26, RBTV52, RBTV69--RBTV72, RBTV99 và RBTV100.
     \end{itemize}
 
-    \item \textbf{KB02 -- Tra cứu Check-in trong ngày và Báo cáo tỷ lệ lấp đầy (TV1, Chỉ đọc):}
-    \begin{itemize}
+    \item \textbf{KB02 -- Tra cứu Check-in trong ngày và Báo cáo tỷ lệ lấp đầy (Chỉ đọc):}
+    \begin{itemize}[itemsep=1pt]
         \item \textit{Mục đích:} Hỗ trợ lễ tân tra cứu danh sách hội viên vào/ra trong ngày và giúp quản lý thống kê tỷ lệ lấp đầy phòng tập theo 4 khung giờ: Sáng 05h--11h, Trưa/Chiều 11h--17h, Cao điểm 17h--20h và Tối 20h--22h.
-        \item \textit{Luồng Đọc/Ghi:} Chỉ đọc dữ liệu lịch sử trên bảng \texttt{CHECK\_IN}, nối với \texttt{HOI\_VIEN}, \texttt{HANG\_HOI\_VIEN} và \texttt{CHI\_NHANH}; sức chứa phòng tập được truyền qua tham số \texttt{@SucChuaMoiChiNhanh}, mặc định 200 lượt/ca mỗi chi nhánh.
-        \item \textit{RBTV liên quan:} Dựa trên dữ liệu hợp lệ đảm bảo bởi \textbf{RBTV26} và \textbf{RBTV52} để tính chính xác số người hiện diện đồng thời theo từng mốc giờ.
+        \item \textit{Luồng Đọc/Ghi:} Chỉ đọc dữ liệu lịch sử trên bảng \texttt{CHECK\_IN}, nối với \texttt{HOI\_VIEN}, \texttt{HANG\_HOI\_VIEN} và \texttt{CHI\_NHANH}; đối chiếu với sức chứa thiết kế (mặc định 200 lượt/ca mỗi chi nhánh).
+        \item \textit{RBTV liên quan:} Dựa trên dữ liệu hợp lệ đảm bảo bởi RBTV26 và RBTV52 để tính chính xác số người hiện diện đồng thời theo từng mốc giờ.
     \end{itemize}
 
-    \item \textbf{KB03 -- Đặt lịch PT chống Overbooking (TV2, Đọc + Ghi):}
-    \begin{itemize}
+    \item \textbf{KB03 -- Đặt lịch PT chống Overbooking (Đọc + Ghi):}
+    \begin{itemize}[itemsep=1pt]
         \item \textit{Mục đích:} Cho phép hội viên có gói PT đặt lịch tập với huấn luyện viên cá nhân và ngăn tình trạng hai phiên đồng thời đặt trùng cùng HLV hoặc cùng hội viên trong cùng khung giờ.
-        \item \textit{Luồng Đọc/Ghi:} Đọc kiểm tra \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{GOI\_DICH\_VU}, \texttt{CHI\_NHANH}, \texttt{CHI\_NHANH\_\allowbreak DICH\_VU}, \texttt{DICH\_VU}, xác định chi nhánh công tác của HLV qua hàm \texttt{fn\_LayChiNhanhHLV} trên \texttt{NHAN\_VIEN} và \texttt{LICH\_SU\_CONG\_TAC}, kiểm tra trùng lịch trên \texttt{LICH\_HEN\_PT}, rồi \texttt{INSERT} lịch hẹn mới.
-        \item \textit{RBTV liên quan:} \textbf{RBTV07}, \textbf{RBTV08}, \textbf{RBTV53}, \textbf{RBTV73}--\textbf{RBTV78}, \textbf{RBTV101} và \textbf{RBTV102}.
+        \item \textit{Luồng Đọc/Ghi:} Đọc kiểm tra \texttt{HOI\_VIEN}, \texttt{DANG\_KY\_GOI}, \texttt{GOI\_DICH\_VU}, \texttt{CHI\_NHANH}, \texttt{CHI\_NHANH\_\allowbreak DICH\_VU}, \texttt{DICH\_VU}, xác định chi nhánh công tác của HLV tại ngày hẹn trên \texttt{NHAN\_VIEN} và \texttt{LICH\_SU\_CONG\_TAC}, kiểm tra trùng khung giờ trên \texttt{LICH\_HEN\_PT}, rồi ghi nhận lịch hẹn mới.
+        \item \textit{RBTV liên quan:} RBTV07, RBTV08, RBTV53, RBTV73--RBTV78, RBTV101 và RBTV102.
     \end{itemize}
 
-    \item \textbf{KB04 -- Hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng theo lịch sử (TV2, Đọc + Ghi):}
-    \begin{itemize}
+    \item \textbf{KB04 -- Hoàn thành buổi PT, Điều chuyển nhân sự và Tính hoa hồng theo lịch sử (Đọc + Ghi):}
+    \begin{itemize}[itemsep=1pt]
         \item \textit{Mục đích:} Trừ chính xác số buổi tập còn lại khi hoàn thành buổi PT, quản lý điều chuyển nhân sự theo lịch sử công tác đồng bộ về hồ sơ hiện tại và phân bổ hoa hồng đúng về chi nhánh nơi HLV công tác tại thời điểm dạy.
-        \item \textit{Luồng Đọc/Ghi:} Cập nhật \texttt{LICH\_HEN\_PT} sang \textit{Đã hoàn thành} và chèn vào \texttt{LICH\_SU\_\allowbreak SU\_DUNG\_PT} để \texttt{trg\_SauKhiSuDungPT} tự trừ buổi trên \texttt{DANG\_KY\_GOI}; cập nhật giai đoạn công tác trên \texttt{LICH\_SU\_CONG\_TAC} để \texttt{trg\_DongBoCongTac} đồng bộ sang \texttt{NHAN\_VIEN}; nối các bảng liên quan để tổng hợp hoa hồng.
-        \item \textit{RBTV liên quan:} \textbf{RBTV09}--\textbf{RBTV11}, \textbf{RBTV28}, \textbf{RBTV29}, \textbf{RBTV45}, \textbf{RBTV68}, \textbf{RBTV79}--\textbf{RBTV82} và \textbf{RBTV103}.
+        \item \textit{Luồng Đọc/Ghi:} Cập nhật \texttt{LICH\_HEN\_PT} sang \textit{Đã hoàn thành}, ghi nhận vào \texttt{LICH\_SU\_\allowbreak SU\_DUNG\_PT} và đồng bộ trừ buổi trên \texttt{DANG\_KY\_GOI}; ghi nhận giai đoạn công tác mới trên \texttt{LICH\_SU\_CONG\_TAC} đồng bộ sang \texttt{NHAN\_VIEN}; nối các bảng liên quan để tổng hợp hoa hồng theo tháng.
+        \item \textit{RBTV liên quan:} RBTV09--RBTV11, RBTV24, RBTV28, RBTV29, RBTV45, RBTV68, RBTV79--RBTV82 và RBTV103.
     \end{itemize}
 
-    \item \textbf{KB05 -- Hóa đơn, Thanh toán tích điểm/xét hạng Loyalty $O(1)$ và Báo cáo doanh thu (TV3, Đọc + Ghi):}
-    \begin{itemize}
-        \item \textit{Mục đích:} Xử lý trọn luồng bán hàng tại quầy POS gồm lập hóa đơn, thanh toán chống ghi trùng, tự động kích hoạt gói, cộng điểm và xét hạng hội viên trong $O(1)$, đổi điểm thưởng, kết hợp báo cáo doanh thu và Top gói/sản phẩm bán chạy.
-        \item \textit{Luồng Đọc/Ghi:} Ghi trên \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{DANG\_KY\_GOI}, \texttt{THANH\_TOAN} để \texttt{trg\_CapNhat\allowbreak ThanhToan\_\allowbreak Va\_Loyalty} cập nhật đồng bộ sang \texttt{HOI\_VIEN}, \texttt{LICH\_SU\_DIEM} và \texttt{LICH\_SU\_HANG}; nhánh báo cáo đọc \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{CHI\_NHANH}, \texttt{GOI\_DICH\_VU} và \texttt{SAN\_PHAM}.
-        \item \textit{RBTV liên quan:} \textbf{RBTV04}--\textbf{RBTV06}, \textbf{RBTV12}--\textbf{RBTV13}, \textbf{RBTV32}--\textbf{RBTV36}, \textbf{RBTV43}, \textbf{RBTV54}--\textbf{RBTV58}, \textbf{RBTV61}, \textbf{RBTV63}--\textbf{RBTV67}, \textbf{RBTV83}--\textbf{RBTV88}, \textbf{RBTV93}--\textbf{RBTV98} và \textbf{RBTV105}--\textbf{RBTV106}.
+    \item \textbf{KB05 -- Hóa đơn, Thanh toán tích điểm/xét hạng Loyalty và Báo cáo doanh thu (Đọc + Ghi):}
+    \begin{itemize}[itemsep=1pt]
+        \item \textit{Mục đích:} Xử lý trọn luồng bán hàng tại quầy POS gồm lập hóa đơn, thanh toán chống ghi trùng, tự động kích hoạt gói, cộng điểm và xét hạng hội viên nhanh tại quầy, đổi điểm thưởng, kết hợp báo cáo doanh thu và Top gói/sản phẩm bán chạy.
+        \item \textit{Luồng Đọc/Ghi:} Ghi trên \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{DANG\_KY\_GOI}, \texttt{THANH\_TOAN} đồng bộ điểm/chi tiêu/hạng sang \texttt{HOI\_VIEN}, \texttt{LICH\_SU\_DIEM} và \texttt{LICH\_SU\_HANG}; nhánh báo cáo đọc \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON}, \texttt{CHI\_NHANH}, \texttt{GOI\_DICH\_VU} và \texttt{SAN\_PHAM}.
+        \item \textit{RBTV liên quan:} RBTV04--RBTV06, RBTV13, RBTV31, RBTV33, RBTV54--RBTV58, RBTV61, RBTV63, RBTV66--RBTV67, RBTV83--RBTV84, RBTV87--RBTV88, RBTV93--RBTV95, RBTV97--RBTV98 và RBTV105--RBTV106.
     \end{itemize}
 
-    \item \textbf{KB06 -- Giao dịch tồn kho, Cảnh báo dưới định mức và Thống kê CSKH (TV4, Đọc + Ghi):}
-    \begin{itemize}
+    \item \textbf{KB06 -- Giao dịch tồn kho, Cảnh báo dưới định mức và Thống kê CSKH (Đọc + Ghi):}
+    \begin{itemize}[itemsep=1pt]
         \item \textit{Mục đích:} Quản lý nhập, xuất, điều chỉnh tồn kho không âm và không xuất lặp theo hóa đơn; cảnh báo sản phẩm dưới mức tồn tối thiểu; thống kê phân bổ hạng hội viên và danh sách hội viên sắp hết hạn gói hoặc không tập từ 30 ngày trở lên.
-        \item \textit{Luồng Đọc/Ghi:} Kiểm tra thẩm quyền nhân viên trên \texttt{NHAN\_VIEN}, \texttt{LICH\_SU\_CONG\_TAC}, đối chiếu \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON} và chèn \texttt{LICH\_SU\_KHO} để \texttt{trg\_CapNhatTonKho} cập nhật \texttt{TON\_KHO}; nhánh báo cáo đọc thêm \texttt{SAN\_PHAM}, \texttt{CHI\_NHANH}, \texttt{DANG\_KY\_GOI}, \texttt{GOI\_DICH\_VU}, \texttt{CHECK\_IN}, \texttt{HOI\_VIEN} và \texttt{HANG\_HOI\_VIEN}.
-        \item \textit{RBTV liên quan:} \textbf{RBTV37}--\textbf{RBTV39}, \textbf{RBTV59}, \textbf{RBTV60}, \textbf{RBTV89}--\textbf{RBTV92} và \textbf{RBTV104}.
+        \item \textit{Luồng Đọc/Ghi:} Kiểm tra thẩm quyền nhân viên trên \texttt{NHAN\_VIEN}, \texttt{LICH\_SU\_CONG\_TAC}, đối chiếu \texttt{HOA\_DON}, \texttt{CHI\_TIET\_HOA\_DON} và ghi \texttt{LICH\_SU\_KHO} đồng bộ số lượng tồn trên \texttt{TON\_KHO}; nhánh báo cáo đọc thêm \texttt{SAN\_PHAM}, \texttt{CHI\_NHANH}, \texttt{DANG\_KY\_GOI}, \texttt{GOI\_DICH\_VU}, \texttt{CHECK\_IN}, \texttt{HOI\_VIEN} và \texttt{HANG\_HOI\_VIEN}.
+        \item \textit{RBTV liên quan:} RBTV38--RBTV39, RBTV59--RBTV60, RBTV90--RBTV92 và RBTV104.
     \end{itemize}
 \end{itemize}
 
-\newpage
 \subsubsection{Quy trình phát sinh và Quy mô dữ liệu thử nghiệm}
 
-Để đánh giá hiệu năng chỉ mục, phân vùng và cơ chế khóa trên dữ liệu lớn, nhóm xây dựng tệp \texttt{Database\_Scripts/\allowbreak 02\_Seed\_Data.sql} chứa thủ tục \texttt{dbo.sp\_Seed\_\allowbreak FitLifeHub\_BigData} nạp tổng cộng 931.086 bản ghi cho 20 bảng, trong đó 11 bảng giao dịch và nhật ký đạt từ 70.000 đến 150.000 dòng. Quy trình phát sinh gồm bốn nguyên tắc:
+Để xây dựng tập dữ liệu thử nghiệm có quy mô gần thực tế làm cơ sở phân tích khối lượng truy xuất ở các mục tiếp theo, nhóm xây dựng tệp \texttt{Database\_Scripts/\allowbreak 02\_Seed\_Data.sql} nạp tổng cộng 931.086 bản ghi cho 20 bảng, trong đó 11 bảng giao dịch và nhật ký đạt từ 70.000 đến 150.000 dòng. Quy trình phát sinh dữ liệu tuân theo bốn nguyên tắc:
 \begin{enumerate}[itemsep=2pt]
-    \item \textbf{Tái lập sạch và giữ toàn vẹn khóa ngoại:} Tạm tắt Trigger bằng \texttt{DISABLE TRIGGER ALL} khi nạp dữ liệu lịch sử, xóa dữ liệu cũ theo thứ tự ngược khóa ngoại, đặt lại bộ đếm \texttt{IDENTITY} rồi bật lại toàn bộ Trigger.
+    \item \textbf{Tái lập sạch và giữ toàn vẹn khóa ngoại:} Xóa dữ liệu cũ theo thứ tự ngược khóa ngoại, đặt lại bộ đếm \texttt{IDENTITY} và nạp sạch dữ liệu lịch sử bảo đảm nhất quán các giá trị tổng hợp.
     \item \textbf{Nạp theo tập hợp với Tally Table:} Tạo bảng tạm \texttt{\#Nums} gồm 150.000 số nguyên liên tiếp bằng CTE thay cho vòng lặp \texttt{WHILE}, giúp nạp gần 1 triệu dòng trong vài giây.
-    \item \textbf{Tuân thủ 63 RBTV tĩnh và cài sẵn tình huống kiểm thử:} Mọi dòng sinh ra thỏa mãn \texttt{CHECK}, \texttt{UNIQUE}, \texttt{FK}; đồng thời tạo sẵn 120 HLV có lịch sử công tác ở chi nhánh cũ giai đoạn 2022--2023, nhiều sản phẩm dưới mức tồn tối thiểu, 50\% lượt check-in vào khung 17h--20h và 5.000 gói tập sắp hết hạn trong 1--14 ngày tới.
+    \item \textbf{Tuân thủ 56 RBTV tĩnh và cài sẵn tình huống kiểm thử:} Mọi dòng sinh ra thỏa mãn \texttt{CHECK}, \texttt{UNIQUE}, \texttt{FK}; đồng thời tạo sẵn 120 HLV có lịch sử công tác ở chi nhánh cũ giai đoạn 2022--2023, nhiều sản phẩm dưới mức tồn tối thiểu, 50\% lượt check-in vào khung 17h--20h và 5.000 gói tập sắp hết hạn trong 1--14 ngày tới.
     \item \textbf{Trình tự nạp 4 lớp:} Nạp lần lượt 5 bảng danh mục gốc, 5 bảng chi nhánh/nhân sự/hội viên/tồn kho, 6 bảng giao dịch lớn và cuối cùng là 4 bảng nhật ký phụ thuộc.
 \end{enumerate}
 
-Kết quả kiểm đếm thực tế sau khi nạp dữ liệu được minh họa ở \textit{Hình~5.1} và thống kê chi tiết tại \textit{Bảng~5.2}; riêng ảnh chụp kiểm đếm có thêm 1 bản ghi nhập kho thử nghiệm trên \texttt{LICH\_SU\_KHO}.
+Kết quả kiểm đếm thực tế sau khi nạp dữ liệu được minh họa ở \textit{Hình~5.1} và thống kê chi tiết tại \textit{Bảng~5.2} (thời điểm chụp ảnh minh họa có thêm 1 giao dịch nhập kho mẫu trên \texttt{LICH\_SU\_KHO}).
 
 \begin{center}
-    \includegraphics[width=0.62\textwidth]{images/tv4_bigdata_scale.png}
+    \includegraphics[width=0.60\textwidth]{images/tv4_bigdata_scale.png}
     \\[4pt]
     \textit{Hình 5.1: Kết quả kiểm đếm số dòng thực tế của 20 bảng trên SQL Server}
 \end{center}
 
-\newpage
 \begin{center}
 \footnotesize
-\renewcommand{\arraystretch}{1.05}
+\renewcommand{\arraystretch}{1.04}
 \begin{tabularx}{\textwidth}{|C{0.85cm}|>{\raggedright\arraybackslash}m{4.3cm}|C{2.45cm}|>{\raggedright\arraybackslash}X|}
 \hline
 \textbf{STT} & \textbf{Tên bảng} & \textbf{Số dòng thử nghiệm} & \textbf{Phân nhóm \& Đặc điểm phân bố phục vụ kiểm thử} \\
@@ -117,15 +116,15 @@ Kết quả kiểm đếm thực tế sau khi nạp dữ liệu được minh h�
 \hline
 6 & \texttt{CHI\_NHANH\_DICH\_VU} & 60 & Danh mục \& Hồ sơ: 12 chi nhánh $\times$ 5 dịch vụ cung cấp. \\
 \hline
-7 & \texttt{NHAN\_VIEN} & 240 & Danh mục \& Hồ sơ: 120 HLV PT, 60 lễ tân, 48 NV bán hàng, 12 quản lý CN. \\
+7 & \texttt{NHAN\_VIEN} & 240 & Danh mục \& Hồ sơ: 120 HLV PT, 48 lễ tân, 60 NV bán hàng, 12 quản lý CN. \\
 \hline
 8 & \texttt{LICH\_SU\_CONG\_TAC} & 360 & Danh mục \& Hồ sơ: 240 đợt hiện tại + 120 đợt quá khứ (2022--2023) cho HLV. \\
 \hline
-9 & \texttt{HOI\_VIEN} & 70.000 & Danh mục \& Hồ sơ: 70.000 hội viên phân bổ 3 hạng, 95\% đang hoạt động. \\
+9 & \texttt{HOI\_VIEN} & 70.000 & Danh mục \& Hồ sơ: 70.000 hội viên phân bổ 3 hạng, 96\% đang hoạt động. \\
 \hline
 10 & \texttt{TON\_KHO} & 360 & Danh mục \& Hồ sơ: 12 CN $\times$ 30 SP, cài sẵn nhiều SP $\le$ mức tồn tối thiểu. \\
 \hline
-11 & \texttt{HOA\_DON} & 80.000 & Giao dịch lớn: Trải từ 01/2024--10/2026 (12 quý) phục vụ Partition theo quý. \\
+11 & \texttt{HOA\_DON} & 80.000 & Giao dịch lớn: Trải từ 01/2024--10/2026 (12 quý) phục vụ thống kê theo kỳ. \\
 \hline
 12 & \texttt{CHI\_TIET\_HOA\_DON} & 120.000 & Giao dịch lớn: Trung bình 1,5 dòng gói/sản phẩm trên mỗi hóa đơn. \\
 \hline
@@ -145,7 +144,7 @@ Kết quả kiểm đếm thực tế sau khi nạp dữ liệu được minh h�
 \hline
 20 & \texttt{LICH\_SU\_HANG} & 70.000 & Nhật ký phụ thuộc: Lịch sử kết quả xét hạng hội viên theo năm. \\
 \hline
-\multicolumn{2}{|r|}{\textbf{Tổng cộng (20 bảng)}} & \textbf{931.086} & \textbf{11 bảng lớn đạt 70.000--150.000 dòng; 9 bảng danh mục/hồ sơ đạt 1.086 dòng.} \\
+\multicolumn{2}{|r|}{\textbf{Tổng cộng (20 bảng)}} & \textbf{931.086} & 11 bảng lớn đạt 70.000--150.000 dòng; 9 bảng danh mục/hồ sơ đạt 1.086 dòng. \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}

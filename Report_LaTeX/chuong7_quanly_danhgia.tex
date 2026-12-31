@@ -8,28 +8,28 @@ Nhóm 10 tổ chức thực hiện đồ án theo quy trình Kanban kết hợp 
     \item \textbf{To Do:} Các đầu việc được chia rõ cho 4 phân hệ trong \texttt{Docs\_PhanCong/cv1.md}--\texttt{cv4.md}; hai tệp nền \texttt{01\_Create\_Schema.sql} và \texttt{02\_Seed\_Data.sql} hoàn thành trước để 4 thành viên cài đặt song song \texttt{03}--\texttt{08}.
     \item \textbf{In Progress:} Mỗi thành viên làm việc độc lập trên nhánh Git riêng theo nguyên tắc không sửa chéo tệp của thành viên khác.
     \item \textbf{In Review:} Mở Pull Request vào nhánh \texttt{main}, kiểm tra chéo cú pháp SQL, đồng bộ mã RBTV01--RBTV106, chuẩn hóa thông báo lỗi \texttt{RAISERROR} và chạy thử trên tập dữ liệu 931.086 dòng.
-    \item \textbf{Done:} Các Pull Request đã được duyệt và hợp nhất vào \texttt{main} với 10 Pull Request chính xuyên suốt quá trình cài đặt và tổng hợp.
+    \item \textbf{Done:} Các Pull Request đã được rà soát, duyệt và hợp nhất vào nhánh \texttt{main} sau khi xác nhận chạy ổn định trên tập dữ liệu thử nghiệm.
 \end{enumerate}
 
 \subsubsection{Bảng theo dõi tiến độ chi tiết qua các giai đoạn}
 
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{|C{1.2cm}|>{\raggedright\arraybackslash}X|C{2.5cm}|C{2.35cm}|C{2.1cm}|}
+\begin{tabularx}{\textwidth}{|C{1.2cm}|>{\raggedright\arraybackslash}X|C{2.7cm}|C{2.3cm}|C{2.05cm}|}
 \hline
 \textbf{Giai đoạn} & \textbf{Hạng mục công việc} & \textbf{Người phụ trách} & \textbf{Mốc hoàn thành} & \textbf{Trạng thái} \\
 \hline
-GĐ 1 & Phân tích 10 quy trình nghiệp vụ, bảng tần suất, ERD, lược đồ quan hệ 20 bảng, dạng chuẩn và 106 RBTV. & Cả nhóm (TV1--TV4) & Tháng 11/2026 & Hoàn thành \\
+GĐ 1 & Mô tả chi tiết quy trình nghiệp vụ, bảng tần suất chức năng, thiết kế ERD, chuẩn hóa lược đồ 20 bảng và đặc tả 106 RBTV. & Cả nhóm & Tháng 11/2026 & Hoàn thành \\
 \hline
-GĐ 2 & Cài đặt khung CSDL (\texttt{01\_Create\_Schema.sql}, 63 RBTV tĩnh) và script sinh Big Data 931.086 dòng (\texttt{02\_Seed\_Data.sql}). & TV2 (Khung) \& TV4 (Seed Data) & Tuần 1 -- 12/2026 & Hoàn thành \\
+GĐ 2 & Cài đặt khung CSDL (\texttt{01\_Create\_Schema.sql}, 56 RBTV tĩnh) và script sinh Big Data 931.086 dòng (\texttt{02\_Seed\_Data.sql}). & Tiến Phát \& Đình Huy & Tuần 1 -- 12/2026 & Hoàn thành \\
 \hline
-GĐ 2 & Thiết kế \& cài đặt Partition, 16 Index, 18 SP nghiệp vụ, 4 Triggers, 2 Functions cho 6 kịch bản (\texttt{03}--\texttt{08}). & TV1, TV2, TV3, TV4 (mỗi TV 1 phân hệ) & Tuần 2 -- 12/2026 & Hoàn thành \\
+GĐ 2 & Cài đặt Partition, 16 Index, 18 SP nghiệp vụ, 4 Triggers, 2 Functions cho 6 kịch bản (\texttt{03}--\texttt{08}). & Cả nhóm (mỗi thành viên 1 phân hệ) & Tuần 2 -- 12/2026 & Hoàn thành \\
 \hline
-GĐ 2 & Đo hiệu năng Trước/Sau (\texttt{STATISTICS IO/TIME}, Execution Plan), đối chứng A/B và 10 Test Cases kiểm chứng. & Cả nhóm (TV1--TV4) & Tuần 3 -- 12/2026 & Hoàn thành \\
+GĐ 2 & Viết báo cáo thiết kế mức vật lý: xác định kịch bản (đọc/ghi), ma trận tham chiếu truy vấn, mẫu phân tích truy vấn kèm nhận xét, đề xuất giải pháp (Partition, Index) và phân tích kết quả. & Cả nhóm & Tuần 3 -- 12/2026 & Hoàn thành \\
 \hline
-GĐ 2 & Xây dựng ứng dụng Demo hợp nhất 8 Tabs (Streamlit + \texttt{pyodbc}), bộ kiểm thử tự động và Docker SQL Server. & TV2 (App 8 Tabs), TV1 (Kiểm thử), TV3 (Docker) & Tuần 3--4 -- 12/2026 & Hoàn thành \\
+GĐ 2 & Xây dựng ứng dụng Demo hợp nhất 8 Tabs (Streamlit + \texttt{pyodbc}) và thiết lập môi trường Docker SQL Server. & Tiến Phát (App 8 Tabs) \& Minh Huy (Docker) & Tuần 3--4 -- 12/2026 & Hoàn thành \\
 \hline
-GĐ 2 & Chuẩn hóa mã RBTV, tái cấu trúc và hoàn thiện báo cáo LaTeX (Chương 1--7), rà soát biên dịch PDF. & TV4 \& TV2 (tổng hợp), cả nhóm rà soát & Cuối 12/2026 & Hoàn thành \\
+GĐ 2 & Hoàn thiện báo cáo LaTeX (Chương 1--7), rà soát nội dung và biên dịch PDF. & Cả nhóm & Cuối 12/2026 & Hoàn thành \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}
@@ -41,22 +41,23 @@ GĐ 2 & Chuẩn hóa mã RBTV, tái cấu trúc và hoàn thiện báo cáo LaTe
 \subsubsection{Bảng phân công trách nhiệm và mức độ hoàn thành của từng thành viên}
 
 \begin{center}
-\small
-\begin{tabularx}{\textwidth}{|C{0.9cm}|>{\raggedright\arraybackslash}m{3.45cm}|>{\raggedright\arraybackslash}X|C{1.9cm}|C{2.05cm}|}
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{|C{0.75cm}|>{\raggedright\arraybackslash}m{3.25cm}|>{\raggedright\arraybackslash}X|C{1.65cm}|C{1.85cm}|}
 \hline
-\textbf{STT} & \textbf{Họ và tên / MSSV} & \textbf{Phân hệ \& Nhiệm vụ phụ trách chính} & \textbf{Hoàn thành} & \textbf{Vai trò} \\
+\textbf{STT} & \textbf{Họ và tên / MSSV} & \textbf{Nhiệm vụ phụ trách chính (Giai đoạn 1 \& Giai đoạn 2)} & \textbf{Hoàn thành} & \textbf{Vai trò} \\
 \hline
-1 & \textbf{Phạm Bá Quốc Huy}\newline MSSV: \texttt{24120326} & \textbf{TV1 -- KB01, KB02:} Cài đặt \texttt{03\_VanDe1\_CheckIn.sql}, \texttt{05\_VanDe3\_Log\_BaoCao.sql} (Check-in $<50\text{ ms}$, Partition \texttt{CHECK\_IN} 42 phân vùng, báo cáo lấp đầy), bộ 22 kiểm thử tự động và thực nghiệm TV1. & 100\% & Thành viên \\
+1 & \textbf{Phạm Bá Quốc Huy}\newline MSSV: \texttt{24120326} & \textbf{GĐ 1:} Mô tả chi tiết quy trình nghiệp vụ, bảng phân tích tần suất chức năng, mô tả thông tin quan hệ và thuộc tính trong thiết kế mức logic.\newline \textbf{GĐ 2:} Cài đặt \texttt{03\_VanDe1\_CheckIn.sql}, \texttt{05\_VanDe3\_Log\_BaoCao.sql} (Check-in $<50\text{ ms}$, phân vùng \texttt{CHECK\_IN}, báo cáo tỷ lệ lấp đầy); báo cáo phần xác định kịch bản (đọc/ghi), đề xuất giải pháp phân vùng (Partition) và phân tích kết quả KB01--KB02. & 100\% & Thành viên \\
 \hline
-2 & \textbf{Đinh Tiến Phát}\newline MSSV: \texttt{24120405} & \textbf{TV2 -- KB03, KB04:} Cài đặt \texttt{04\_VanDe2\_OverbookingPT.sql}, \texttt{07\_VanDe5\_DieuChuyenNS.sql} (Chống Overbooking \texttt{SERIALIZABLE}, điều chuyển nhân sự theo lịch sử \& hoa hồng), khởi tạo repo, đồng bộ RBTV, phát triển App Demo Streamlit 8 Tabs và điều phối nhóm. & 100\% & Nhóm trưởng \\
+2 & \textbf{Đinh Tiến Phát}\newline MSSV: \texttt{24120405} & \textbf{GĐ 1:} Đặc tả ràng buộc toàn vẹn (bối cảnh, nội dung, bảng tầm ảnh hưởng).\newline \textbf{GĐ 2:} Khởi tạo kho lưu trữ và điều phối nhóm; cài đặt \texttt{04\_VanDe2\_OverbookingPT.sql}, \texttt{07\_VanDe5\_DieuChuyenNS.sql} (chống Overbooking \texttt{SERIALIZABLE}, điều chuyển nhân sự \& hoa hồng); báo cáo phần mẫu phân tích truy vấn và nhận xét; xây dựng ứng dụng Demo (Streamlit 8 Tabs) và rà soát báo cáo. & 100\% & Nhóm trưởng \\
 \hline
-3 & \textbf{Bùi Ngọc Minh Huy}\newline MSSV: \texttt{24120321} & \textbf{TV3 -- KB05:} Cài đặt \texttt{06\_VanDe4\_HangHoiVien.sql} (POS hóa đơn JSON, Trigger Loyalty $O(1)$, Partition \texttt{HOA\_DON} 17 phân vùng, báo cáo doanh thu \& Top dịch vụ), thực nghiệm đối chứng $O(N)$ vs $O(1)$ và thiết lập môi trường Docker. & 100\% & Thành viên \\
+3 & \textbf{Bùi Ngọc Minh Huy}\newline MSSV: \texttt{24120321} & \textbf{GĐ 1:} Xác định khóa, tập phụ thuộc hàm, phân tích dạng chuẩn và kết luận dạng chuẩn của lược đồ CSDL.\newline \textbf{GĐ 2:} Cài đặt \texttt{06\_VanDe4\_HangHoiVien.sql} (POS hóa đơn JSON, đồng bộ Loyalty $O(1)$, phân vùng \texttt{HOA\_DON}, báo cáo doanh thu \& Top dịch vụ); báo cáo phần đề xuất giải pháp chỉ mục (Index), phân tích kết quả (đối chứng $O(N)$ vs $O(1)$, đánh đổi Trade-offs) và thiết lập Docker. & 100\% & Thành viên \\
 \hline
-4 & \textbf{Lê Đình Huy}\newline MSSV: \texttt{24120324} & \textbf{TV4 -- Big Data \& KB06:} Xây dựng \texttt{02\_Seed\_Data.sql} (931.086 dòng), cài đặt \texttt{08\_Kho\_Va\_ThongKe.sql} (tồn kho không âm, cảnh báo định mức, thống kê CSKH), đo Execution Plan KB06, lập ma trận truy vấn và hoàn thiện báo cáo Chương 5--7. & 100\% & Thành viên \\
+4 & \textbf{Lê Đình Huy}\newline MSSV: \texttt{24120324} & \textbf{GĐ 1:} Thiết kế mô hình thực thể kết hợp (ERD) và hỗ trợ mô tả các ràng buộc toàn vẹn.\newline \textbf{GĐ 2:} Xây dựng \texttt{02\_Seed\_Data.sql} (931.086 dòng), cài đặt \texttt{08\_Kho\_Va\_ThongKe.sql} (tồn kho không âm, cảnh báo định mức, thống kê CSKH); báo cáo phần ma trận tham chiếu truy vấn và nhận xét, phân tích kết quả (Execution Plan KB06) và rà soát báo cáo. & 100\% & Thành viên \\
 \hline
 \end{tabularx}
 \par\vspace{6pt}
-\textit{Bảng 7.2: Phân công nhiệm vụ các thành viên Nhóm 10}
+\textit{Bảng 7.2: Phân công nhiệm vụ các thành viên Nhóm 10 qua 2 giai đoạn}
 \end{center}
 
 \subsubsection{Tự đánh giá và Đánh giá chéo mức độ đóng góp cá nhân}
@@ -64,17 +65,17 @@ GĐ 2 & Chuẩn hóa mã RBTV, tái cấu trúc và hoàn thiện báo cáo LaTe
 \begin{center}
 \small
 \renewcommand{\arraystretch}{1.05}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.1cm}|C{1.75cm}|C{1.75cm}|C{1.75cm}|C{1.75cm}|>{\centering\arraybackslash}X|}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.3cm}|C{1.8cm}|C{1.8cm}|C{1.8cm}|C{1.8cm}|>{\centering\arraybackslash}X|}
 \hline
-\textbf{Thành viên} & \textbf{TV1 chấm} & \textbf{TV2 chấm} & \textbf{TV3 chấm} & \textbf{TV4 chấm} & \textbf{Đóng góp chốt (\%)} \\
+\textbf{Thành viên} & \textbf{Quốc Huy chấm} & \textbf{Tiến Phát chấm} & \textbf{Minh Huy chấm} & \textbf{Đình Huy chấm} & \textbf{Đóng góp chốt (\%)} \\
 \hline
-TV1 -- Phạm Bá Quốc Huy & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
+Phạm Bá Quốc Huy & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
 \hline
-TV2 -- Đinh Tiến Phát & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
+Đinh Tiến Phát & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
 \hline
-TV3 -- Bùi Ngọc Minh Huy & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
+Bùi Ngọc Minh Huy & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
 \hline
-TV4 -- Lê Đình Huy & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
+Lê Đình Huy & 100\% & 100\% & 100\% & 100\% & \textbf{25\%} \\
 \hline
 \end{tabularx}
 \par\vspace{4pt}
