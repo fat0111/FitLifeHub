@@ -5,7 +5,11 @@
 \usepackage[english, vietnamese]{babel}
 \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\IfFontExistsTF{Liberation Serif}{\setmainfont{Liberation Serif}}{\setmainfont{DejaVu Serif}}}
 \IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}[Scale=0.85]}{\IfFontExistsTF{Liberation Mono}{\setmonofont{Liberation Mono}[Scale=0.85]}{\setmonofont{Consolas}[Scale=0.88]}}
-\emergencystretch=1.5em
+\emergencystretch=2.5em
+\newenvironment{keepblock}{\par\vspace{0.55em}\noindent\begin{minipage}{\textwidth}\setlength{\parskip}{3pt}}{\end{minipage}\par\vspace{0.15em}}
+\makeatletter
+\newcommand{\relhead}[1]{\par\penalty-100\vskip 0pt plus 5\baselineskip\penalty-250\vskip 0pt plus -5\baselineskip\vspace{4pt}\noindent\textbf{#1}\par\nobreak\@afterheading}
+\makeatother
 
 \usepackage[normalem]{ulem}
 \newcommand{\pk}[1]{\bgroup\ULdepth=1.8pt\uline{#1}\egroup}
@@ -521,7 +525,7 @@ Phần này đặc tả chi tiết các quy tắc nghiệp vụ và điều ki�
     \hspace*{1em}\small\texttt{MaCN} $\rightarrow$ \texttt{CHI\_NHANH(MaCN)}; \quad \texttt{MaNV} $\rightarrow$ \texttt{NHAN\_VIEN(MaNV)}; \quad \texttt{MaHV} $\rightarrow$ \texttt{HOI\_VIEN(MaHV)}\normalsize
     \item \textbf{CHI\_TIET\_HOA\_DON}(\pk{MaCTHD}, SoLuong, DonGia, ThanhTien, \fk{MaHD}, \fk{MaGoi}?, \fk{MaSP}?) \\
     \hspace*{1em}\small\texttt{MaHD} $\rightarrow$ \texttt{HOA\_DON(MaHD)}; \quad \texttt{MaGoi} $\rightarrow$ \texttt{GOI\_DICH\_VU(MaGoi)}; \quad \texttt{MaSP} $\rightarrow$ \texttt{SAN\_PHAM(MaSP)}\normalsize
-    \item \textbf{THANH\_TOAN}(\pk{MaTT}, ThoiGianTT, SoTien, HinhThucTT, MaGiaoDichNgoai, TrangThaiTT, \fk{MaHD}) \\
+    \item \textbf{THANH\_TOAN}(\pk{MaTT}, ThoiGianTT, SoTien, HinhThucTT, MaGiaoDichNgoai, TrangThaiTT, \\ \fk{MaHD}) \\
     \hspace*{1em}\small\texttt{MaHD} $\rightarrow$ \texttt{HOA\_DON(MaHD)}\normalsize
     \item \textbf{DANG\_KY\_GOI}(\pk{MaDK}, NgayBatDau, NgayKetThuc, SoBuoiConLai, TrangThai, \fk{MaHV}, \fk{MaGoi}, \fk{MaHD}?) \\
     \hspace*{1em}\small\texttt{MaHV} $\rightarrow$ \texttt{HOI\_VIEN(MaHV)}; \quad \texttt{MaGoi} $\rightarrow$ \texttt{GOI\_DICH\_VU(MaGoi)}; \quad \texttt{MaHD} $\rightarrow$ \texttt{HOA\_DON(MaHD)}\normalsize
@@ -573,7 +577,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
 
 \subsubsection{Phân tích từng quan hệ}
 
-\textbf{1. HANG\_HOI\_VIEN(\pk{MaHang}, TenHang, ChiTieuToiThieu, MoTa)}
+\relhead{1. HANG\_HOI\_VIEN(\pk{MaHang}, TenHang, ChiTieuToiThieu, MoTa)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -585,7 +589,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Thuộc tính nguyên tử (1NF); khóa đơn nên không có phụ thuộc riêng phần (2NF); mọi định thức (\texttt{MaHang}, \texttt{TenHang}) đều là siêu khóa (BCNF, kéo theo 3NF).
 \end{itemize}
 
-\textbf{2. HOI\_VIEN(\pk{MaHV}, HoTen, SoDienThoai, Email, CCCD, GioiTinh, NgaySinh, NgayDangKy, TrangThai, DiemTichLuy, TongChiTieuNam, \fk{MaHang})}
+\relhead{2. HOI\_VIEN(\pk{MaHV}, HoTen, SoDienThoai, Email, CCCD, GioiTinh, NgaySinh, NgayDangKy, TrangThai, DiemTichLuy, TongChiTieuNam, \fk{MaHang})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -600,7 +604,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lý do giữ nguyên:} \texttt{DiemTichLuy}, \texttt{TongChiTieuNam} và \texttt{MaHang} là các thuộc tính tổng hợp/dẫn xuất được lưu trực tiếp trên hồ sơ hội viên nhằm giải quyết Vấn đề 4 của đề bài: loại bỏ việc tính lại toàn bộ hóa đơn 12 tháng mỗi khi thanh toán để in hóa đơn tức thì ($O(1)$), đồng thời được đồng bộ bằng Trigger.
 \end{itemize}
 
-\textbf{3. CHI\_NHANH(\pk{MaCN}, TenCN, DiaChi, SoDienThoai, GioMoCua, GioDongCua, TrangThai)}
+\relhead{3. CHI\_NHANH(\pk{MaCN}, TenCN, DiaChi, SoDienThoai, GioMoCua, GioDongCua, TrangThai)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -612,7 +616,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Chỉ có một định thức là \texttt{MaCN}, là siêu khóa.
 \end{itemize}
 
-\textbf{4. NHAN\_VIEN(\pk{MaNV}, HoTen, SoDienThoai, ChucVu, LuongCoBan, NgayVaoLam, TrangThai, \fk{MaCNHienTai})}
+\relhead{4. NHAN\_VIEN(\pk{MaNV}, HoTen, SoDienThoai, ChucVu, LuongCoBan, NgayVaoLam, TrangThai, \fk{MaCNHienTai})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -625,7 +629,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lưu ý:} \texttt{ChucVu}, \texttt{LuongCoBan}, \texttt{MaCNHienTai} lặp lại thông tin của giai đoạn công tác hiện tại trong LICH\_SU\_CONG\_TAC để tra cứu nhanh. Đây là dư thừa giữa hai quan hệ; khi điều chuyển phải cập nhật đồng thời hai nơi.
 \end{itemize}
 
-\textbf{5. LICH\_SU\_CONG\_TAC(\pk{MaLSCT}, ChucVu, LuongCoBan, NgayBatDau, NgayKetThuc, \fk{MaNV}, \fk{MaCN})}
+\relhead{5. LICH\_SU\_CONG\_TAC(\pk{MaLSCT}, ChucVu, LuongCoBan, NgayBatDau, NgayKetThuc, \fk{MaNV}, \fk{MaCN})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -638,7 +642,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Với khóa dự tuyển (\texttt{MaNV}, \texttt{NgayBatDau}), không thuộc tính nào phụ thuộc riêng vào \texttt{MaNV} hoặc \texttt{NgayBatDau} (đạt 2NF); hai định thức \texttt{MaLSCT} và (\texttt{MaNV}, \texttt{NgayBatDau}) đều là siêu khóa.
 \end{itemize}
 
-\textbf{6. DICH\_VU(\pk{MaDV}, TenDV, LoaiDV, MoTa, TrangThai)}
+\relhead{6. DICH\_VU(\pk{MaDV}, TenDV, LoaiDV, MoTa, TrangThai)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -650,7 +654,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Chỉ có định thức \texttt{MaDV}, là siêu khóa.
 \end{itemize}
 
-\textbf{7. CHI\_NHANH\_DICH\_VU(\pkfk{MaCN}, \pkfk{MaDV}, NgayBatDau, NgayKetThuc)}
+\relhead{7. CHI\_NHANH\_DICH\_VU(\pkfk{MaCN}, \pkfk{MaDV}, NgayBatDau, NgayKetThuc)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -663,7 +667,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lưu ý:} với khóa này mỗi cặp chi nhánh -- dịch vụ chỉ lưu được một giai đoạn cung cấp. Nếu cần ghi nhận dịch vụ ngừng rồi cung cấp lại, phải thêm \texttt{NgayBatDau} vào khóa.
 \end{itemize}
 
-\textbf{8. GOI\_DICH\_VU(\pk{MaGoi}, TenGoi, LoaiGoi, ThoiHanThang, SoBuoiPT, GiaTien, TrangThai)}
+\relhead{8. GOI\_DICH\_VU(\pk{MaGoi}, TenGoi, LoaiGoi, ThoiHanThang, SoBuoiPT, GiaTien, TrangThai)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -675,7 +679,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Chỉ có định thức \texttt{MaGoi}, là siêu khóa. Việc \texttt{ThoiHanThang}, \texttt{SoBuoiPT} có thể NULL (``nếu áp dụng'') không ảnh hưởng dạng chuẩn.
 \end{itemize}
 
-\textbf{9. SAN\_PHAM(\pk{MaSP}, TenSP, LoaiSP, DonViTinh, GiaBan, TrangThai)}
+\relhead{9. SAN\_PHAM(\pk{MaSP}, TenSP, LoaiSP, DonViTinh, GiaBan, TrangThai)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -688,7 +692,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lưu ý:} \texttt{GiaBan} là giá hiện tại; giá tại thời điểm bán được lưu riêng ở \texttt{CHI\_TIET\_HOA\_DON.DonGia}.
 \end{itemize}
 
-\textbf{10. TON\_KHO(\pkfk{MaCN}, \pkfk{MaSP}, SoLuongTon, MucTonToiThieu, NgayCapNhat)}
+\relhead{10. TON\_KHO(\pkfk{MaCN}, \pkfk{MaSP}, SoLuongTon, MucTonToiThieu, NgayCapNhat)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -701,7 +705,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Giả định:} \texttt{MucTonToiThieu} đặt riêng cho từng cặp chi nhánh -- sản phẩm. Nếu mọi chi nhánh dùng chung một ngưỡng cho mỗi sản phẩm thì thuộc tính này chỉ phụ thuộc \texttt{MaSP} (vi phạm 2NF) và phải chuyển sang SAN\_PHAM.
 \end{itemize}
 
-\textbf{11. LICH\_SU\_KHO(\pk{MaGiaoDichKho}, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, \fk{MaCN}, \fk{MaSP}, \fk{MaNV}, \fk{MaHD}?)}
+\relhead{11. LICH\_SU\_KHO(\pk{MaGiaoDichKho}, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, \fk{MaCN}, \fk{MaSP}, \fk{MaNV}, \fk{MaHD}?)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -713,7 +717,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Khóa đơn nên không có phụ thuộc riêng phần; định thức duy nhất là khóa.
 \end{itemize}
 
-\textbf{12. HOA\_DON(\pk{MaHD}, NgayLap, TongTien, GiamGia, ThanhTien, TrangThai, \fk{MaCN}, \fk{MaNV}, \fk{MaHV}?)}
+\relhead{12. HOA\_DON(\pk{MaHD}, NgayLap, TongTien, GiamGia, ThanhTien, TrangThai, \fk{MaCN}, \fk{MaNV}, \fk{MaHV}?)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -727,7 +731,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lý do giữ nguyên:} \texttt{ThanhTien} là thuộc tính dẫn xuất, được lưu để các báo cáo doanh thu (tần suất cao) và thanh toán không phải tính lại. Cần ràng buộc \texttt{ThanhTien = TongTien $-$ GiamGia} (CHECK hoặc trigger) để tránh lệch. \texttt{TongTien} cũng bằng tổng \texttt{ThanhTien} các dòng của CHI\_TIET\_HOA\_DON (dư thừa giữa hai quan hệ).
 \end{itemize}
 
-\textbf{13. CHI\_TIET\_HOA\_DON(\pk{MaCTHD}, SoLuong, DonGia, ThanhTien, \fk{MaHD}, \fk{MaGoi}?, \fk{MaSP}?)}
+\relhead{13. CHI\_TIET\_HOA\_DON(\pk{MaCTHD}, SoLuong, DonGia, ThanhTien, \fk{MaHD}, \fk{MaGoi}?, \fk{MaSP}?)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -741,7 +745,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lý do giữ nguyên:} \texttt{ThanhTien} dẫn xuất được lưu sẵn để cộng thành \texttt{TongTien} của hóa đơn nhanh hơn; cần CHECK \texttt{ThanhTien = SoLuong $\times$ DonGia}.
 \end{itemize}
 
-\textbf{14. THANH\_TOAN(\pk{MaTT}, ThoiGianTT, SoTien, HinhThucTT, MaGiaoDichNgoai, \\ TrangThaiTT, \fk{MaHD})}
+\relhead{14. THANH\_TOAN(\pk{MaTT}, ThoiGianTT, SoTien, HinhThucTT, MaGiaoDichNgoai, \\ TrangThaiTT, \fk{MaHD})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -753,7 +757,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Khóa đơn; định thức duy nhất là khóa.
 \end{itemize}
 
-\textbf{15. DANG\_KY\_GOI(\pk{MaDK}, NgayBatDau, NgayKetThuc, SoBuoiConLai, TrangThai, \fk{MaHV}, \fk{MaGoi}, \fk{MaHD}?)}
+\relhead{15. DANG\_KY\_GOI(\pk{MaDK}, NgayBatDau, NgayKetThuc, SoBuoiConLai, TrangThai, \fk{MaHV}, \fk{MaGoi}, \fk{MaHD}?)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -766,7 +770,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lưu ý:} \texttt{SoBuoiConLai} là số liệu tổng hợp (\texttt{SoBuoiPT} của gói trừ tổng \texttt{SoBuoiSuDung} trong LICH\_SU\_SU\_DUNG\_PT), lưu sẵn để kiểm tra quyền lợi nhanh. Đây là dư thừa giữa các quan hệ, cần cập nhật cùng lúc khi ghi nhận buổi PT.
 \end{itemize}
 
-\textbf{16. LICH\_HEN\_PT(\pk{MaLich}, ThoiGianBatDau, ThoiGianKetThuc, TrangThai, \fk{MaHV}, \fk{MaNV}, \fk{MaCN}, \fk{MaDK})}
+\relhead{16. LICH\_HEN\_PT(\pk{MaLich}, ThoiGianBatDau, ThoiGianKetThuc, TrangThai, \fk{MaHV}, \fk{MaNV}, \fk{MaCN}, \fk{MaDK})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -780,7 +784,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lý do giữ nguyên:} \texttt{MaHV} được giữ lại (đề bài liệt kê \texttt{MaHV} là khóa ngoại của LICH\_HEN\_PT) để tra cứu lịch của hội viên mà không phải nối thêm DANG\_KY\_GOI. Cần ràng buộc để \texttt{MaHV} của lịch hẹn luôn trùng \texttt{MaHV} của đăng ký gói tương ứng.
 \end{itemize}
 
-\textbf{17. LICH\_SU\_SU\_DUNG\_PT(\pk{MaSuDung}, ThoiDiemXacNhan, SoBuoiSuDung, GhiChu, \fk{MaLich}, \fk{MaDK})}
+\relhead{17. LICH\_SU\_SU\_DUNG\_PT(\pk{MaSuDung}, ThoiDiemXacNhan, SoBuoiSuDung, GhiChu, \fk{MaLich}, \fk{MaDK})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -794,7 +798,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lưu ý:} \texttt{MaDK} cũng suy ra được từ LICH\_HEN\_PT qua \texttt{MaLich}; đây là dư thừa giữa hai quan hệ, cần bảo đảm giá trị trùng nhau.
 \end{itemize}
 
-\textbf{18. CHECK\_IN(\pk{MaCheckIn}, ThoiGianVao, ThoiGianRa, MaThietBi, KetQuaXacThuc, \fk{MaHV}, \fk{MaCN})}
+\relhead{18. CHECK\_IN(\pk{MaCheckIn}, ThoiGianVao, ThoiGianRa, MaThietBi, KetQuaXacThuc, \fk{MaHV}, \fk{MaCN})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -806,7 +810,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Dạng chuẩn: BCNF.} Khóa đơn; định thức duy nhất là khóa.
 \end{itemize}
 
-\textbf{19. LICH\_SU\_DIEM(\pk{MaLS\_Diem}, ThoiGian, LoaiGiaoDich, SoDiem, GhiChu, \fk{MaHV}, \fk{MaHD}?)}
+\relhead{19. LICH\_SU\_DIEM(\pk{MaLS\_Diem}, ThoiGian, LoaiGiaoDich, SoDiem, GhiChu, \fk{MaHV}, \fk{MaHD}?)}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -819,7 +823,7 @@ BCNF & Với mọi phụ thuộc hàm không tầm thường \texttt{X $\rightar
     \item \textbf{Lưu ý:} quy tắc chống cộng điểm trùng khi thanh toán xử lý lặp là ràng buộc nghiệp vụ riêng, không phải phụ thuộc hàm.
 \end{itemize}
 
-\textbf{20. LICH\_SU\_HANG(\pk{MaLSHang}, NamXetHang, TongChiTieu, NgayCapNhat, \\ \fk{MaHV}, \fk{MaHang})}
+\relhead{20. LICH\_SU\_HANG(\pk{MaLSHang}, NamXetHang, TongChiTieu, NgayCapNhat, \\ \fk{MaHV}, \fk{MaHang})}
 \begin{itemize}
     \item \textbf{Phụ thuộc hàm:}
     \begin{itemize}
@@ -929,12 +933,13 @@ DANG\_KY\_GOI.MaHD, LICH\_SU\_KHO.MaHD, LICH\_SU\_DIEM.MaHD & Cho phép NULL (ph
 
 \subsubsection{A. Ràng buộc liên bộ}
 
+\begin{keepblock}
 \textbf{RBTV01. CCCD hội viên duy nhất} \\
 \textbf{Bối cảnh:} HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{HOI\_VIEN} \; (t_1 \neq t_2 \Rightarrow t_1.\text{CCCD} \neq t_2.\text{CCCD})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV01} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -942,15 +947,16 @@ DANG\_KY\_GOI.MaHD, LICH\_SU\_KHO.MaHD, LICH\_SU\_DIEM.MaHD & Cho phép NULL (ph
 HOI\_VIEN & + & $-$ & +(CCCD) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV02. Tên hạng hội viên duy nhất} \\
 \textbf{Bối cảnh:} HANG\_HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{HANG\_HOI\_VIEN} \; (t_1 \neq t_2 \Rightarrow t_1.\text{TenHang} \neq t_2.\text{TenHang})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV02} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -958,15 +964,16 @@ HOI\_VIEN & + & $-$ & +(CCCD) \\
 HANG\_HOI\_VIEN & + & $-$ & +(TenHang) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV03. Mỗi lịch hẹn chỉ được ghi nhận sử dụng một lần} \\
 \textbf{Bối cảnh:} LICH\_SU\_SU\_DUNG\_PT \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_SU\_SU\_DUNG\_PT} \; (t_1 \neq t_2 \Rightarrow t_1.\text{MaLich} \neq t_2.\text{MaLich})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV03} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -974,15 +981,16 @@ HANG\_HOI\_VIEN & + & $-$ & +(TenHang) \\
 LICH\_SU\_SU\_DUNG\_PT & + & $-$ & +(MaLich) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV04. Mỗi hội viên có một kết quả hạng cho mỗi năm xét hạng} \\
 \textbf{Bối cảnh:} LICH\_SU\_HANG \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_SU\_HANG} \; (t_1 \neq t_2 \Rightarrow t_1.\text{MaHV} \neq t_2.\text{MaHV} \lor t_1.\text{NamXetHang} \neq t_2.\text{NamXetHang})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV04} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -990,16 +998,17 @@ LICH\_SU\_SU\_DUNG\_PT & + & $-$ & +(MaLich) \\
 LICH\_SU\_HANG & + & $-$ & +(MaHV, NamXetHang) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV05. Mã giao dịch ngoài không bị ghi nhận lặp} \\
 \textbf{Bối cảnh:} THANH\_TOAN \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{THANH\_TOAN}$ $(t_1 \neq t_2 \land t_1.\text{MaGiaoDichNgoai} \neq \text{NULL}$ \\
 $\Rightarrow t_1.\text{MaGiaoDichNgoai} \neq t_2.\text{MaGiaoDichNgoai})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV05} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1007,15 +1016,16 @@ $\Rightarrow t_1.\text{MaGiaoDichNgoai} \neq t_2.\text{MaGiaoDichNgoai})$
 THANH\_TOAN & + & $-$ & +(MaGiaoDichNgoai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV06. Mỗi hóa đơn chỉ được cộng điểm một lần} \\
 \textbf{Bối cảnh:} LICH\_SU\_DIEM \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_SU\_DIEM} \; (t_1 \neq t_2 \land t_1.\text{LoaiGiaoDich} = \text{'Cộng'} \land t_1.\text{MaHD} \neq \text{NULL} \Rightarrow \neg(t_2.\text{LoaiGiaoDich} = \text{'Cộng'} \land t_2.\text{MaHD} = t_1.\text{MaHD}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV06} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1023,15 +1033,16 @@ THANH\_TOAN & + & $-$ & +(MaGiaoDichNgoai) \\
 LICH\_SU\_DIEM & + & $-$ & +(MaHD, LoaiGiaoDich) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV07. Một HLV không có hai lịch hẹn còn hiệu lực chồng lấn thời gian} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_HEN\_PT} \; (t_1 \neq t_2 \land t_1.\text{MaNV} = t_2.\text{MaNV} \land t_1.\text{TrangThai} \neq \text{'Hủy'} \land t_2.\text{TrangThai} \neq \text{'Hủy'} \Rightarrow t_1.\text{ThoiGianKetThuc} \le t_2.\text{ThoiGianBatDau} \lor t_2.\text{ThoiGianKetThuc} \le t_1.\text{ThoiGianBatDau})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV07} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1039,15 +1050,16 @@ LICH\_SU\_DIEM & + & $-$ & +(MaHD, LoaiGiaoDich) \\
 LICH\_HEN\_PT & + & $-$ & +(MaNV, ThoiGianBatDau, ThoiGianKetThuc, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV08. Một hội viên không có hai lịch PT chồng lấn} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_HEN\_PT} \; (t_1 \neq t_2 \land t_1.\text{MaHV} = t_2.\text{MaHV} \land t_1.\text{TrangThai} \neq \text{'Hủy'} \land t_2.\text{TrangThai} \neq \text{'Hủy'} \Rightarrow t_1.\text{ThoiGianKetThuc} \le t_2.\text{ThoiGianBatDau} \lor t_2.\text{ThoiGianKetThuc} \le t_1.\text{ThoiGianBatDau})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV08} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1055,15 +1067,16 @@ LICH\_HEN\_PT & + & $-$ & +(MaNV, ThoiGianBatDau, ThoiGianKetThuc, TrangThai) \\
 LICH\_HEN\_PT & + & $-$ & +(MaHV, ThoiGianBatDau, ThoiGianKetThuc, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV09. Các giai đoạn công tác của cùng một nhân viên không chồng lấn} \\
 \textbf{Bối cảnh:} LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_SU\_CONG\_TAC} \; (t_1 \neq t_2 \land t_1.\text{MaNV} = t_2.\text{MaNV} \Rightarrow t_1.\text{NgayKetThuc} < t_2.\text{NgayBatDau} \lor t_2.\text{NgayKetThuc} < t_1.\text{NgayBatDau})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV09} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1071,15 +1084,16 @@ LICH\_HEN\_PT & + & $-$ & +(MaHV, ThoiGianBatDau, ThoiGianKetThuc, TrangThai) \\
 LICH\_SU\_CONG\_TAC & + & $-$ & +(MaNV, NgayBatDau, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV10. Mỗi nhân viên có tối đa một bản ghi công tác đang hiệu lực} \\
 \textbf{Bối cảnh:} LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_CONG\_TAC} \; (\text{card}(\{s \mid s \in \text{LICH\_SU\_CONG\_TAC} \land s.\text{MaNV} = t.\text{MaNV} \land s.\text{NgayKetThuc} = \text{NULL}\}) \le 1)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV10} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1087,15 +1101,16 @@ LICH\_SU\_CONG\_TAC & + & $-$ & +(MaNV, NgayBatDau, NgayKetThuc) \\
 LICH\_SU\_CONG\_TAC & + & $-$ & +(MaNV, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV11. Mỗi chi nhánh có tối đa một quản lý chi nhánh tại một thời điểm (đúng một trong trạng thái vận hành ổn định)} \\
 \textbf{Bối cảnh:} LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_CONG\_TAC} \; (t.\text{ChucVu} = \text{'Quản lý chi nhánh'} \Rightarrow \text{card}(\{s \mid s \in \text{LICH\_SU\_CONG\_TAC} \land s.\text{ChucVu} = \text{'Quản lý chi nhánh'} \land s.\text{MaCN} = t.\text{MaCN} \land (s.\text{NgayKetThuc} = \text{NULL} \lor s.\text{NgayKetThuc} \ge t.\text{NgayBatDau}) \land (t.\text{NgayKetThuc} = \text{NULL} \lor t.\text{NgayKetThuc} \ge s.\text{NgayBatDau})\}) \le 1)$. Trong vận hành ổn định mỗi chi nhánh có đúng 1 quản lý; ngưỡng $\le 1$ cho phép trạng thái chuyển giao tạm thời khi điều chuyển nhân sự (Chương~5).
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV11} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1103,15 +1118,16 @@ LICH\_SU\_CONG\_TAC & + & $-$ & +(MaNV, NgayKetThuc) \\
 LICH\_SU\_CONG\_TAC & + & + & +(MaCN, ChucVu, NgayBatDau, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV12. Ngưỡng chi tiêu tăng dần theo hạng} \\
 \textbf{Bối cảnh:} HANG\_HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{HANG\_HOI\_VIEN} \; (((t_1.\text{TenHang} = \text{'Silver'} \land t_2.\text{TenHang} = \text{'Gold'}) \lor (t_1.\text{TenHang} = \text{'Gold'} \land t_2.\text{TenHang} = \text{'Platinum'})) \Rightarrow t_1.\text{ChiTieuToiThieu} < t_2.\text{ChiTieuToiThieu})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV12} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1119,15 +1135,16 @@ LICH\_SU\_CONG\_TAC & + & + & +(MaCN, ChucVu, NgayBatDau, NgayKetThuc) \\
 HANG\_HOI\_VIEN & + & $-$ & +(TenHang, ChiTieuToiThieu) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV13. Tổng điểm của mỗi hội viên không âm} \\
 \textbf{Bối cảnh:} LICH\_SU\_DIEM \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_DIEM} \; (\sum \{s.\text{SoDiem} \mid s \in \text{LICH\_SU\_DIEM} \land s.\text{MaHV} = t.\text{MaHV}\} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV13} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1135,16 +1152,18 @@ HANG\_HOI\_VIEN & + & $-$ & +(TenHang, ChiTieuToiThieu) \\
 LICH\_SU\_DIEM & + & + & +(MaHV, SoDiem) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \subsubsection{B. Ràng buộc miền giá trị}
 
+\begin{keepblock}
 \textbf{RBTV14. Trạng thái chi nhánh} \\
 \textbf{Bối cảnh:} CHI\_NHANH \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_NHANH} \; (t.\text{TrangThai} \in \{\text{'Hoạt động'}, \text{'Tạm ngưng'}, \text{'Đóng cửa'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV14} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1152,16 +1171,17 @@ LICH\_SU\_DIEM & + & + & +(MaHV, SoDiem) \\
 CHI\_NHANH & + & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV15. Định dạng số điện thoại} \\
 \textbf{Bối cảnh:} CHI\_NHANH, HOI\_VIEN, NHAN\_VIEN \\
 \textbf{Nội dung:} $\text{DOM}(\text{SoDienThoai}) = \{s \in \text{CHAR}(10) \mid s[1] = \text{'0'} \land (\forall i \in [1, 10]: s[i] \in [\text{'0'}..\text{'9'}])\}$ \\
 $\forall t \in \text{CHI\_NHANH} \; (t.\text{SoDienThoai} \in \text{DOM}(\text{SoDienThoai}))$ $\land$ $\forall t \in \text{HOI\_VIEN} \; (t.\text{SoDienThoai} \in \text{DOM}(\text{SoDienThoai}))$ $\land$ $\forall t \in \text{NHAN\_VIEN} \; (t.\text{SoDienThoai} \in \text{DOM}(\text{SoDienThoai}))$ (bắt buộc \texttt{NOT NULL} trên cả ba quan hệ).
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV15} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1173,15 +1193,16 @@ HOI\_VIEN & + & $-$ & +(SoDienThoai) \\
 NHAN\_VIEN & + & $-$ & +(SoDienThoai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV16. Loại và trạng thái dịch vụ} \\
 \textbf{Bối cảnh:} DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{DICH\_VU} \; (t.\text{LoaiDV} \in \{\text{'Gym'}, \text{'Yoga'}, \text{'GroupX'}, \text{'PT'}, \text{'Spa'}\} \land t.\text{TrangThai} \in \{\text{'Đang cung cấp'}, \text{'Ngừng cung cấp'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV16} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1189,15 +1210,16 @@ NHAN\_VIEN & + & $-$ & +(SoDienThoai) \\
 DICH\_VU & + & $-$ & +(LoaiDV, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV17. Giới tính hội viên} \\
 \textbf{Bối cảnh:} HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOI\_VIEN} \; (t.\text{GioiTinh} = \text{NULL} \lor t.\text{GioiTinh} \in \{\text{'Nam'}, \text{'Nữ'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV17} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1205,15 +1227,16 @@ DICH\_VU & + & $-$ & +(LoaiDV, TrangThai) \\
 HOI\_VIEN & + & $-$ & +(GioiTinh) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV18. Định dạng email} \\
 \textbf{Bối cảnh:} HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOI\_VIEN} \; (t.\text{Email} = \text{NULL} \lor t.\text{Email đúng định dạng địa chỉ email})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV18} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1221,15 +1244,16 @@ HOI\_VIEN & + & $-$ & +(GioiTinh) \\
 HOI\_VIEN & + & $-$ & +(Email) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV19. Định dạng CCCD} \\
 \textbf{Bối cảnh:} HOI\_VIEN \\
 \textbf{Nội dung:} $\text{DOM}(\text{CCCD}) = \{s \in \text{CHAR}(12) \mid \forall i \in [1, 12]: s[i] \in [\text{'0'}..\text{'9'}]\}; \quad \forall t \in \text{HOI\_VIEN} \; (t.\text{CCCD} \in \text{DOM}(\text{CCCD}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV19} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1237,15 +1261,16 @@ HOI\_VIEN & + & $-$ & +(Email) \\
 HOI\_VIEN & + & $-$ & +(CCCD) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV20. Trạng thái hội viên} \\
 \textbf{Bối cảnh:} HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOI\_VIEN} \; (t.\text{TrangThai} \in \{\text{'Hoạt động'}, \text{'Ngưng'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV20} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1253,15 +1278,16 @@ HOI\_VIEN & + & $-$ & +(CCCD) \\
 HOI\_VIEN & + & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV21. Loại gói dịch vụ} \\
 \textbf{Bối cảnh:} GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{GOI\_DICH\_VU} \; (t.\text{LoaiGoi} \in \{\text{'Gym'}, \text{'Yoga'}, \text{'PT'}, \text{'Spa'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV21} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1269,15 +1295,16 @@ HOI\_VIEN & + & $-$ & +(TrangThai) \\
 GOI\_DICH\_VU & + & $-$ & +(LoaiGoi) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV22. Số buổi PT của gói} \\
 \textbf{Bối cảnh:} GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{GOI\_DICH\_VU} \; (t.\text{SoBuoiPT} = \text{NULL} \lor t.\text{SoBuoiPT} > 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV22} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1285,15 +1312,16 @@ GOI\_DICH\_VU & + & $-$ & +(LoaiGoi) \\
 GOI\_DICH\_VU & + & $-$ & +(SoBuoiPT) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV23. Giá gói không âm} \\
 \textbf{Bối cảnh:} GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{GOI\_DICH\_VU} \; (t.\text{GiaTien} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV23} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1301,15 +1329,16 @@ GOI\_DICH\_VU & + & $-$ & +(SoBuoiPT) \\
 GOI\_DICH\_VU & + & $-$ & +(GiaTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV24. Số buổi còn lại không âm} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI \\
 \textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (t.\text{SoBuoiConLai} = \text{NULL} \lor t.\text{SoBuoiConLai} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV24} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1317,15 +1346,16 @@ GOI\_DICH\_VU & + & $-$ & +(GiaTien) \\
 DANG\_KY\_GOI & + & $-$ & +(SoBuoiConLai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV25. Trạng thái đăng ký gói} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI \\
 \textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI}$ $(t.\text{TrangThai} \in \{\text{'Đang hiệu lực'},$ $\text{'Hết hạn'},$ $\text{'Tạm dừng'},$ $\text{'Đã hủy'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV25} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1333,15 +1363,16 @@ DANG\_KY\_GOI & + & $-$ & +(SoBuoiConLai) \\
 DANG\_KY\_GOI & + & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV26. Kết quả xác thực check-in} \\
 \textbf{Bối cảnh:} CHECK\_IN \\
 \textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (t.\text{KetQuaXacThuc} \in \{\text{'Hợp lệ'}, \text{'Từ chối'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV26} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1349,15 +1380,16 @@ DANG\_KY\_GOI & + & $-$ & +(TrangThai) \\
 CHECK\_IN & + & $-$ & +(KetQuaXacThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV27. Trạng thái lịch hẹn PT} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (t.\text{TrangThai} \in \{\text{'Đã đặt'}, \text{'Đã hoàn thành'}, \text{'Hủy'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV27} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1365,15 +1397,16 @@ CHECK\_IN & + & $-$ & +(KetQuaXacThuc) \\
 LICH\_HEN\_PT & + & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV28. Số buổi sử dụng} \\
 \textbf{Bối cảnh:} LICH\_SU\_SU\_DUNG\_PT \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_SU\_DUNG\_PT} \; (t.\text{SoBuoiSuDung} > 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV28} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1381,15 +1414,16 @@ LICH\_HEN\_PT & + & $-$ & +(TrangThai) \\
 LICH\_SU\_SU\_DUNG\_PT & + & $-$ & +(SoBuoiSuDung) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV29. Lương cơ bản dương} \\
 \textbf{Bối cảnh:} NHAN\_VIEN, LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in R \; (t.\text{LuongCoBan} > 0)$, với $R \in \{\text{NHAN\_VIEN}, \text{LICH\_SU\_CONG\_TAC}\}$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV29} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1399,15 +1433,16 @@ NHAN\_VIEN & + & $-$ & +(LuongCoBan) \\
 LICH\_SU\_CONG\_TAC & + & $-$ & +(LuongCoBan) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV30. Trạng thái nhân viên} \\
 \textbf{Bối cảnh:} NHAN\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{NHAN\_VIEN} \; (t.\text{TrangThai} \in \{\text{'Đang làm'}, \text{'Tạm nghỉ'}, \text{'Nghỉ việc'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV30} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1415,15 +1450,16 @@ LICH\_SU\_CONG\_TAC & + & $-$ & +(LuongCoBan) \\
 NHAN\_VIEN & + & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV31. Các khoản tiền của hóa đơn không âm} \\
 \textbf{Bối cảnh:} HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{HOA\_DON} \; (t.\text{TongTien} \ge 0 \land t.\text{GiamGia} \ge 0 \land t.\text{ThanhTien} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV31} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1431,15 +1467,16 @@ NHAN\_VIEN & + & $-$ & +(TrangThai) \\
 HOA\_DON & + & $-$ & +(TongTien, GiamGia, ThanhTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV32. Trạng thái hóa đơn} \\
 \textbf{Bối cảnh:} HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{HOA\_DON}$ $(t.\text{TrangThai} \in \{\text{'Chờ thanh toán'},$ $\text{'Đã thanh toán'},$ $\text{'Thất bại'},$ $\text{'Đã hủy'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV32} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1447,15 +1484,16 @@ HOA\_DON & + & $-$ & +(TongTien, GiamGia, ThanhTien) \\
 HOA\_DON & + & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV33. Số lượng, đơn giá, thành tiền của dòng chi tiết} \\
 \textbf{Bối cảnh:} CHI\_TIET\_HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_TIET\_HOA\_DON} \; (t.\text{SoLuong} > 0 \land t.\text{DonGia} \ge 0 \land t.\text{ThanhTien} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV33} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1463,15 +1501,16 @@ HOA\_DON & + & $-$ & +(TrangThai) \\
 CHI\_TIET\_HOA\_DON & + & $-$ & +(SoLuong, DonGia, ThanhTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV34. Số tiền thanh toán dương} \\
 \textbf{Bối cảnh:} THANH\_TOAN \\
 \textbf{Nội dung:} $\forall t \in \text{THANH\_TOAN} \; (t.\text{SoTien} > 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV34} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1479,15 +1518,16 @@ CHI\_TIET\_HOA\_DON & + & $-$ & +(SoLuong, DonGia, ThanhTien) \\
 THANH\_TOAN & + & $-$ & +(SoTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV35. Hình thức thanh toán} \\
 \textbf{Bối cảnh:} THANH\_TOAN \\
 \textbf{Nội dung:} $\forall t \in \text{THANH\_TOAN} \; (t.\text{HinhThucTT} \in \{\text{'Tiền mặt'}, \text{'VNPay'}, \text{'Thẻ'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV35} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1495,15 +1535,16 @@ THANH\_TOAN & + & $-$ & +(SoTien) \\
 THANH\_TOAN & + & $-$ & +(HinhThucTT) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV36. Trạng thái thanh toán} \\
 \textbf{Bối cảnh:} THANH\_TOAN \\
 \textbf{Nội dung:} $\forall t \in \text{THANH\_TOAN}$ $(t.\text{TrangThaiTT} \in \{\text{'Thành công'},$ $\text{'Thất bại'},$ $\text{'Đang xử lý'},$ $\text{'Đã hủy'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV36} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1511,15 +1552,16 @@ THANH\_TOAN & + & $-$ & +(HinhThucTT) \\
 THANH\_TOAN & + & $-$ & +(TrangThaiTT) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV37. Giá bán và trạng thái sản phẩm} \\
 \textbf{Bối cảnh:} SAN\_PHAM \\
 \textbf{Nội dung:} $\forall t \in \text{SAN\_PHAM}$ $(t.\text{GiaBan} \ge 0 \land t.\text{TrangThai} \in \{\text{'Đang kinh doanh'},$ \\ $\text{'Ngừng kinh doanh'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV37} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1527,15 +1569,16 @@ THANH\_TOAN & + & $-$ & +(TrangThaiTT) \\
 SAN\_PHAM & + & $-$ & +(GiaBan, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV38. Tồn kho không âm} \\
 \textbf{Bối cảnh:} TON\_KHO \\
 \textbf{Nội dung:} $\forall t \in \text{TON\_KHO} \; (t.\text{SoLuongTon} \ge 0 \land t.\text{MucTonToiThieu} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV38} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1543,15 +1586,16 @@ SAN\_PHAM & + & $-$ & +(GiaBan, TrangThai) \\
 TON\_KHO & + & $-$ & +(SoLuongTon, MucTonToiThieu) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV39. Loại giao dịch kho} \\
 \textbf{Bối cảnh:} LICH\_SU\_KHO \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_KHO} \; (t.\text{LoaiGiaoDich} \in \{\text{'Nhập'}, \text{'Xuất'}, \text{'Điều chỉnh'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV39} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1559,15 +1603,16 @@ TON\_KHO & + & $-$ & +(SoLuongTon, MucTonToiThieu) \\
 LICH\_SU\_KHO & + & $-$ & +(LoaiGiaoDich) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV40. Loại giao dịch điểm} \\
 \textbf{Bối cảnh:} LICH\_SU\_DIEM \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_DIEM} \; (t.\text{LoaiGiaoDich} \in \{\text{'Cộng'}, \text{'Trừ'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV40} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1575,15 +1620,16 @@ LICH\_SU\_KHO & + & $-$ & +(LoaiGiaoDich) \\
 LICH\_SU\_DIEM & + & $-$ & +(LoaiGiaoDich) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV41. Tên hạng và ngưỡng chi tiêu} \\
 \textbf{Bối cảnh:} HANG\_HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HANG\_HOI\_VIEN}$ $(t.\text{TenHang} \in \{\text{'Silver'}, \text{'Gold'}, \text{'Platinum'}\}$ \\ $\land \; t.\text{ChiTieuToiThieu} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV41} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1591,15 +1637,16 @@ LICH\_SU\_DIEM & + & $-$ & +(LoaiGiaoDich) \\
 HANG\_HOI\_VIEN & + & $-$ & +(TenHang, ChiTieuToiThieu) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV42. Tổng chi tiêu và năm xét hạng} \\
 \textbf{Bối cảnh:} LICH\_SU\_HANG \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_HANG} \; (t.\text{TongChiTieu} \ge 0 \land t.\text{NamXetHang} \le \text{YEAR}(\text{ngày hiện tại}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV42} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1607,15 +1654,16 @@ HANG\_HOI\_VIEN & + & $-$ & +(TenHang, ChiTieuToiThieu) \\
 LICH\_SU\_HANG & + & $-$ & +(TongChiTieu, NamXetHang) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV43. Tổng chi tiêu năm và điểm tích lũy của hội viên không âm} \\
 \textbf{Bối cảnh:} HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOI\_VIEN} \; (t.\text{TongChiTieuNam} \ge 0 \land t.\text{DiemTichLuy} \ge 0)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV43} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1623,15 +1671,16 @@ LICH\_SU\_HANG & + & $-$ & +(TongChiTieu, NamXetHang) \\
 HOI\_VIEN & + & $-$ & +(TongChiTieuNam, DiemTichLuy) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV44. Trạng thái kinh doanh của gói dịch vụ} \\
 \textbf{Bối cảnh:} GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{GOI\_DICH\_VU} \; (t.\text{TrangThai} \in \{\text{'Đang kinh doanh'}, \text{'Ngừng kinh doanh'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV44} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1639,15 +1688,16 @@ HOI\_VIEN & + & $-$ & +(TongChiTieuNam, DiemTichLuy) \\
 GOI\_DICH\_VU & + & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV45. Chức vụ hợp lệ của nhân viên} \\
 \textbf{Bối cảnh:} NHAN\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{NHAN\_VIEN}$ $(t.\text{ChucVu} \in \{\text{'HLV'},$ $\text{'Lễ tân'},$ $\text{'Quản lý chi nhánh'},$ \\ $\text{'Nhân viên bán hàng'}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV45} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1655,16 +1705,18 @@ GOI\_DICH\_VU & + & $-$ & +(TrangThai) \\
 NHAN\_VIEN & + & $-$ & +(ChucVu) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \subsubsection{C. Ràng buộc liên thuộc tính}
 
+\begin{keepblock}
 \textbf{RBTV46. Giờ mở cửa trước giờ đóng cửa} \\
 \textbf{Bối cảnh:} CHI\_NHANH \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_NHANH} \; (t.\text{GioMoCua} < t.\text{GioDongCua})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV46} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1672,15 +1724,16 @@ NHAN\_VIEN & + & $-$ & +(ChucVu) \\
 CHI\_NHANH & + & $-$ & +(GioMoCua, GioDongCua) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV47. Ngày kết thúc cung cấp dịch vụ không trước ngày bắt đầu} \\
 \textbf{Bối cảnh:} CHI\_NHANH\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_NHANH\_DICH\_VU} \; (t.\text{NgayKetThuc} = \text{NULL} \lor t.\text{NgayKetThuc} \ge t.\text{NgayBatDau})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV47} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1688,15 +1741,16 @@ CHI\_NHANH & + & $-$ & +(GioMoCua, GioDongCua) \\
 CHI\_NHANH\_DICH\_VU & + & $-$ & +(NgayBatDau, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV48. Ngày sinh trước ngày đăng ký} \\
 \textbf{Bối cảnh:} HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOI\_VIEN} \; (t.\text{NgaySinh} = \text{NULL} \lor t.\text{NgaySinh} < \text{DATE}(t.\text{NgayDangKy}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV48} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1704,15 +1758,16 @@ CHI\_NHANH\_DICH\_VU & + & $-$ & +(NgayBatDau, NgayKetThuc) \\
 HOI\_VIEN & + & $-$ & +(NgaySinh, NgayDangKy) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV49. Chỉ gói PT mới có số buổi PT} \\
 \textbf{Bối cảnh:} GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{GOI\_DICH\_VU} \; ((t.\text{LoaiGoi} = \text{'PT'} \Rightarrow t.\text{SoBuoiPT} \neq \text{NULL}) \land (t.\text{LoaiGoi} \neq \text{'PT'} \Rightarrow t.\text{SoBuoiPT} = \text{NULL}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV49} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1720,15 +1775,16 @@ HOI\_VIEN & + & $-$ & +(NgaySinh, NgayDangKy) \\
 GOI\_DICH\_VU & + & $-$ & +(LoaiGoi, SoBuoiPT) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV50. Gói Gym và Yoga phải có thời hạn} \\
 \textbf{Bối cảnh:} GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{GOI\_DICH\_VU} \; (t.\text{LoaiGoi} \in \{\text{'Gym'}, \text{'Yoga'}\} \Rightarrow t.\text{ThoiHanThang} \neq \text{NULL})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV50} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1736,15 +1792,16 @@ GOI\_DICH\_VU & + & $-$ & +(LoaiGoi, SoBuoiPT) \\
 GOI\_DICH\_VU & + & $-$ & +(LoaiGoi, ThoiHanThang) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV51. Ngày kết thúc đăng ký gói không trước ngày bắt đầu} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI \\
 \textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (t.\text{NgayKetThuc} \ge t.\text{NgayBatDau})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV51} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1752,15 +1809,16 @@ GOI\_DICH\_VU & + & $-$ & +(LoaiGoi, ThoiHanThang) \\
 DANG\_KY\_GOI & + & $-$ & +(NgayBatDau, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV52. Thời gian ra không trước thời gian vào} \\
 \textbf{Bối cảnh:} CHECK\_IN \\
 \textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (t.\text{ThoiGianRa} = \text{NULL} \lor t.\text{ThoiGianRa} \ge t.\text{ThoiGianVao})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV52} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1768,15 +1826,16 @@ DANG\_KY\_GOI & + & $-$ & +(NgayBatDau, NgayKetThuc) \\
 CHECK\_IN & + & $-$ & +(ThoiGianVao, ThoiGianRa) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV53. Thời điểm kết thúc lịch PT sau thời điểm bắt đầu} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (t.\text{ThoiGianKetThuc} > t.\text{ThoiGianBatDau})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV53} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1784,15 +1843,16 @@ CHECK\_IN & + & $-$ & +(ThoiGianVao, ThoiGianRa) \\
 LICH\_HEN\_PT & + & $-$ & +(ThoiGianBatDau, ThoiGianKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV54. Thành tiền hóa đơn bằng tổng tiền trừ giảm giá} \\
 \textbf{Bối cảnh:} HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{HOA\_DON} \; (t.\text{ThanhTien} = t.\text{TongTien} - t.\text{GiamGia})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV54} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1800,15 +1860,16 @@ LICH\_HEN\_PT & + & $-$ & +(ThoiGianBatDau, ThoiGianKetThuc) \\
 HOA\_DON & + & $-$ & +(TongTien, GiamGia, ThanhTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV55. Giảm giá không vượt tổng tiền} \\
 \textbf{Bối cảnh:} HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{HOA\_DON} \; (t.\text{GiamGia} \le t.\text{TongTien})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV55} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1816,15 +1877,16 @@ HOA\_DON & + & $-$ & +(TongTien, GiamGia, ThanhTien) \\
 HOA\_DON & + & $-$ & +(TongTien, GiamGia) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV56. Mỗi dòng chi tiết bán đúng một gói hoặc đúng một sản phẩm} \\
 \textbf{Bối cảnh:} CHI\_TIET\_HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_TIET\_HOA\_DON} \; ((t.\text{MaGoi} \neq \text{NULL} \land t.\text{MaSP} = \text{NULL}) \lor (t.\text{MaGoi} = \text{NULL} \land t.\text{MaSP} \neq \text{NULL}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV56} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1832,15 +1894,16 @@ HOA\_DON & + & $-$ & +(TongTien, GiamGia) \\
 CHI\_TIET\_HOA\_DON & + & $-$ & +(MaGoi, MaSP) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV57. Thành tiền dòng chi tiết bằng số lượng nhân đơn giá} \\
 \textbf{Bối cảnh:} CHI\_TIET\_HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_TIET\_HOA\_DON} \; (t.\text{ThanhTien} = t.\text{SoLuong} \times t.\text{DonGia})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV57} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1848,15 +1911,16 @@ CHI\_TIET\_HOA\_DON & + & $-$ & +(MaGoi, MaSP) \\
 CHI\_TIET\_HOA\_DON & + & $-$ & +(SoLuong, DonGia, ThanhTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV58. Thanh toán VNPay hoặc thẻ phải có mã giao dịch ngoài} \\
 \textbf{Bối cảnh:} THANH\_TOAN \\
 \textbf{Nội dung:} $\forall t \in \text{THANH\_TOAN} \; (t.\text{HinhThucTT} \in \{\text{'VNPay'}, \text{'Thẻ'}\} \Rightarrow t.\text{MaGiaoDichNgoai} \neq \text{NULL})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV58} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1864,15 +1928,16 @@ CHI\_TIET\_HOA\_DON & + & $-$ & +(SoLuong, DonGia, ThanhTien) \\
 THANH\_TOAN & + & $-$ & +(HinhThucTT, MaGiaoDichNgoai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV59. Dấu của số lượng thay đổi theo loại giao dịch kho} \\
 \textbf{Bối cảnh:} LICH\_SU\_KHO \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_KHO} \; ((t.\text{LoaiGiaoDich} = \text{'Nhập'} \Rightarrow t.\text{SoLuongThayDoi} > 0) \land (t.\text{LoaiGiaoDich} = \text{'Xuất'} \Rightarrow t.\text{SoLuongThayDoi} < 0) \land (t.\text{LoaiGiaoDich} = \text{'Điều chỉnh'} \Rightarrow t.\text{SoLuongThayDoi} \neq 0))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV59} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1880,16 +1945,17 @@ THANH\_TOAN & + & $-$ & +(HinhThucTT, MaGiaoDichNgoai) \\
 LICH\_SU\_KHO & + & $-$ & +(LoaiGiaoDich, SoLuongThayDoi) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV60. Hóa đơn gắn với giao dịch kho} \\
 \textbf{Bối cảnh:} LICH\_SU\_KHO \\
 \textbf{Nội dung:} Giao dịch nhập và điều chỉnh không gắn hóa đơn; giao dịch xuất do bán hàng phải gắn hóa đơn. Nhóm tách loại `Xuất bán' khỏi `Xuất' khác để biểu diễn vế sau: \\
 $\forall t \in \text{LICH\_SU\_KHO} \; ((t.\text{LoaiGiaoDich} \in \{\text{'Nhập'}, \text{'Điều chỉnh'}\} \Rightarrow t.\text{MaHD} = \text{NULL}) \land (t.\text{LoaiGiaoDich} = \text{'Xuất'} \land t \text{ là giao dịch bán} \Rightarrow t.\text{MaHD} \neq \text{NULL}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV60} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1897,16 +1963,17 @@ $\forall t \in \text{LICH\_SU\_KHO} \; ((t.\text{LoaiGiaoDich} \in \{\text{'Nh�
 LICH\_SU\_KHO & + & $-$ & +(LoaiGiaoDich, MaHD) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV61. Dấu của số điểm theo loại giao dịch điểm} \\
 \textbf{Bối cảnh:} LICH\_SU\_DIEM \\
 \textbf{Nội dung:} Cộng điểm là số dương và phải gắn hóa đơn; trừ điểm là số âm: \\
 $\forall t \in \text{LICH\_SU\_DIEM} \; ((t.\text{LoaiGiaoDich} = \text{'Cộng'} \Rightarrow t.\text{SoDiem} > 0 \land t.\text{MaHD} \neq \text{NULL}) \land (t.\text{LoaiGiaoDich} = \text{'Trừ'} \Rightarrow t.\text{SoDiem} < 0))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV61} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1914,15 +1981,16 @@ $\forall t \in \text{LICH\_SU\_DIEM} \; ((t.\text{LoaiGiaoDich} = \text{'Cộng'
 LICH\_SU\_DIEM & + & $-$ & +(LoaiGiaoDich, SoDiem, MaHD) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV62. Ngày kết thúc công tác không trước ngày bắt đầu} \\
 \textbf{Bối cảnh:} LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_CONG\_TAC} \; (t.\text{NgayKetThuc} = \text{NULL} \lor t.\text{NgayKetThuc} \ge t.\text{NgayBatDau})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV62} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1930,16 +1998,18 @@ LICH\_SU\_DIEM & + & $-$ & +(LoaiGiaoDich, SoDiem, MaHD) \\
 LICH\_SU\_CONG\_TAC & + & $-$ & +(NgayBatDau, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \subsubsection{D. Ràng buộc liên quan hệ}
 
+\begin{keepblock}
 \textbf{RBTV63. Ngày kết thúc đăng ký bằng ngày bắt đầu cộng thời hạn gói} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI, GOI\_DICH\_VU \\
-\textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (\exists s \in \text{GOI\_DICH\_VU} \; (s.\text{MaGoi} = t.\text{MaGoi} \land (s.\text{ThoiHanThang} = \text{NULL} \lor t.\text{NgayKetThuc} = t.\text{NgayBatDau} + s.\text{ThoiHanThang tháng})))$
+\textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (\exists s \in \text{GOI\_DICH\_VU} \; (s.\text{MaGoi} = t.\text{MaGoi} \land$ $(s.\text{ThoiHanThang} = \text{NULL} \lor$ $t.\text{NgayKetThuc} = t.\text{NgayBatDau} + s.\text{ThoiHanThang tháng})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV63} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1949,15 +2019,16 @@ DANG\_KY\_GOI & + & $-$ & +(MaGoi, NgayBatDau, NgayKetThuc) \\
 GOI\_DICH\_VU & $-$ & $-$ & +(MaGoi, ThoiHanThang) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV64. Số buổi còn lại chỉ có ở gói PT và không vượt số buổi của gói} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI, GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (\exists s \in \text{GOI\_DICH\_VU} \; (s.\text{MaGoi} = t.\text{MaGoi} \land ((s.\text{SoBuoiPT} = \text{NULL} \land t.\text{SoBuoiConLai} = \text{NULL}) \lor (s.\text{SoBuoiPT} \neq \text{NULL} \land t.\text{SoBuoiConLai} \neq \text{NULL} \land t.\text{SoBuoiConLai} \le s.\text{SoBuoiPT}))))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV64} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1967,15 +2038,16 @@ DANG\_KY\_GOI & + & $-$ & +(MaGoi, SoBuoiConLai) \\
 GOI\_DICH\_VU & $-$ & $-$ & +(MaGoi, SoBuoiPT) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV65. Ngày bắt đầu gói không trước ngày đăng ký hội viên} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI, HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (\exists s \in \text{HOI\_VIEN} \; (s.\text{MaHV} = t.\text{MaHV} \land t.\text{NgayBatDau} \ge \text{DATE}(s.\text{NgayDangKy})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV65} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -1985,15 +2057,16 @@ DANG\_KY\_GOI & + & $-$ & +(MaHV, NgayBatDau) \\
 HOI\_VIEN & $-$ & $-$ & +(MaHV, NgayDangKy) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV66. Đăng ký gói đang hiệu lực chỉ khi hóa đơn mua gói đã thanh toán} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI, HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (t.\text{MaHD} = \text{NULL} \lor t.\text{TrangThai} \neq \text{'Đang hiệu lực'} \lor \exists s \in \text{HOA\_DON} \; (s.\text{MaHD} = t.\text{MaHD} \land s.\text{TrangThai} = \text{'Đã thanh toán'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV66} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2003,15 +2076,16 @@ DANG\_KY\_GOI & + & $-$ & +(MaHD, TrangThai) \\
 HOA\_DON & $-$ & $-$ & +(MaHD, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV67. Hội viên của đăng ký gói trùng hội viên của hóa đơn mua gói} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI, HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (t.\text{MaHD} = \text{NULL} \lor \exists s \in \text{HOA\_DON} \; (s.\text{MaHD} = t.\text{MaHD} \land s.\text{MaHV} = t.\text{MaHV}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV67} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2021,15 +2095,16 @@ DANG\_KY\_GOI & + & $-$ & +(MaHV, MaHD) \\
 HOA\_DON & $-$ & $-$ & +(MaHD, MaHV) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV68. Số buổi còn lại bằng số buổi của gói trừ số buổi đã sử dụng} \\
 \textbf{Bối cảnh:} DANG\_KY\_GOI, GOI\_DICH\_VU, LICH\_SU\_SU\_DUNG\_PT \\
-\textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (t.\text{SoBuoiConLai} = \text{NULL} \lor \exists s \in \text{GOI\_DICH\_VU} \; (s.\text{MaGoi} = t.\text{MaGoi} \land t.\text{SoBuoiConLai} = s.\text{SoBuoiPT} - \sum \{u.\text{SoBuoiSuDung} \mid u \in \text{LICH\_SU\_SU\_DUNG\_PT} \land u.\text{MaDK} = t.\text{MaDK}\}))$
+\textbf{Nội dung:} $\forall t \in \text{DANG\_KY\_GOI} \; (t.\text{SoBuoiConLai} = \text{NULL} \lor \exists s \in \text{GOI\_DICH\_VU} \; (s.\text{MaGoi} = t.\text{MaGoi} \land t.\text{SoBuoiConLai} = s.\text{SoBuoiPT} -$ $\sum \{u.\text{SoBuoiSuDung} \mid u \in \text{LICH\_SU\_SU\_DUNG\_PT} \land u.\text{MaDK} = t.\text{MaDK}\}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV68} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2041,16 +2116,17 @@ GOI\_DICH\_VU & $-$ & $-$ & +(MaGoi, SoBuoiPT) \\
 LICH\_SU\_SU\_DUNG\_PT & + & + & +(MaDK, SoBuoiSuDung) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV69. Check-in hợp lệ phải có đăng ký gói Gym hoặc Yoga còn hiệu lực} \\
 \textbf{Bối cảnh:} CHECK\_IN, DANG\_KY\_GOI, GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\text{DK\_GOI} \leftarrow \text{DANG\_KY\_GOI} \bowtie \text{GOI\_DICH\_VU}$ \\
-$\forall t \in \text{CHECK\_IN} \; (t.\text{KetQuaXacThuc} = \text{'Hợp lệ'} \Rightarrow \exists s \in \text{DK\_GOI} \; (t.\text{MaHV} = s.\text{MaHV} \land s.\text{LoaiGoi} \in \{\text{'Gym'}, \text{'Yoga'}\} \land s.\text{NgayBatDau} \le \text{DATE}(t.\text{ThoiGianVao}) \land \text{DATE}(t.\text{ThoiGianVao}) \le s.\text{NgayKetThuc}))$
+$\forall t \in \text{CHECK\_IN} \; (t.\text{KetQuaXacThuc} = \text{'Hợp lệ'} \Rightarrow \exists s \in \text{DK\_GOI} \; (t.\text{MaHV} = s.\text{MaHV} \land s.\text{LoaiGoi} \in \{\text{'Gym'}, \text{'Yoga'}\} \land$ $s.\text{NgayBatDau} \le \text{DATE}(t.\text{ThoiGianVao}) \land$ $\text{DATE}(t.\text{ThoiGianVao}) \le s.\text{NgayKetThuc}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV69} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2062,9 +2138,10 @@ DANG\_KY\_GOI & $-$ & + & +(MaHV, MaGoi, NgayBatDau, NgayKetThuc) \\
 GOI\_DICH\_VU & $-$ & $-$ & +(LoaiGoi) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV70. Check-in hợp lệ phải ở chi nhánh có cung cấp dịch vụ tương ứng với gói} \\
 \textbf{Bối cảnh:} CHECK\_IN, DANG\_KY\_GOI, GOI\_DICH\_VU, CHI\_NHANH\_DICH\_VU, DICH\_VU \\
 \textbf{Nội dung:} $\text{DK\_GOI} \leftarrow \text{DANG\_KY\_GOI} \bowtie \text{GOI\_DICH\_VU}$; \\
@@ -2074,7 +2151,7 @@ $\land \; s.\text{NgayBatDau}_{\text{DK}} \le \text{DATE}(t.\text{ThoiGianVao}) 
 $\land \; (s.\text{NgayKetThuc}_{\text{CNDV}} = \text{NULL} \lor \text{DATE}(t.\text{ThoiGianVao}) \le s.\text{NgayKetThuc}_{\text{CNDV}})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV70} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2090,15 +2167,16 @@ CHI\_NHANH\_DICH\_VU & $-$ & + & +(MaCN, MaDV, NgayBatDau, NgayKetThuc) \\
 DICH\_VU & $-$ & $-$ & +(LoaiDV) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV71. Check-in nằm trong giờ mở cửa của chi nhánh} \\
 \textbf{Bối cảnh:} CHECK\_IN, CHI\_NHANH \\
 \textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (\exists s \in \text{CHI\_NHANH} \; (s.\text{MaCN} = t.\text{MaCN}$ $\land$ $s.\text{GioMoCua} \le \text{TIME}(t.\text{ThoiGianVao}) \le s.\text{GioDongCua}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV71} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2108,15 +2186,16 @@ CHECK\_IN & + & $-$ & +(MaCN, ThoiGianVao) \\
 CHI\_NHANH & $-$ & $-$ & +(GioMoCua, GioDongCua) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV72. Thời gian vào không trước ngày đăng ký hội viên} \\
 \textbf{Bối cảnh:} CHECK\_IN, HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (\exists s \in \text{HOI\_VIEN} \; (s.\text{MaHV} = t.\text{MaHV} \land t.\text{ThoiGianVao} \ge s.\text{NgayDangKy}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV72} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2126,15 +2205,16 @@ CHECK\_IN & + & $-$ & +(MaHV, ThoiGianVao) \\
 HOI\_VIEN & $-$ & $-$ & +(NgayDangKy) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV73. Người phụ trách lịch hẹn phải là HLV} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT, NHAN\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (\exists s \in \text{NHAN\_VIEN} \; (s.\text{MaNV} = t.\text{MaNV} \land s.\text{ChucVu} = \text{'HLV'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV73} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2144,16 +2224,17 @@ LICH\_HEN\_PT & + & $-$ & +(MaNV) \\
 NHAN\_VIEN & $-$ & $-$ & +(MaNV, ChucVu) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV74. Lịch hẹn PT phải dùng đăng ký gói loại PT} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT, DANG\_KY\_GOI, GOI\_DICH\_VU \\
 \textbf{Nội dung:} $\text{DK\_GOI} \leftarrow \text{DANG\_KY\_GOI} \bowtie \text{GOI\_DICH\_VU}$ \\
 $\forall t \in \text{LICH\_HEN\_PT} \; (\exists s \in \text{DK\_GOI} \; (t.\text{MaDK} = s.\text{MaDK} \land s.\text{LoaiGoi} = \text{'PT'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV74} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2165,15 +2246,16 @@ DANG\_KY\_GOI & $-$ & $-$ & +(MaDK, MaGoi) \\
 GOI\_DICH\_VU & $-$ & $-$ & +(MaGoi, LoaiGoi) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV75. Hội viên của lịch hẹn trùng hội viên của đăng ký gói} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT, DANG\_KY\_GOI \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (\exists s \in \text{DANG\_KY\_GOI} \; (s.\text{MaDK} = t.\text{MaDK} \land s.\text{MaHV} = t.\text{MaHV}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV75} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2183,9 +2265,10 @@ LICH\_HEN\_PT & + & $-$ & +(MaDK, MaHV) \\
 DANG\_KY\_GOI & $-$ & $-$ & +(MaDK, MaHV) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV76. Lịch hẹn trong thời hạn gói và không vượt số buổi của gói} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT, DANG\_KY\_GOI, GOI\_DICH\_VU, LICH\_SU\_SU\_DUNG\_PT \\
 \textbf{Nội dung:} $\text{DK\_GOI} \leftarrow \text{DANG\_KY\_GOI} \bowtie \text{GOI\_DICH\_VU}$ \\
@@ -2195,7 +2278,7 @@ $\land \; \text{card}(\{u \mid u \in \text{LICH\_HEN\_PT} \land u.\text{MaDK} = 
 $+ \sum \{w.\text{SoBuoiSuDung} \mid w \in \text{LICH\_SU\_SU\_DUNG\_PT} \land w.\text{MaDK} = t.\text{MaDK}\} \le s.\text{SoBuoiPT}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV76} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2209,15 +2292,16 @@ GOI\_DICH\_VU & $-$ & $-$ & +(MaGoi, SoBuoiPT) \\
 LICH\_SU\_SU\_DUNG\_PT & + & $-$ & +(MaDK, SoBuoiSuDung) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV77. Tại thời điểm hẹn, HLV đang công tác tại chi nhánh của lịch} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT, LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (\exists s \in \text{LICH\_SU\_CONG\_TAC} \; (s.\text{MaNV} = t.\text{MaNV} \land s.\text{MaCN} = t.\text{MaCN}$ $\land$ $s.\text{NgayBatDau} \le \text{DATE}(t.\text{ThoiGianBatDau})$ $\land$ $(s.\text{NgayKetThuc} = \text{NULL} \lor \text{DATE}(t.\text{ThoiGianBatDau}) \le s.\text{NgayKetThuc})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV77} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2227,16 +2311,17 @@ LICH\_HEN\_PT & + & $-$ & +(MaNV, MaCN, ThoiGianBatDau) \\
 LICH\_SU\_CONG\_TAC & $-$ & + & +(MaNV, MaCN, NgayBatDau, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV78. Lịch hẹn trong giờ mở cửa và chi nhánh có cung cấp dịch vụ PT} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT, CHI\_NHANH, CHI\_NHANH\_DICH\_VU, DICH\_VU \\
 \textbf{Nội dung:} $\text{CN\_DV} \leftarrow \text{CHI\_NHANH\_DICH\_VU} \bowtie \text{DICH\_VU}; \quad \text{CN\_FULL} \leftarrow \text{CHI\_NHANH} \bowtie \text{CN\_DV}$ \\
 $\forall t \in \text{LICH\_HEN\_PT} \; (\exists s \in \text{CN\_FULL} \; (t.\text{MaCN} = s.\text{MaCN} \land s.\text{LoaiDV} = \text{'PT'} \land s.\text{GioMoCua} \le \text{TIME}(t.\text{ThoiGianBatDau}) \land \text{TIME}(t.\text{ThoiGianKetThuc}) \le s.\text{GioDongCua}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV78} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2250,15 +2335,16 @@ CHI\_NHANH\_DICH\_VU & $-$ & + & +(MaCN, MaDV, NgayBatDau, NgayKetThuc) \\
 DICH\_VU & $-$ & $-$ & +(LoaiDV) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV79. Chỉ ghi nhận sử dụng buổi PT khi lịch đã hoàn thành} \\
 \textbf{Bối cảnh:} LICH\_SU\_SU\_DUNG\_PT, LICH\_HEN\_PT \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_SU\_DUNG\_PT} \; (\exists s \in \text{LICH\_HEN\_PT} \; (s.\text{MaLich} = t.\text{MaLich} \land s.\text{TrangThai} = \text{'Đã hoàn thành'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV79} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2268,15 +2354,16 @@ LICH\_SU\_SU\_DUNG\_PT & + & $-$ & +(MaLich) \\
 LICH\_HEN\_PT & $-$ & $-$ & +(MaLich, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV80. Bản ghi sử dụng khớp đăng ký gói của lịch hẹn và xác nhận sau giờ bắt đầu} \\
 \textbf{Bối cảnh:} LICH\_SU\_SU\_DUNG\_PT, LICH\_HEN\_PT \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_SU\_DUNG\_PT} \; (\exists s \in \text{LICH\_HEN\_PT} \; (s.\text{MaLich} = t.\text{MaLich} \land s.\text{MaDK} = t.\text{MaDK} \land t.\text{ThoiDiemXacNhan} \ge s.\text{ThoiGianBatDau}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV80} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2286,16 +2373,17 @@ LICH\_SU\_SU\_DUNG\_PT & + & $-$ & +(MaLich, MaDK, ThoiDiemXacNhan) \\
 LICH\_HEN\_PT & $-$ & $-$ & +(MaLich, MaDK, ThoiGianBatDau) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV81. Chi nhánh, chức vụ và lương hiện tại của nhân viên khớp bản ghi công tác đang hiệu lực} \\
 \textbf{Bối cảnh:} NHAN\_VIEN, LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in \text{NHAN\_VIEN} \; (t.\text{TrangThai} = \text{'Nghỉ việc'} \lor \exists s \in \text{LICH\_SU\_CONG\_TAC}$ \\
 $(s.\text{MaNV} = t.\text{MaNV} \land s.\text{NgayKetThuc} = \text{NULL} \land s.\text{MaCN} = t.\text{MaCNHienTai} \land s.\text{ChucVu} = t.\text{ChucVu} \land s.\text{LuongCoBan} = t.\text{LuongCoBan}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV81} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2305,15 +2393,16 @@ NHAN\_VIEN & + & $-$ & +(MaCNHienTai, ChucVu, LuongCoBan, TrangThai) \\
 LICH\_SU\_CONG\_TAC & $-$ & + & +(MaNV, MaCN, ChucVu, LuongCoBan, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV82. Mỗi nhân viên có ít nhất một bản ghi công tác, bắt đầu từ ngày vào làm} \\
 \textbf{Bối cảnh:} NHAN\_VIEN, LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in \text{NHAN\_VIEN} \; (\text{card}(\{s \mid s \in \text{LICH\_SU\_CONG\_TAC} \land s.\text{MaNV} = t.\text{MaNV}\}) \ge 1 \land \min\{s.\text{NgayBatDau} \mid s \in \text{LICH\_SU\_CONG\_TAC} \land s.\text{MaNV} = t.\text{MaNV}\} = t.\text{NgayVaoLam})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV82} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2323,15 +2412,16 @@ NHAN\_VIEN & + & $-$ & +(NgayVaoLam) \\
 LICH\_SU\_CONG\_TAC & + & + & +(MaNV, NgayBatDau) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV83. Tổng tiền hóa đơn bằng tổng thành tiền các dòng chi tiết} \\
 \textbf{Bối cảnh:} HOA\_DON, CHI\_TIET\_HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{HOA\_DON} \; (t.\text{TongTien} = \sum \{s.\text{ThanhTien} \mid s \in \text{CHI\_TIET\_HOA\_DON} \land s.\text{MaHD} = t.\text{MaHD}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV83} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2341,15 +2431,16 @@ HOA\_DON & + & $-$ & +(TongTien) \\
 CHI\_TIET\_HOA\_DON & + & + & +(MaHD, ThanhTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV84. Hóa đơn đã thanh toán khi và chỉ khi tổng thanh toán thành công bằng thành tiền} \\
 \textbf{Bối cảnh:} HOA\_DON, THANH\_TOAN \\
-\textbf{Nội dung:} $\forall t \in \text{HOA\_DON} \; (\sum \{s.\text{SoTien} \mid s \in \text{THANH\_TOAN} \land s.\text{MaHD} = t.\text{MaHD} \land s.\text{TrangThaiTT} = \text{'Thành công'}\} \le t.\text{ThanhTien} \land (t.\text{TrangThai} = \text{'Đã thanh toán'} \Leftrightarrow \sum \{s.\text{SoTien} \mid s \in \text{THANH\_TOAN} \land s.\text{MaHD} = t.\text{MaHD} \land s.\text{TrangThaiTT} = \text{'Thành công'}\} = t.\text{ThanhTien}))$
+\textbf{Nội dung:} $\forall t \in \text{HOA\_DON} \; (\sum \{s.\text{SoTien} \mid s \in \text{THANH\_TOAN} \land s.\text{MaHD} = t.\text{MaHD} \land s.\text{TrangThaiTT} = \text{'Thành công'}\} \le t.\text{ThanhTien} \land (t.\text{TrangThai} = \text{'Đã thanh toán'} \Leftrightarrow$ $\sum \{s.\text{SoTien} \mid s \in \text{THANH\_TOAN} \land s.\text{MaHD} = t.\text{MaHD} \land s.\text{TrangThaiTT} = \text{'Thành công'}\} = t.\text{ThanhTien}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV84} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2359,15 +2450,16 @@ HOA\_DON & + & $-$ & +(TrangThai, ThanhTien) \\
 THANH\_TOAN & + & + & +(MaHD, SoTien, TrangThaiTT) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV85. Thời gian thanh toán không trước thời điểm lập hóa đơn} \\
 \textbf{Bối cảnh:} THANH\_TOAN, HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{THANH\_TOAN} \; (\exists s \in \text{HOA\_DON} \; (s.\text{MaHD} = t.\text{MaHD} \land t.\text{ThoiGianTT} \ge s.\text{NgayLap}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV85} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2377,15 +2469,16 @@ THANH\_TOAN & + & $-$ & +(MaHD, ThoiGianTT) \\
 HOA\_DON & $-$ & $-$ & +(MaHD, NgayLap) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV86. Ngày lập hóa đơn không trước ngày đăng ký hội viên} \\
 \textbf{Bối cảnh:} HOA\_DON, HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOA\_DON} \; (t.\text{MaHV} = \text{NULL} \lor \exists s \in \text{HOI\_VIEN} \; (s.\text{MaHV} = t.\text{MaHV} \land t.\text{NgayLap} \ge s.\text{NgayDangKy}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV86} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2395,15 +2488,16 @@ HOA\_DON & + & $-$ & +(MaHV, NgayLap) \\
 HOI\_VIEN & $-$ & $-$ & +(MaHV, NgayDangKy) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV87. Hóa đơn có dòng bán gói phải gắn với hội viên} \\
 \textbf{Bối cảnh:} CHI\_TIET\_HOA\_DON, HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_TIET\_HOA\_DON} \; (t.\text{MaGoi} = \text{NULL} \lor \exists s \in \text{HOA\_DON} \; (s.\text{MaHD} = t.\text{MaHD} \land s.\text{MaHV} \neq \text{NULL}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV87} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2413,15 +2507,16 @@ CHI\_TIET\_HOA\_DON & + & $-$ & +(MaHD, MaGoi) \\
 HOA\_DON & $-$ & $-$ & +(MaHD, MaHV) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV88. Chỉ bán gói hoặc sản phẩm đang kinh doanh} \\
 \textbf{Bối cảnh:} CHI\_TIET\_HOA\_DON, GOI\_DICH\_VU, SAN\_PHAM \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_TIET\_HOA\_DON} \; ((t.\text{MaGoi} = \text{NULL} \lor \exists g \in \text{GOI\_DICH\_VU} \; (g.\text{MaGoi} = t.\text{MaGoi} \land g.\text{TrangThai} = \text{'Đang kinh doanh'})) \land (t.\text{MaSP} = \text{NULL} \lor \exists p \in \text{SAN\_PHAM} \; (p.\text{MaSP} = t.\text{MaSP} \land p.\text{TrangThai} = \text{'Đang kinh doanh'})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV88} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2433,16 +2528,17 @@ GOI\_DICH\_VU & $-$ & $-$ & $-$ \\
 SAN\_PHAM & $-$ & $-$ & $-$ \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV89. Sản phẩm bán phải có tồn kho đủ tại chi nhánh của hóa đơn} \\
 \textbf{Bối cảnh:} CHI\_TIET\_HOA\_DON, HOA\_DON, TON\_KHO \\
 \textbf{Nội dung:} $\text{HD\_TK} \leftarrow \text{HOA\_DON} \bowtie \text{TON\_KHO}$ \\
 $\forall t \in \text{CHI\_TIET\_HOA\_DON} \; (t.\text{MaSP} \neq \text{NULL} \Rightarrow \exists s \in \text{HD\_TK} \; (t.\text{MaHD} = s.\text{MaHD} \land t.\text{MaSP} = s.\text{MaSP} \land t.\text{SoLuong} \le s.\text{SoLuongTon}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV89} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2454,15 +2550,16 @@ HOA\_DON & $-$ & $-$ & +(MaHD, MaCN) \\
 TON\_KHO & $-$ & + & +(MaCN, MaSP, SoLuongTon) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV90. Số lượng tồn bằng tổng số lượng thay đổi trong lịch sử kho} \\
 \textbf{Bối cảnh:} TON\_KHO, LICH\_SU\_KHO \\
 \textbf{Nội dung:} $\forall t \in \text{TON\_KHO} \; (t.\text{SoLuongTon} = \sum \{s.\text{SoLuongThayDoi} \mid s \in \text{LICH\_SU\_KHO} \land s.\text{MaCN} = t.\text{MaCN} \land s.\text{MaSP} = t.\text{MaSP}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV90} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2472,16 +2569,17 @@ TON\_KHO & + & $-$ & +(SoLuongTon) \\
 LICH\_SU\_KHO & + & + & +(MaCN, MaSP, SoLuongThayDoi) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV91. Giao dịch kho bán hàng khớp hóa đơn và dòng chi tiết} \\
 \textbf{Bối cảnh:} LICH\_SU\_KHO, HOA\_DON, CHI\_TIET\_HOA\_DON \\
 \textbf{Nội dung:} $\text{HD\_CTHD} \leftarrow \text{HOA\_DON} \bowtie \text{CHI\_TIET\_HOA\_DON}$ \\
 $\forall t \in \text{LICH\_SU\_KHO} \; (t.\text{MaHD} \neq \text{NULL} \Rightarrow \exists s \in \text{HD\_CTHD} \; (t.\text{MaHD} = s.\text{MaHD} \land t.\text{MaSP} = s.\text{MaSP} \land t.\text{MaCN} = s.\text{MaCN} \land |t.\text{SoLuongThayDoi}| = s.\text{SoLuong} \land s.\text{TrangThai} = \text{'Đã thanh toán'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV91} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2493,15 +2591,16 @@ HOA\_DON & $-$ & $-$ & +(MaHD, MaCN, TrangThai) \\
 CHI\_TIET\_HOA\_DON & $-$ & + & +(MaHD, MaSP, SoLuong) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV92. Nhân viên thực hiện giao dịch kho thuộc chi nhánh của giao dịch tại thời điểm đó} \\
 \textbf{Bối cảnh:} LICH\_SU\_KHO, NHAN\_VIEN, LICH\_SU\_CONG\_TAC \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_KHO} \; (\exists s \in \text{LICH\_SU\_CONG\_TAC} \; (s.\text{MaNV} = t.\text{MaNV} \land s.\text{MaCN} = t.\text{MaCN} \land s.\text{NgayBatDau} \le \text{DATE}(t.\text{ThoiGian}) \land (s.\text{NgayKetThuc} = \text{NULL} \lor \text{DATE}(t.\text{ThoiGian}) \le s.\text{NgayKetThuc})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV92} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2513,16 +2612,17 @@ NHAN\_VIEN & $-$ & $-$ & $-$ \\
 LICH\_SU\_CONG\_TAC & $-$ & + & +(MaNV, MaCN, NgayBatDau, NgayKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV93. Điểm cộng bằng thành tiền hóa đơn chia cho 100.000, làm tròn xuống} \\
 \textbf{Bối cảnh:} LICH\_SU\_DIEM, HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_DIEM} \; (t.\text{LoaiGiaoDich} \neq \text{'Cộng'} \lor \exists s \in \text{HOA\_DON}$ \\
 $(s.\text{MaHD} = t.\text{MaHD} \land s.\text{MaHV} = t.\text{MaHV} \land s.\text{TrangThai} = \text{'Đã thanh toán'} \land t.\text{SoDiem} = \lfloor s.\text{ThanhTien} / 100.000 \rfloor))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV93} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2532,15 +2632,16 @@ LICH\_SU\_DIEM & + & $-$ & +(LoaiGiaoDich, MaHD, MaHV, SoDiem) \\
 HOA\_DON & $-$ & $-$ & +(MaHD, MaHV, TrangThai, ThanhTien) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV94. Tổng chi tiêu bằng tổng thành tiền các hóa đơn đã thanh toán trong năm xét hạng} \\
 \textbf{Bối cảnh:} LICH\_SU\_HANG, HOA\_DON \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_HANG} \; (t.\text{TongChiTieu} = \sum \{s.\text{ThanhTien} \mid s \in \text{HOA\_DON} \land s.\text{MaHV} = t.\text{MaHV} \land s.\text{TrangThai} = \text{'Đã thanh toán'} \land \text{YEAR}(s.\text{NgayLap}) = t.\text{NamXetHang}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV94} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2550,15 +2651,16 @@ LICH\_SU\_HANG & + & $-$ & +(MaHV, NamXetHang, TongChiTieu) \\
 HOA\_DON & + & + & +(MaHV, NgayLap, ThanhTien, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV95. Hạng ghi nhận là hạng cao nhất có ngưỡng chi tiêu không vượt tổng chi tiêu} \\
 \textbf{Bối cảnh:} LICH\_SU\_HANG, HANG\_HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_HANG} \; (\exists s \in \text{HANG\_HOI\_VIEN} \; (s.\text{MaHang} = t.\text{MaHang} \land s.\text{ChiTieuToiThieu} \le t.\text{TongChiTieu} \land \neg \exists u \in \text{HANG\_HOI\_VIEN} \; (u.\text{ChiTieuToiThieu} \le t.\text{TongChiTieu} \land u.\text{ChiTieuToiThieu} > s.\text{ChiTieuToiThieu})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV95} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2568,15 +2670,16 @@ LICH\_SU\_HANG & + & $-$ & +(MaHang, TongChiTieu) \\
 HANG\_HOI\_VIEN & + & $-$ & +(MaHang, ChiTieuToiThieu) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV96. Năm xét hạng không trước năm đăng ký hội viên} \\
 \textbf{Bối cảnh:} LICH\_SU\_HANG, HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_HANG} \; (\exists s \in \text{HOI\_VIEN} \; (s.\text{MaHV} = t.\text{MaHV} \land t.\text{NamXetHang} \ge \text{YEAR}(s.\text{NgayDangKy})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV96} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2586,15 +2689,16 @@ LICH\_SU\_HANG & + & $-$ & +(MaHV, NamXetHang) \\
 HOI\_VIEN & $-$ & $-$ & +(MaHV, NgayDangKy) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV97. Điểm tích lũy hiện tại trên hồ sơ hội viên khớp với lịch sử biến động điểm} \\
 \textbf{Bối cảnh:} HOI\_VIEN, LICH\_SU\_DIEM \\
 \textbf{Nội dung:} $\forall t \in \text{HOI\_VIEN} \; (t.\text{DiemTichLuy} = \sum \{s.\text{SoDiem} \mid s \in \text{LICH\_SU\_DIEM} \land s.\text{MaHV} = t.\text{MaHV}\})$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV97} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2604,15 +2708,16 @@ HOI\_VIEN & + & $-$ & +(DiemTichLuy) \\
 LICH\_SU\_DIEM & + & + & +(MaHV, SoDiem) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV98. Tổng chi tiêu năm và hạng hiện tại của hội viên khớp với hóa đơn và bảng hạng} \\
 \textbf{Bối cảnh:} HOI\_VIEN, HOA\_DON, HANG\_HOI\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOI\_VIEN} \; (t.\text{TongChiTieuNam} = \sum \{s.\text{ThanhTien} \mid s \in \text{HOA\_DON} \land s.\text{MaHV} = t.\text{MaHV} \land s.\text{TrangThai} = \text{'Đã thanh toán'} \land \text{YEAR}(s.\text{NgayLap}) = \text{YEAR}(\text{GETDATE}())\} \land \exists h \in \text{HANG\_HOI\_VIEN} \; (h.\text{MaHang} = t.\text{MaHang} \land h.\text{ChiTieuToiThieu} \le t.\text{TongChiTieuNam} \land \neg \exists u \in \text{HANG\_HOI\_VIEN} \; (u.\text{ChiTieuToiThieu} \le t.\text{TongChiTieuNam} \land u.\text{ChiTieuToiThieu} > h.\text{ChiTieuToiThieu})))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV98} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2624,17 +2729,18 @@ HOA\_DON & + & + & +(MaHV, NgayLap, ThanhTien, TrangThai) \\
 HANG\_HOI\_VIEN & + & $-$ & +(ChiTieuToiThieu) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \subsubsection{E. Ràng buộc bổ sung ở mức cài đặt nghiệp vụ}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV99. Mỗi hội viên chỉ có tối đa một lượt check-in hợp lệ đang mở tại một thời điểm} \\
 \textbf{Bối cảnh:} CHECK\_IN \\
-\textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (\text{card}(\{s \mid s \in \text{CHECK\_IN} \land s.\text{MaHV} = t.\text{MaHV} \land s.\text{KetQuaXacThuc} = \text{'Hợp lệ'} \land s.\text{ThoiGianRa} = \text{NULL}\}) \le 1)$
+\textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (\text{card}(\{s \mid s \in \text{CHECK\_IN} \land s.\text{MaHV} = t.\text{MaHV} \land$ $s.\text{KetQuaXacThuc} = \text{'Hợp lệ'} \land$ $s.\text{ThoiGianRa} = \text{NULL}\}) \le 1)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV99} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2642,15 +2748,16 @@ HANG\_HOI\_VIEN & + & $-$ & +(ChiTieuToiThieu) \\
 CHECK\_IN & + & $-$ & +(MaHV, KetQuaXacThuc, ThoiGianRa) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV100. Check-in hợp lệ yêu cầu hội viên và chi nhánh đang hoạt động} \\
 \textbf{Bối cảnh:} CHECK\_IN, HOI\_VIEN, CHI\_NHANH \\
 \textbf{Nội dung:} $\forall t \in \text{CHECK\_IN} \; (t.\text{KetQuaXacThuc} = \text{'Hợp lệ'} \Rightarrow \exists h \in \text{HOI\_VIEN}, \exists c \in \text{CHI\_NHANH}$ $(h.\text{MaHV} = t.\text{MaHV} \land h.\text{TrangThai} = \text{'Hoạt động'}$ $\land$ $c.\text{MaCN} = t.\text{MaCN} \land c.\text{TrangThai} = \text{'Hoạt động'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV100} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2662,15 +2769,16 @@ HOI\_VIEN & $-$ & $-$ & +(TrangThai) \\
 CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV101. Thời lượng buổi tập PT diễn ra trong cùng một ngày và từ 30 đến 180 phút} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT} \; (\text{DATE}(t.\text{ThoiGianBatDau}) = \text{DATE}(t.\text{ThoiGianKetThuc}) \land 30 \le \text{DATEDIFF}(\text{MINUTE}, t.\text{ThoiGianBatDau}, t.\text{ThoiGianKetThuc}) \le 180)$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV101} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2678,15 +2786,16 @@ CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
 LICH\_HEN\_PT & + & $-$ & +(ThoiGianBatDau, ThoiGianKetThuc) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV102. Lịch hẹn PT chỉ được đặt khi hội viên, huấn luyện viên và chi nhánh đang hoạt động} \\
 \textbf{Bối cảnh:} LICH\_HEN\_PT, HOI\_VIEN, NHAN\_VIEN, CHI\_NHANH \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_HEN\_PT}$ $(\exists h \in \text{HOI\_VIEN}, \exists n \in \text{NHAN\_VIEN}, \exists c \in \text{CHI\_NHANH}$ $(h.\text{MaHV} = t.\text{MaHV} \land h.\text{TrangThai} = \text{'Hoạt động'}$ $\land$ $n.\text{MaNV} = t.\text{MaNV} \land n.\text{TrangThai} = \text{'Đang làm'}$ $\land$ $c.\text{MaCN} = t.\text{MaCN} \land c.\text{TrangThai} = \text{'Hoạt động'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV102} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2700,15 +2809,16 @@ NHAN\_VIEN & $-$ & $-$ & +(TrangThai) \\
 CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV103. Điều chuyển nhân sự chỉ áp dụng cho nhân viên đang làm việc và chi nhánh đích đang hoạt động} \\
 \textbf{Bối cảnh:} LICH\_SU\_CONG\_TAC, NHAN\_VIEN, CHI\_NHANH \\
 \textbf{Nội dung:} $\forall t \in \text{LICH\_SU\_CONG\_TAC} \; (t.\text{NgayKetThuc} = \text{NULL} \Rightarrow \exists n \in \text{NHAN\_VIEN}, \exists c \in \text{CHI\_NHANH} \; (n.\text{MaNV} = t.\text{MaNV} \land n.\text{TrangThai} = \text{'Đang làm'} \land c.\text{MaCN} = t.\text{MaCN} \land c.\text{TrangThai} = \text{'Hoạt động'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV103} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2720,15 +2830,16 @@ NHAN\_VIEN & $-$ & $-$ & +(TrangThai) \\
 CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV104. Mỗi sản phẩm trên một hóa đơn chỉ được xuất kho tối đa một lần} \\
 \textbf{Bối cảnh:} LICH\_SU\_KHO \\
 \textbf{Nội dung:} $\forall t_1, t_2 \in \text{LICH\_SU\_KHO} \; (t_1 \neq t_2 \land t_1.\text{LoaiGiaoDich} = \text{'Xuất'} \land t_1.\text{MaHD} \neq \text{NULL} \Rightarrow \neg(t_2.\text{LoaiGiaoDich} = \text{'Xuất'} \land t_2.\text{MaHD} = t_1.\text{MaHD} \land t_2.\text{MaSP} = t_1.\text{MaSP} \land t_2.\text{MaCN} = t_1.\text{MaCN}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV104} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2736,15 +2847,16 @@ CHI\_NHANH & $-$ & $-$ & +(TrangThai) \\
 LICH\_SU\_KHO & + & $-$ & +(MaCN, MaSP, MaHD, LoaiGiaoDich) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV105. Hóa đơn đã chốt (khác trạng thái Chờ thanh toán) không được thêm chi tiết hoặc thanh toán thêm} \\
 \textbf{Bối cảnh:} HOA\_DON, CHI\_TIET\_HOA\_DON, THANH\_TOAN \\
 \textbf{Nội dung:} $\forall t \in \text{CHI\_TIET\_HOA\_DON}$ (khi thêm mới) $\Rightarrow \exists h \in \text{HOA\_DON}$ $(h.\text{MaHD} = t.\text{MaHD} \land h.\text{TrangThai} = \text{'Chờ thanh toán'})$; tương tự khi thêm giao dịch thanh toán mới vào $\text{THANH\_TOAN}$.
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV105} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2756,15 +2868,16 @@ CHI\_TIET\_HOA\_DON & + & $-$ & +(MaHD) \\
 THANH\_TOAN & + & $-$ & +(MaHD) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{RBTV106. Nhân viên lập hóa đơn phải đang làm việc tại đúng chi nhánh lập hóa đơn} \\
 \textbf{Bối cảnh:} HOA\_DON, NHAN\_VIEN \\
 \textbf{Nội dung:} $\forall t \in \text{HOA\_DON}$ $(\exists n \in \text{NHAN\_VIEN}$ $(n.\text{MaNV} = t.\text{MaNV} \land n.\text{MaCNHienTai} = t.\text{MaCN} \land n.\text{TrangThai} = \text{'Đang làm'}))$
 
 \vspace{0.3em}
-\begin{small}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{4.2cm} | C{2cm} | C{2cm} | Y |}
 \hline
 \textbf{RBTV106} & \textbf{Thêm} & \textbf{Xóa} & \textbf{Sửa} \\
@@ -2774,7 +2887,8 @@ HOA\_DON & + & $-$ & +(MaNV, MaCN) \\
 NHAN\_VIEN & $-$ & $-$ & +(MaCNHienTai, TrangThai) \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \newpage
 
@@ -2793,10 +2907,12 @@ Các thuộc tính ngày giờ nên dùng date, time hoặc datetime2 theo ý ng
 
 \subsubsection{Nhóm quan hệ quản lý chi nhánh và dịch vụ}
 
+\begin{keepblock}
 \textbf{Quan hệ 1: CHI\_NHANH (Branch)} \\
 \textit{Mục đích:} Lưu thông tin cơ bản của từng chi nhánh FitLife Hub.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -2816,15 +2932,17 @@ GioDongCua & time & NN & Giờ đóng cửa. \\
 TrangThai & nvarchar(20) & NN & Trạng thái hoạt động của chi nhánh. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Quan hệ nghiệp vụ:} Một chi nhánh có thể có nhiều nhân viên, lượt check-in, lịch hẹn, hóa đơn và bản ghi tồn kho. Mỗi bản ghi thuộc các nghiệp vụ đó tham chiếu đến chi nhánh tương ứng.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 2: DICH\_VU (Service)} \\
 \textit{Mục đích:} Lưu danh mục các loại dịch vụ do hệ thống cung cấp.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -2840,13 +2958,15 @@ MoTa & nvarchar(255) & NULL & Mô tả dịch vụ. \\
 TrangThai & nvarchar(20) & NN & Trạng thái cung cấp dịch vụ. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 3: CHI\_NHANH\_DICH\_VU (BranchService)} \\
 \textit{Mục đích:} Biểu diễn dịch vụ được cung cấp tại từng chi nhánh. Quan hệ này giải quyết mối quan hệ nhiều-nhiều giữa chi nhánh và dịch vụ.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -2860,17 +2980,20 @@ NgayBatDau & date & NN & Ngày bắt đầu cung cấp. \\
 NgayKetThuc & date & NULL & Ngày kết thúc cung cấp, nếu có. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Khóa chính ghép:} (MaCN, MaDV). \\
 Một chi nhánh có thể cung cấp nhiều dịch vụ và một dịch vụ có thể được cung cấp ở nhiều chi nhánh. Dùng quan hệ trung gian giúp tránh lưu danh sách dịch vụ dưới dạng một chuỗi trong bảng chi nhánh.
 
 \subsubsection{Nhóm quan hệ quản lý hội viên và gói dịch vụ}
 
+\begin{keepblock}
 \textbf{Quan hệ 4: HOI\_VIEN (Member)} \\
 \textit{Mục đích:} Lưu hồ sơ định danh, thông tin liên hệ, tích lũy điểm và hạng thành viên hiện tại của hội viên.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{3cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -2900,16 +3023,18 @@ TongChiTieuNam & decimal(18,2) & NN & Tổng chi tiêu tích lũy trong năm xé
 MaHang & varchar(10) & FK, NN & Hạng hội viên hiện tại (Silver, Gold, Platinum). \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Quan hệ nghiệp vụ:} Một hội viên có thể sở hữu nhiều đăng ký gói, phát sinh nhiều hóa đơn, thực hiện nhiều lượt check-in và đặt nhiều lịch PT. \\
 \textbf{Ghi chú thiết kế giải chuẩn (Denormalization):} Việc lưu trực tiếp \texttt{DiemTichLuy}, \texttt{TongChiTieuNam} và \texttt{MaHang} đưa bảng về dạng chuẩn 2NF (chấp nhận vi phạm 3NF do phụ thuộc bắc cầu qua \texttt{TongChiTieuNam}). Giải pháp này nhằm giải quyết triệt để Vấn đề 4 của đề bài: loại bỏ hoàn toàn việc phải quét và cộng dồn lại 12 tháng hóa đơn mỗi khi thanh toán, đảm bảo in hóa đơn tức thì ($O(1)$) và duy trì tính toàn vẹn thông qua Trigger.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 5: GOI\_DICH\_VU (ServicePackage)} \\
 \textit{Mục đích:} Quản lý danh mục các gói tập và gói dịch vụ có thể bán cho hội viên.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -2929,15 +3054,17 @@ GiaTien & decimal(18,2) & NN & Giá niêm yết của gói. \\
 TrangThai & nvarchar(20) & NN & Trạng thái kinh doanh của gói. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Ràng buộc đề xuất:} GiaTien $\ge$ 0; SoBuoiPT $\ge$ 0 khi có giá trị. Gói PT cần xác định rõ cách quản lý thời hạn và số buổi để tránh áp dụng sai quy tắc.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 6: DANG\_KY\_GOI (MemberPackage)} \\
 \textit{Mục đích:} Ghi nhận mỗi lần một hội viên mua hoặc được cấp một gói dịch vụ. Đây là quan hệ liên kết hội viên với gói dịch vụ và lưu trạng thái sử dụng thực tế.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -2959,16 +3086,19 @@ SoBuoiConLai & int & NULL & Số buổi còn lại với gói PT. \\
 TrangThai & nvarchar(20) & NN & Đang hiệu lực, hết hạn, tạm dừng hoặc trạng thái khác. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Quan hệ nghiệp vụ:} Một hội viên có thể có nhiều đăng ký gói; mỗi đăng ký gói tham chiếu một gói dịch vụ cụ thể. Cần lưu riêng từng lần mua để truy vết lịch sử, thời hạn và quyền lợi.
 
 \subsubsection{Nhóm quan hệ check-in và đặt lịch PT}
 
+\begin{keepblock}
 \textbf{Quan hệ 7: CHECK\_IN (CheckIn)} \\
 \textit{Mục đích:} Ghi nhận lịch sử hội viên vào và ra khỏi chi nhánh. Đây là bảng có tốc độ tăng trưởng lớn và cần được ưu tiên khi thiết kế chỉ mục hoặc phân vùng.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -2988,15 +3118,17 @@ MaThietBi & varchar(30) & NULL & Mã cửa kiểm soát hoặc thiết bị. \\
 KetQuaXacThuc & nvarchar(20) & NN & Kết quả xác thực quyền vào cổng. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Ràng buộc đề xuất:} Nếu ThoiGianRa có giá trị thì không được nhỏ hơn ThoiGianVao. Cần xác định rõ cách lưu các lần quét bị từ chối để vừa hỗ trợ kiểm toán vừa không tính nhầm thành lượt tập hợp lệ.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 8: LICH\_HEN\_PT (PTAppointment)} \\
 \textit{Mục đích:} Quản lý lịch hẹn giữa hội viên và huấn luyện viên cá nhân.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3018,15 +3150,17 @@ ThoiGianKetThuc & datetime2 & NN & Thời điểm kết thúc. \\
 TrangThai & nvarchar(20) & NN & Đã đặt, đã hoàn thành hoặc hủy. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Ràng buộc nghiệp vụ:} Thời điểm kết thúc phải sau thời điểm bắt đầu. Không cho phép hai lịch có trạng thái còn hiệu lực chồng lấn thời gian đối với cùng huấn luyện viên. Cần kiểm tra cả trường hợp nhiều giao dịch đặt lịch đồng thời; chỉ kiểm tra lịch trống ở ứng dụng mà không có cơ chế bảo vệ ở CSDL là chưa đủ.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 9: LICH\_SU\_SU\_DUNG\_PT (PTUsageHistory)} \\
 \textit{Mục đích:} Lưu lịch sử sử dụng buổi PT để đối chiếu số buổi còn lại và tính hiệu suất làm việc của huấn luyện viên.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{3.2cm} | C{2.2cm} | C{2.4cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3044,16 +3178,19 @@ SoBuoiSuDung & int & NN & Số buổi được ghi nhận sử dụng. \\
 GhiChu & nvarchar(255) & NULL & Ghi chú nghiệp vụ. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Quan hệ này giúp tách lịch hẹn khỏi sự kiện sử dụng quyền lợi. Chỉ nên ghi nhận sử dụng theo quy tắc hoàn thành hoặc chính sách khác đã thống nhất, tránh trừ buổi ngay khi lịch mới được đặt.
 
 \subsubsection{Nhóm quan hệ hóa đơn, thanh toán và sản phẩm}
 
+\begin{keepblock}
 \textbf{Quan hệ 10: NHAN\_VIEN (Employee)} \\
 \textit{Mục đích:} Quản lý hồ sơ nhân viên làm việc tại hệ thống.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3075,15 +3212,17 @@ NgayVaoLam & date & NN & Ngày bắt đầu làm việc. \\
 TrangThai & nvarchar(20) & NN & Trạng thái làm việc. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Chi nhánh hiện tại được lưu để tra cứu nhanh. Tuy nhiên, khi xác định nơi làm việc tại một thời điểm trong quá khứ, hệ thống phải sử dụng quan hệ lịch sử công tác ở phần sau.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 11: HOA\_DON (Invoice)} \\
 \textit{Mục đích:} Lưu thông tin chung của mỗi giao dịch bán hàng hoặc dịch vụ.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3107,15 +3246,17 @@ ThanhTien & decimal(18,2) & NN & Số tiền phải thanh toán sau giảm giá.
 TrangThai & nvarchar(20) & NN & Trạng thái hóa đơn. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Cần thống nhất ý nghĩa của TongTien, GiamGia và ThanhTien để không tính giảm giá hai lần. Chỉ những hóa đơn ở trạng thái đủ điều kiện, chẳng hạn đã thanh toán thành công, mới được tính vào doanh thu và tích điểm theo chính sách.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 12: CHI\_TIET\_HOA\_DON (InvoiceDetail)} \\
 \textit{Mục đích:} Lưu từng mặt hàng hoặc gói dịch vụ được bán trong hóa đơn.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3135,15 +3276,17 @@ DonGia & decimal(18,2) & NN & Đơn giá tại thời điểm bán. \\
 ThanhTien & decimal(18,2) & NN & Thành tiền của dòng chi tiết. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Mỗi dòng chi tiết phải tham chiếu đến một gói dịch vụ hoặc một sản phẩm; không được đồng thời để cả MaGoi và MaSP có giá trị hoặc đồng thời để cả hai rỗng. Nếu cần mở rộng nhiều loại mặt hàng, nhóm có thể thiết kế bảng loại mặt hàng riêng. Đơn giá được lưu tại thời điểm bán để lịch sử hóa đơn không thay đổi khi giá niêm yết của sản phẩm hoặc gói dịch vụ được điều chỉnh.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 13: THANH\_TOAN (Payment)} \\
 \textit{Mục đích:} Ghi nhận thông tin thanh toán của hóa đơn.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{3.2cm} | C{2.2cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3163,16 +3306,19 @@ MaGiaoDichNgoai & varchar(100) & NULL & Mã giao dịch của hệ thống thanh
 TrangThaiTT & nvarchar(20) & NN & Thành công, thất bại, đang xử lý hoặc trạng thái khác. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Một hóa đơn có thể có một hoặc nhiều bản ghi thanh toán nếu hệ thống hỗ trợ thanh toán nhiều lần hoặc nhiều phương thức. Nếu nghiệp vụ chỉ cho phép một lần thanh toán, nhóm cần áp dụng ràng buộc tương ứng.
 
 \subsubsection{Nhóm quan hệ quản lý sản phẩm và tồn kho}
 
+\begin{keepblock}
 \textbf{Quan hệ 14: SAN\_PHAM (Product)} \\
 \textit{Mục đích:} Lưu danh mục sản phẩm bán lẻ tại các chi nhánh.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3190,13 +3336,15 @@ GiaBan & decimal(18,2) & NN & Giá bán hiện tại. \\
 TrangThai & nvarchar(20) & NN & Trạng thái kinh doanh. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 15: TON\_KHO (Inventory)} \\
 \textit{Mục đích:} Quản lý số lượng của từng sản phẩm tại từng chi nhánh.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{3cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3212,16 +3360,18 @@ MucTonToiThieu & int & NN & Ngưỡng tồn kho tối thiểu. \\
 NgayCapNhat & datetime2 & NN & Thời điểm cập nhật gần nhất. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Khóa chính ghép:} (MaCN, MaSP). \\
 Một sản phẩm có thể tồn tại tại nhiều chi nhánh và mỗi chi nhánh có nhiều sản phẩm. Do đó, không nên lưu số lượng tồn trực tiếp trong bảng sản phẩm vì tồn kho phụ thuộc đồng thời vào sản phẩm và chi nhánh.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 16: LICH\_SU\_KHO (InventoryTransaction)} \\
 \textit{Mục đích:} Lưu lịch sử nhập, xuất và điều chỉnh hàng hóa nhằm kiểm tra biến động tồn kho.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{3.2cm} | C{2.2cm} | C{2.4cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3245,16 +3395,19 @@ ThoiGian & datetime2 & NN & Thời điểm phát sinh. \\
 GhiChu & nvarchar(255) & NULL & Nguyên nhân hoặc nội dung điều chỉnh. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Lịch sử kho giúp đối chiếu tồn đầu kỳ, lượng nhập, lượng xuất và tồn cuối kỳ. Khi một giao dịch bán hàng thành công, việc cập nhật hóa đơn, thanh toán và tồn kho phải được thiết kế để không phát sinh trạng thái dữ liệu mâu thuẫn.
 
 \subsubsection{Nhóm quan hệ quản lý lịch sử công tác}
 
+\begin{keepblock}
 \textbf{Quan hệ 17: LICH\_SU\_CONG\_TAC (EmployeeAssignmentHistory)} \\
 \textit{Mục đích:} Lưu lịch sử nhân viên làm việc tại các chi nhánh theo từng khoảng thời gian.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3274,7 +3427,8 @@ NgayBatDau & date & NN & Ngày bắt đầu công tác tại chi nhánh. \\
 NgayKetThuc & date & NULL & Ngày kết thúc công tác tại chi nhánh. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Một nhân viên có thể có nhiều bản ghi lịch sử công tác nhưng mỗi bản ghi chỉ thể hiện một giai đoạn cụ thể. Khi điều chuyển, hệ thống kết thúc bản ghi cũ và tạo bản ghi mới thay vì ghi đè dữ liệu lịch sử. Khi tính hoa hồng PT theo chi nhánh, hệ thống đối chiếu thời điểm thực hiện buổi tập với khoảng thời gian công tác của huấn luyện viên. Điều này giúp tránh xác định sai chi nhánh khi nhân viên được điều chuyển giữa tháng.
 
@@ -3282,10 +3436,12 @@ Một nhân viên có thể có nhiều bản ghi lịch sử công tác nhưng 
 
 \subsubsection{Nhóm quan hệ chương trình hội viên thân thiết}
 
+\begin{keepblock}
 \textbf{Quan hệ 18: LICH\_SU\_DIEM (LoyaltyPointHistory)} \\
 \textit{Mục đích:} Lưu lịch sử cộng và trừ điểm của hội viên.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3305,15 +3461,17 @@ SoDiem & int & NN & Số điểm thay đổi theo quy ước dấu thống nhấ
 GhiChu & nvarchar(255) & NULL & Lý do điều chỉnh điểm. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Bảng này cho phép truy vết lịch sử điểm, giải quyết khiếu nại và đối chiếu điểm với hóa đơn. Cần có quy tắc chống cộng điểm trùng khi một giao dịch thanh toán được xử lý lặp lại.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 19: HANG\_HOI\_VIEN (MemberTier)} \\
 \textit{Mục đích:} Quản lý danh mục các hạng hội viên.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{3cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3327,15 +3485,17 @@ ChiTieuToiThieu & decimal(18,2) & NN & Ngưỡng chi tiêu tối thiểu để �
 MoTa & nvarchar(255) & NULL & Mô tả quyền lợi hoặc điều kiện hạng. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 Nhóm đã thống nhất áp dụng ngưỡng chi tiêu tích lũy theo năm cho ba hạng hội viên: \textbf{Silver} (từ 0 VNĐ), \textbf{Gold} (từ 15.000.000 VNĐ) và \textbf{Platinum} (từ 40.000.000 VNĐ), được cài đặt nhất quán trong \texttt{02\_Seed\_Data.sql} và phân hệ Loyalty ở Chương~5.
 
-\vspace{0.8em}
+\begin{keepblock}
 \textbf{Quan hệ 20: LICH\_SU\_HANG (MemberTierHistory)} \\
 \textit{Mục đích:} Lưu lịch sử xếp hạng hội viên theo từng kỳ.
 
-\begin{small}
+\vspace{0.3em}
+{\small\noindent
 \begin{tabularx}{\textwidth}{| C{2.8cm} | C{2.4cm} | C{2.2cm} | Y |}
 \hline
 \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa} \\
@@ -3353,7 +3513,8 @@ TongChiTieu & decimal(18,2) & NN & Tổng chi tiêu hợp lệ trong kỳ. \\
 NgayCapNhat & datetime2 & NN & Thời điểm xác lập hoặc cập nhật hạng. \\
 \hline
 \end{tabularx}
-\end{small}
+\par}
+\end{keepblock}
 
 \textbf{Ràng buộc đề xuất:} Mỗi hội viên chỉ có một kết quả hạng cuối cùng cho một năm xét hạng, nếu chính sách của doanh nghiệp quy định xét hạng theo năm. Có thể dùng ràng buộc duy nhất trên (MaHV, NamXetHang) cho bảng lưu kết quả cuối cùng; nếu cần lưu toàn bộ lịch sử thay đổi trong năm thì cần thiết kế thêm phiên bản hoặc thời điểm hiệu lực.
 

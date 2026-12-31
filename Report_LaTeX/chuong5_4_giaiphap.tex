@@ -7,8 +7,8 @@ Từ kết quả nhận diện điểm nghẽn ở Mục~5.2 và Mục~5.3, nhó
     \item \textbf{KB01:} \texttt{sp\_XuLyCheckIn}, \texttt{sp\_XuLyCheckOut}.
     \item \textbf{KB02:} \texttt{sp\_TraCuuCheckInTrongNgay}, \texttt{sp\_ThongKeTyLeLapDay}.
     \item \textbf{KB03:} \texttt{sp\_DatLichPT}, \texttt{fn\_LayChiNhanhHLV}.
-    \item \textbf{KB04:} \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}, \texttt{trg\_SauKhiSuDungPT}, \texttt{trg\_DongBoCongTac}.
-    \item \textbf{KB05:} \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay}, \texttt{trg\_CapNhatThanhToan\_\allowbreak Va\_Loyalty}.
+    \item \textbf{KB04:} \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}, \texttt{trg\_SauKhi\allowbreak SuDungPT}, \texttt{trg\_DongBoCongTac}.
+    \item \textbf{KB05:} \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay}, \texttt{fn\_TinhDiemLoyalty}, \texttt{trg\_CapNhat\allowbreak ThanhToan\_\allowbreak Va\_Loyalty}.
     \item \textbf{KB06:} \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVien\allowbreak SapHetHan}, \texttt{sp\_ThongKePhanBo\allowbreak HangHoiVien}, \texttt{trg\_CapNhatTonKho}.
 \end{itemize}
 Toàn bộ 106 ràng buộc toàn vẹn từ \textbf{RBTV01} đến \textbf{RBTV106} (Chương~4) được phân bổ có chủ đích vào ba lớp thực thi ở tầng SQL Server nhằm cân bằng giữa độ an toàn dữ liệu và hiệu năng xử lý giờ cao điểm:
@@ -24,13 +24,13 @@ Toàn bộ 106 ràng buộc toàn vẹn từ \textbf{RBTV01} đến \textbf{RBTV
 \hline
 Ràng buộc tĩnh\newline \texttt{CHECK}, \texttt{UNIQUE}, \texttt{FK} & 56 RBTV tĩnh trong \texttt{01\_Create\_Schema.sql}, gồm \textbf{RBTV01}--\textbf{06}, \textbf{RBTV10}, \textbf{RBTV14}--\textbf{62} (kèm 8 ràng buộc duy nhất như \texttt{UQ\_THANHTOAN\_\allowbreak MaGDNgoai\_RBTV05}, \texttt{UQ\_LSD\_\allowbreak CongDiemMoiHD\_RBTV06}, \texttt{UQ\_LSCT\_\allowbreak DangHieuLuc\_RBTV10}). Riêng \textbf{RBTV12} thuộc bảng danh mục tĩnh 3 dòng \texttt{HANG\_HOI\_VIEN}, kiểm soát qua dữ liệu chuẩn và quy trình quản trị danh mục. & Chặn trực tiếp ở tầng lưu trữ với chi phí thấp, không thể bị bỏ qua kể cả khi thao tác SQL trực tiếp. & Không biểu diễn được điều kiện liên bảng phức tạp, so sánh liên dòng (\textbf{RBTV12}) hoặc kiểm tra khoảng thời gian chồng lấn. \\
 \hline
-Stored Procedure & 37 RBTV ở các luồng ghi nóng và kiểm tra liên bảng cho \texttt{KB01} và \texttt{KB03}--\texttt{KB06}, gồm \textbf{RBTV07}--\textbf{09}, \textbf{11}, \textbf{13}, \textbf{63}--\textbf{65}, \textbf{69}--\textbf{80}, \textbf{82}--\textbf{83}, \textbf{85}--\textbf{89}, \textbf{91}--\textbf{92} và \textbf{99}--\textbf{106}. & Kiểm soát tường minh thứ tự khóa \texttt{HOLDLOCK}/\texttt{UPDLOCK}, mức cô lập \texttt{SERIALIZABLE}, kiểm tra sớm trước khi ghi và trả lỗi chuẩn bằng \texttt{RAISERROR}. & Không tự chặn nếu tài khoản đặc quyền thao tác \texttt{INSERT}/\texttt{UPDATE} trực tiếp vào bảng bỏ qua SP; cần siết bằng phân quyền \texttt{GRANT EXECUTE}. \\
+Stored Procedure & 38 RBTV ở các luồng ghi nóng và kiểm tra liên bảng cho \texttt{KB01} và \texttt{KB03}--\texttt{KB06}, gồm \textbf{RBTV07}--\textbf{09}, \textbf{11}, \textbf{13}, \textbf{63}--\textbf{65}, \textbf{67}, \textbf{69}--\textbf{80}, \textbf{82}--\textbf{83}, \textbf{85}--\textbf{89}, \textbf{91}--\textbf{92} và \textbf{99}--\textbf{106}. & Kiểm soát tường minh thứ tự khóa \texttt{HOLDLOCK}/\texttt{UPDLOCK}, mức cô lập \texttt{SERIALIZABLE}, kiểm tra sớm trước khi ghi và trả lỗi chuẩn bằng \texttt{RAISERROR} (riêng \textbf{RBTV67} được đảm bảo tự động khi \texttt{sp\_ThemChiTietHoaDon} lấy \texttt{MaHV} từ \texttt{HOA\_DON} để sinh \texttt{DANG\_KY\_GOI}). & Không tự chặn nếu tài khoản đặc quyền thao tác \texttt{INSERT}/\texttt{UPDATE} trực tiếp vào bảng bỏ qua SP; cần siết bằng phân quyền \texttt{GRANT EXECUTE}. \\
 \hline
-Trigger tập hợp & 13 RBTV (12 RBTV riêng và \textbf{RBTV38} bảo vệ 2 lớp cùng ràng buộc tĩnh \texttt{CHECK}) do 4 Trigger đồng bộ dữ liệu dẫn xuất đảm nhiệm: \texttt{trg\_CapNhat\allowbreak ThanhToan\_Va\_Loyalty}, \texttt{trg\_SauKhiSuDungPT}, \texttt{trg\_DongBoCongTac} và \texttt{trg\_CapNhatTonKho} cho \textbf{RBTV38}, \textbf{66}--\textbf{68}, \textbf{81}, \textbf{84}, \textbf{90}, \textbf{93}--\textbf{98}. & Bảo đảm nhất quán giữa bảng sự kiện và thuộc tính dẫn xuất bất kể ghi qua SP hay SQL trực tiếp (riêng \textbf{RBTV67} được đảm bảo tự động khi Trigger lấy \texttt{MaHV} từ \texttt{HOA\_DON} để sinh \texttt{DANG\_KY\_GOI}). & Tăng thêm chi phí ghi trên mỗi giao dịch; đòi hỏi viết theo tập hợp và tránh Trigger lồng nhau gây khó gỡ lỗi. \\
+Trigger tập hợp & 12 RBTV (11 RBTV riêng và \textbf{RBTV38} bảo vệ 2 lớp cùng ràng buộc tĩnh \texttt{CHECK}) do 4 Trigger đồng bộ dữ liệu dẫn xuất đảm nhiệm: \texttt{trg\_CapNhat\allowbreak ThanhToan\_Va\_Loyalty}, \texttt{trg\_SauKhiSuDungPT}, \texttt{trg\_DongBoCongTac} và \texttt{trg\_CapNhatTonKho} cho \textbf{RBTV38}, \textbf{66}, \textbf{68}, \textbf{81}, \textbf{84}, \textbf{90}, \textbf{93}--\textbf{98}. & Bảo đảm nhất quán giữa bảng sự kiện và thuộc tính dẫn xuất bất kể ghi qua SP hay SQL trực tiếp (kết hợp kích hoạt tự động \texttt{DANG\_KY\_GOI} khi hóa đơn thanh toán đủ theo \textbf{RBTV66}). & Tăng thêm chi phí ghi trên mỗi giao dịch; đòi hỏi viết theo tập hợp và tránh Trigger lồng nhau gây khó gỡ lỗi. \\
 \hline
 \end{tabularx}
 \par\vspace{5pt}
-\textit{Bảng 5.10: Phân bổ cơ chế cài đặt 106 ràng buộc toàn vẹn ở mức vật lý (56 tĩnh + 1 danh mục chuẩn + 37 SP + 12 Trigger riêng = 106; \textbf{RBTV38} bảo vệ 2 lớp)}
+\textit{Bảng 5.10: Phân bổ cơ chế cài đặt 106 ràng buộc toàn vẹn ở mức vật lý (56 tĩnh + 1 danh mục chuẩn + 38 SP + 11 Trigger riêng = 106; \textbf{RBTV38} bảo vệ 2 lớp)}
 \end{minipage}
 \end{center}
 
@@ -59,7 +59,7 @@ Nhóm áp dụng phân vùng \texttt{RANGE RIGHT} theo trục thời gian cho ha
 \textit{Bảng 5.11: Tổng hợp giải pháp phân vùng dữ liệu trên CSDL FitLifeHub}
 \end{center}
 
-Chi tiết mã lệnh khai báo hàm/sơ đồ phân vùng và hai chỉ mục cụm phân vùng (\texttt{CIX\_CHECK\_IN\_ThoiGianVao}, \texttt{CIX\_HOA\_DON\_NgayLap}) được cài đặt tại \texttt{05\_VanDe3\_Log\_BaoCao.sql} và \texttt{06\_VanDe4\_HangHoiVien.sql}. Hình~5.2 minh họa phân bố dữ liệu thực tế của bảng \texttt{CHECK\_IN} trên 42 phân vùng theo tháng sau khi cài đặt.
+Chi tiết mã lệnh khai báo hàm/sơ đồ phân vùng và hai chỉ mục cụm phân vùng (\texttt{CIX\_CHECK\_IN\_\allowbreak ThoiGianVao}, \texttt{CIX\_HOA\_DON\_NgayLap}) được cài đặt tại \texttt{05\_VanDe3\_Log\_BaoCao.sql} và \texttt{06\_VanDe4\_\allowbreak HangHoiVien.sql}. Hình~5.2 minh họa phân bố dữ liệu thực tế của bảng \texttt{CHECK\_IN} trên 42 phân vùng theo tháng sau khi cài đặt.
 
 \begin{center}
     \includegraphics[width=0.96\textwidth]{images/tv4_checkin_partitions_42.png}
