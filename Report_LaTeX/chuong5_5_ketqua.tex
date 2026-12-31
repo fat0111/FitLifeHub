@@ -56,7 +56,7 @@ KB04 & \texttt{sp\_TinhLuongHoaHongPT}\newline (\texttt{MaNV=13}, T07/2023; \tex
 \end{center}
 
 \newpage
-\textbf{Chi tiết Kế hoạch thực thi (Execution Plan) và phân tích từng kịch bản:} Để minh họa trực quan các nhóm kỹ thuật tối ưu chính, các \textit{Hình~5.4}--\textit{5.6} trình bày sơ đồ tổng hợp từ \texttt{ShowPlanXML} cho \texttt{KB01}--\texttt{KB02}, còn \textit{Hình~5.7}--\textit{5.10} trình bày ảnh chụp trực tiếp \textit{Actual Execution Plan} từ SSMS cho \texttt{KB06}.
+\textbf{Chi tiết Kế hoạch thực thi (Execution Plan) và phân tích từng kịch bản:} Để đảm bảo tính thống nhất và thuận tiện đối chiếu giữa toàn bộ các kịch bản, các \textit{Hình~5.4}--\textit{5.11} trình bày đồng bộ sơ đồ Kế hoạch thực thi (\textit{Execution Plan}) Trước và Sau tối ưu cho đầy đủ 6 kịch bản từ \texttt{KB01} đến \texttt{KB06}, được tổng hợp trực tiếp từ \texttt{ShowPlanXML} và \texttt{SET STATISTICS IO, TIME ON} trên Microsoft SQL Server (khung nét đứt biểu diễn kế hoạch trước tối ưu, khung nét liền biểu diễn kế hoạch sau tối ưu theo chiều thực thi phải $\rightarrow$ trái của SSMS).
 
 % Style TikZ cho sơ đồ Execution Plan vector (trắng đen học thuật, chiều phải -> trái như SSMS)
 \tikzset{
@@ -72,6 +72,8 @@ KB04 & \texttt{sp\_TinhLuongHoaHongPT}\newline (\texttt{MaNV=13}, T07/2023; \tex
 \end{itemize}
 
 \begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
 \begin{tikzpicture}[scale=0.92, transform shape]
     \node[epred, text width=3.9cm] (root) at (0, 0) {
         \textbf{SELECT TOP (1) (Root)}\\[2pt]
@@ -114,9 +116,12 @@ KB04 & \texttt{sp\_TinhLuongHoaHongPT}\newline (\texttt{MaNV=13}, T07/2023; \tex
 \end{tikzpicture}
 \par\vspace{4pt}
 \textit{Hình 5.4: Kế hoạch thực thi KB01 trước tối ưu}
+\end{minipage}
 \end{center}
 
 \begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
 \begin{tikzpicture}[scale=0.86, transform shape]
     \node[epgreen, text width=4.2cm] (ins) at (0, 0) {
         \textbf{\texttt{sp\_XuLyCheckIn} (INSERT)}\\[2pt]
@@ -179,6 +184,7 @@ KB04 & \texttt{sp\_TinhLuongHoaHongPT}\newline (\texttt{MaNV=13}, T07/2023; \tex
 \end{tikzpicture}
 \par\vspace{4pt}
 \textit{Hình 5.5: Kế hoạch thực thi KB01 sau tối ưu (ca minh họa có 2 gói ứng viên nên thực hiện 2 seek trên \texttt{CNDV}/\texttt{DICH\_VU}; ca chuẩn 1 gói đạt 11 reads như Bảng~5.20)}
+\end{minipage}
 \end{center}
 
 \begin{itemize}
@@ -186,6 +192,8 @@ KB04 & \texttt{sp\_TinhLuongHoaHongPT}\newline (\texttt{MaNV=13}, T07/2023; \tex
 \end{itemize}
 
 \begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
 \begin{tikzpicture}[scale=0.87, transform shape]
     % Top row: Before
     \node[epred, text width=5.6cm] (b1) at (0, 1.35) {
@@ -226,54 +234,287 @@ KB04 & \texttt{sp\_TinhLuongHoaHongPT}\newline (\texttt{MaNV=13}, T07/2023; \tex
     \draw[eparr] (a2.west) -- node[above, font=\tiny\bfseries] {4 dòng} (a1.east);
 \end{tikzpicture}
 \par\vspace{4pt}
-\textit{Hình 5.6: Minh chứng Partition Elimination trên \texttt{CHECK\_IN} (KB02, Tháng 10/2026)}
+\textit{Hình 5.6: Kế hoạch thực thi KB02 trước và sau tối ưu (Partition Elimination trên \texttt{CHECK\_IN}, Tháng 10/2026)}
+\end{minipage}
 \end{center}
 
 \begin{itemize}
-    \item \textbf{KB03 -- Đặt lịch PT chống Overbooking:} Chỉ mục lọc \texttt{IX\_LICH\_HEN\_PT\_\allowbreak ChongTrungLichHLV} chuyển bước kiểm tra trùng lịch từ \textit{Clustered Index Scan} tốn 868 reads và 21\,ms sang \textit{Index Seek} chỉ còn 10 reads và 1\,ms. Khi thử chạy hai phiên đặt cùng HLV \texttt{MaNV=13} trong cùng khung giờ, phiên thứ hai bị chặn tại khóa phạm vi và tự \texttt{ROLLBACK} theo RBTV07 ngay sau khi phiên đầu \texttt{COMMIT}.
-    \item \textbf{KB04 -- Hoàn thành buổi PT, Điều chuyển và Hoa hồng lịch sử:} Thay điều kiện \texttt{CAST} Non-SARGable bằng khoảng \texttt{DATETIME2} kết hợp chỉ mục \texttt{IX\_LICH\_SU\_CONG\_TAC\_\allowbreak DieuChuyenNS} giúp tổng số trang đọc giảm từ 1.741 xuống 497 trang, giảm 71,45\%, và thời gian giảm từ 163\,ms xuống 65\,ms. Thử nghiệm trên HLV \texttt{MaNV=13} cho thấy hoa hồng tháng 07/2023 vẫn được tính đúng về chi nhánh lịch sử \texttt{CN002} dù HLV đã chuyển sang \texttt{CN001} từ năm 2024.
-    \item \textbf{KB05 -- Hóa đơn, Loyalty $O(1)$ và Báo cáo doanh thu:} Phân vùng \texttt{HOA\_DON} theo quý giúp báo cáo doanh thu \texttt{CN001} Quý 3/2025 giảm từ 1.108 xuống 6 reads và từ 18\,ms xuống 2\,ms, còn báo cáo cả năm 2025 chỉ quét 4/17 phân vùng. Với xét hạng Loyalty, việc lưu sẵn và cập nhật qua Trigger giảm chi phí đọc từ 1.084 xuống 3--6 reads mỗi lượt, tránh chậm dần khi hóa đơn tăng lên.
-    \item \textbf{KB06 -- Tồn kho và Thống kê CSKH:} Chỉ mục \texttt{IX\_LICH\_SU\_KHO\_\allowbreak TruyXuatLichSu} giảm truy vấn lịch sử kho từ 1.277 xuống 3 trang, giảm 99,77\%, và loại bỏ hoàn toàn toán tử \textit{Top N Sort}. Tương tự, chỉ mục lọc \texttt{IX\_DANG\_KY\_GOI\_\allowbreak HoiVienSapHetHan} giảm đọc trên \texttt{DANG\_KY\_GOI} từ 741 xuống 46 trang, giảm 93,79\%, rút ngắn tổng thời gian thủ tục từ 459\,ms xuống 347\,ms.
+    \item \textbf{KB03 -- Đặt lịch PT chống Overbooking:} Chỉ mục lọc \texttt{IX\_LICH\_HEN\_PT\_\allowbreak ChongTrungLichHLV} chuyển bước kiểm tra trùng lịch từ \textit{Clustered Index Scan} tốn 868 reads và 21\,ms sang \textit{Filtered Index Seek} chỉ còn 10 reads và 1\,ms. Khi thử chạy hai phiên đặt cùng HLV \texttt{MaNV=13} trong cùng khung giờ, phiên thứ hai bị chặn tại khóa phạm vi (\texttt{UPDLOCK, HOLDLOCK} trong mức cô lập \texttt{SERIALIZABLE}) và tự \texttt{ROLLBACK} theo RBTV07 ngay sau khi phiên đầu \texttt{COMMIT}, đồng thời không khóa lan sang các HLV khác.
 \end{itemize}
 
 \begin{center}
 \noindent\begin{minipage}{\textwidth}
 \centering
-    \includegraphics[width=0.95\textwidth]{images/tv4_kb09_before.png}
-    \\[4pt]
-    \textit{Hình 5.7: Actual Execution Plan truy vấn lịch sử kho (KB06) trước tối ưu}
+\begin{tikzpicture}[scale=0.84, transform shape]
+    % Top row: Before
+    \node[epred, text width=5.6cm] (b1) at (-0.3, 1.55) {
+        \textbf{Top (1) / Kiểm tra trùng lịch -- TRƯỚC}\\[2pt]
+        Thiếu chỉ mục lọc theo \texttt{MaNV} \& khung giờ\\
+        Bật \texttt{SERIALIZABLE} dễ khóa lan toàn bảng\\[2pt]
+        \textcolor{black}{\textbf{CPU: 31 ms | Elapsed: 21 ms}}
+    };
+    \node[epred, text width=6.6cm] (b2) at (8.7, 1.55) {
+        \textbf{Clustered Index Scan [\texttt{LICH\_HEN\_PT}]}\\[2pt]
+        Quét toàn bộ \texttt{PK\_LICH\_HEN\_PT} (75.000 lịch hẹn)\\[2pt]
+        \textcolor{black}{\textbf{Reads LICH\_HEN\_PT: 868 trang}}\\[1pt]
+        \textcolor{black}{\textbf{Actual Rows: 75.000 (chứa cả lịch đã Hủy)}}
+    };
+    \draw[eparr] (b2.west) -- node[above, font=\tiny\bfseries] {75.000 dòng} (b1.east);
+
+    % Bottom row: After
+    \node[epblue, text width=4.2cm] (a1) at (-1.55, -1.55) {
+        \textbf{\texttt{sp\_DatLichPT} -- SAU TỐI ƯU}\\[2pt]
+        Phiên 1 \texttt{COMMIT} hợp lệ;\\
+        Phiên 2 chờ khóa $\rightarrow$ \texttt{ROLLBACK}\\[2pt]
+        \textcolor{black}{\textbf{Elapsed: 1 ms | 0 Overbooking}}
+    };
+    \node[epblue, text width=4.3cm] (a2) at (4.65, -1.55) {
+        \textbf{Key-Range Lock (\texttt{SERIALIZABLE})}\\[2pt]
+        \texttt{WITH (UPDLOCK, HOLDLOCK)}\\
+        Khoanh vùng khóa đúng 1 HLV\\[2pt]
+        \textcolor{black}{\textbf{Không chặn các HLV khác}}
+    };
+    \node[epgreen, text width=4.7cm] (a3) at (11.25, -1.55) {
+        \textbf{Filtered Seek [\texttt{IX\_ChongTrungLichHLV}]}\\[2pt]
+        \texttt{SEEK: MaNV=13, TGBatDau < @KT}\\
+        \texttt{WHERE TrangThai <> N'Hủy'}\\[2pt]
+        \textcolor{black}{\textbf{Reads: 10 (-98,85\%) | CPU: 0 ms}}
+    };
+    \draw[eparr] (a3.west) -- node[above, font=\tiny\bfseries] {10 trang} (a2.east);
+    \draw[eparr] (a2.west) -- node[above, font=\tiny\bfseries] {Top (1)} (a1.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.7: Kế hoạch thực thi KB03 trước và sau tối ưu (Filtered Index Seek kết hợp Key-Range Lock chống Overbooking)}
+\end{minipage}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{KB04 -- Hoàn thành buổi PT, Điều chuyển và Hoa hồng lịch sử:} Thay điều kiện \texttt{CAST} Non-SARGable bằng khoảng \texttt{DATETIME2} kết hợp chỉ mục bao phủ \texttt{IX\_LICH\_SU\_CONG\_TAC\_\allowbreak DieuChuyenNS} giúp tổng số trang đọc trên hai bảng mục tiêu giảm từ 1.741 xuống 497 trang (giảm 71,45\%), thời gian giảm từ 163\,ms xuống 65\,ms và triệt tiêu Worktable Spool. Thử nghiệm trên HLV \texttt{MaNV=13} cho thấy hoa hồng tháng 07/2023 vẫn được tính đúng về chi nhánh lịch sử \texttt{CN002} (155 buổi, lương cơ bản 10,5 triệu) dù HLV đã chuyển sang \texttt{CN001} từ năm 2024.
+\end{itemize}
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.84, transform shape]
+    % Top row: Before
+    \node[epred, text width=4.2cm] (b1) at (-1.55, 1.55) {
+        \textbf{Hash / Sort Aggregate -- TRƯỚC}\\[2pt]
+        Tổng 2 bảng mục tiêu: 1.741 reads\\
+        (phát sinh Table Spool \texttt{tempdb})\\[2pt]
+        \textcolor{black}{\textbf{CPU: 32 ms | Elapsed: 163 ms}}
+    };
+    \node[epamber, text width=4.3cm] (b2) at (4.65, 1.55) {
+        \textbf{CI Scan [\texttt{LICH\_SU\_CONG\_TAC}]}\\[2pt]
+        Temporal Range Join theo ngày dạy\\
+        Chưa có Covering Index \texttt{LSCT}\\[2pt]
+        \textcolor{black}{\textbf{Reads LSCT: 5 trang}}
+    };
+    \node[epred, text width=4.7cm] (b3) at (11.25, 1.55) {
+        \textbf{CI Scan [\texttt{LICH\_HEN\_PT}]}\\[2pt]
+        Lọc \texttt{CAST(ThoiGianBatDau AS DATE)}\\
+        Non-SARGable, quét trọn 75.000 dòng\\[2pt]
+        \textcolor{black}{\textbf{Reads LICH\_HEN\_PT: 1.736 trang}}
+    };
+    \draw[eparr] (b3.west) -- node[above, font=\tiny\bfseries] {75k dòng} (b2.east);
+    \draw[eparr] (b2.west) -- node[above, font=\tiny\bfseries] {Range Join} (b1.east);
+
+    % Bottom row: After
+    \node[epblue, text width=4.2cm] (a1) at (-1.55, -1.55) {
+        \textbf{\texttt{sp\_TinhLuongHoaHongPT} -- SAU}\\[2pt]
+        \texttt{MaNV=13} (T07/2023) $\rightarrow$ \texttt{CN002}\\
+        155 buổi | Tổng 2 bảng: 497 (-71,45\%)\\[2pt]
+        \textcolor{black}{\textbf{CPU: 16 ms | Elapsed: 65 ms}}
+    };
+    \node[epgreen, text width=4.3cm] (a2) at (4.65, -1.55) {
+        \textbf{Covering Seek [\texttt{IX\_DieuChuyenNS}]}\\[2pt]
+        Key \texttt{(MaNV, NgayBD, NgayKT)}\\
+        INC \texttt{(MaCN, ChucVu, LuongCB)}\\[2pt]
+        \textcolor{black}{\textbf{Reads: 2 (-60\%) | Worktable: 0}}
+    };
+    \node[epgreen, text width=4.7cm] (a3) at (11.25, -1.55) {
+        \textbf{Index Seek [\texttt{LICH\_HEN\_PT}]}\\[2pt]
+        Điều kiện SARGable \texttt{>= @Tu AND < @Den}\\
+        (loại bỏ hàm \texttt{CAST} trên cột lọc)\\[2pt]
+        \textcolor{black}{\textbf{Reads LICH\_HEN\_PT: 495 (-71,5\%)}}
+    };
+    \draw[eparr] (a3.west) -- node[above, font=\tiny\bfseries] {155 buổi} (a2.east);
+    \draw[eparr] (a2.west) -- node[above, font=\tiny\bfseries] {1 đợt SCD2} (a1.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.8: Kế hoạch thực thi KB04 trước và sau tối ưu (SARGable Range Seek và Covering Index \texttt{LICH\_SU\_CONG\_TAC})}
+\end{minipage}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{KB05 -- Hóa đơn, Loyalty $O(1)$ và Báo cáo doanh thu:} Phân vùng \texttt{HOA\_DON} theo quý kết hợp chỉ mục \texttt{IX\_HOA\_DON\_BaoCaoDoanhThu} giúp báo cáo doanh thu \texttt{CN001} Quý 3/2025 chỉ truy cập đúng 1/17 phân vùng (\texttt{P8}), giảm từ 1.108 xuống 6 reads và từ 18\,ms xuống 2\,ms, còn báo cáo cả năm 2025 chỉ quét 4/17 phân vùng (\texttt{P6}--\texttt{P9}). Với xét hạng Loyalty, việc lưu sẵn và cập nhật qua Trigger tập hợp đưa chi phí từ $O(N)$ (1.084 reads, 23\,ms/lượt) về $O(1)$ (3--6 reads, $< 1$\,ms/lượt), giúp quầy POS ổn định khi số hóa đơn tăng trưởng lâu dài.
+\end{itemize}
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.84, transform shape]
+    % Top row: Before
+    \node[epred, text width=4.2cm] (b1) at (-1.55, 1.60) {
+        \textbf{Kết quả KB05 -- TRƯỚC TỐI ƯU}\\[2pt]
+        Báo cáo Q3/2025: 18 ms\\
+        Loyalty $O(N)$: 23 ms/lượt\\[2pt]
+        \textcolor{black}{\textbf{1.000 lượt xét hạng: 17.946 ms}}
+    };
+    \node[epamber, text width=4.3cm] (b2) at (4.65, 1.60) {
+        \textbf{Hash Match (Aggregate)}\\[2pt]
+        Gom nhóm toàn bộ hóa đơn các năm\\
+        \& tính lại \texttt{SUM(ThanhTien)} 12T\\[2pt]
+        \textcolor{black}{\textbf{Tăng tuyến tính theo số HĐ}}
+    };
+    \node[epred, text width=4.7cm] (b3) at (11.25, 1.60) {
+        \textbf{Table Scan [\texttt{HOA\_DON}] -- Chưa PV}\\[2pt]
+        Quét trọn 80.000 hóa đơn mọi quý\\[2pt]
+        \textcolor{black}{\textbf{Báo cáo Q3: 1.108 reads}}\\
+        \textcolor{black}{\textbf{Loyalty 12T: 1.084 reads}}
+    };
+    \draw[eparr] (b3.west) -- node[above, font=\tiny\bfseries] {80.000 dòng} (b2.east);
+    \draw[eparr] (b2.west) -- node[above, font=\tiny\bfseries] {Full Scan} (b1.east);
+
+    % Bottom row: After
+    \node[epblue, text width=4.2cm] (a1) at (-1.55, -1.60) {
+        \textbf{Kết quả KB05 -- SAU TỐI ƯU}\\[2pt]
+        Báo cáo Q3/2025: \textbf{2 ms} (năm: 4/17 pt)\\
+        Loyalty PK Seek: \textbf{3--6 reads}\\[2pt]
+        \textcolor{black}{\textbf{Loyalty: -99,45\% | $<$ 1 ms/lượt}}
+    };
+    \node[epblue, text width=4.3cm] (a2) at (4.65, -1.60) {
+        \textbf{Stream Aggregate + Trigger $O(1)$}\\[2pt]
+        Không Sort/Worktable ở báo cáo;\\
+        \texttt{trg\_CapNhatThanhToan\_Va\_Loyalty}\\
+        đồng bộ trực tiếp \texttt{HOI\_VIEN}
+    };
+    \node[epgreen, text width=4.7cm] (a3) at (11.25, -1.60) {
+        \textbf{Aligned Seek [\texttt{IX\_BaoCaoDoanhThu}]}\\[2pt]
+        Partition Elimination \texttt{ps\_HoaDon\_TheoQuy}\\[2pt]
+        \textcolor{black}{\textbf{PartitionsAccessed: 1/17 (P8)}}\\
+        \textcolor{black}{\textbf{Reads: 6 (-99,46\%) | 2 ms}}
+    };
+    \draw[eparr] (a3.west) -- node[above, font=\tiny\bfseries] {1 phân vùng} (a2.east);
+    \draw[eparr] (a2.west) -- node[above, font=\tiny\bfseries] {Seek $O(1)$} (a1.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.9: Kế hoạch thực thi KB05 trước và sau tối ưu (Partition Quý \texttt{HOA\_DON} và đồng bộ Loyalty $O(1)$)}
+\end{minipage}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{KB06 -- Tồn kho và Thống kê CSKH:} Chỉ mục bao phủ \texttt{IX\_LICH\_SU\_KHO\_\allowbreak TruyXuatLichSu} theo thứ tự \texttt{ThoiGian DESC} giảm truy vấn Top 50 lịch sử kho từ 1.277 xuống 3 trang (giảm 99,77\%) và triệt tiêu hoàn toàn toán tử \textit{Top N Sort} (\textit{Hình~5.10}). Tương tự, chỉ mục lọc \texttt{IX\_DANG\_KY\_GOI\_\allowbreak HoiVienSapHetHan} chuyển bước đọc trên \texttt{DANG\_KY\_GOI} từ \textit{Clustered Index Scan} 741 trang sang \textit{Filtered Index Seek} còn 46 trang (giảm 93,79\%, \texttt{Worktable = 0}), rút ngắn tổng thời gian thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} từ 459\,ms xuống 347\,ms (\textit{Hình~5.11}).
+\end{itemize}
+
+\begin{center}
+\noindent\begin{minipage}{\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.84, transform shape]
+    % Top row: Before
+    \node[epred, text width=4.2cm] (b1) at (-1.55, 1.65) {
+        \textbf{SELECT TOP 50 -- TRƯỚC TỐI ƯU}\\[2pt]
+        Phát sinh sắp xếp trên RAM\\
+        cho 1.167 dòng lọc theo \texttt{CN001/SP001}\\[2pt]
+        \textcolor{black}{\textbf{Reads: 1.277 | Elapsed: 7 ms}}
+    };
+    \node[epamber, text width=4.3cm] (b2) at (4.65, 1.65) {
+        \textbf{Sort (Top N Sort)}\\[2pt]
+        Sắp xếp \texttt{ThoiGian DESC}\\
+        (1.167 $\rightarrow$ 50 dòng)\\[2pt]
+        \textcolor{black}{\textbf{Cost: 8\% | 7 ms}}
+    };
+    \node[epred, text width=4.7cm] (b3) at (11.25, 1.65) {
+        \textbf{CI Scan [\texttt{LICH\_SU\_KHO}]}\\[2pt]
+        Quét toàn bộ \texttt{PK\_LICH\_SU\_KHO}\\
+        (70.000 dòng giao dịch kho)\\[2pt]
+        \textcolor{black}{\textbf{Cost: 92\% | Reads: 1.277 trang}}
+    };
+    \draw[eparr] (b3.west) -- node[above, font=\tiny\bfseries] {1.167 dòng} (b2.east);
+    \draw[eparr] (b2.west) -- node[above, font=\tiny\bfseries] {50 dòng} (b1.east);
+
+    % Bottom row: After
+    \node[epblue, text width=4.2cm] (a1) at (-1.55, -1.65) {
+        \textbf{SELECT TOP 50 -- SAU TỐI ƯU}\\[2pt]
+        Không Key Lookup, không cấp phát\\
+        bộ nhớ sắp xếp (Memory Grant = 0)\\[2pt]
+        \textcolor{black}{\textbf{Reads: 3 (-99,77\%) | 0 ms}}
+    };
+    \node[epblue, text width=4.3cm] (a2) at (4.65, -1.65) {
+        \textbf{Top (50) -- Không cần Sort}\\[2pt]
+        Dừng ngay sau 50 dòng đầu tiên\\
+        khớp sẵn thứ tự lá chỉ mục\\[2pt]
+        \textcolor{black}{\textbf{Cost: 0\% | Loại bỏ Top N Sort}}
+    };
+    \node[epgreen, text width=4.7cm] (a3) at (11.25, -1.65) {
+        \textbf{Covering Seek [\texttt{IX\_TruyXuatLichSu}]}\\[2pt]
+        Key \texttt{(MaCN, MaSP, ThoiGian DESC)}\\
+        \texttt{ORDERED FORWARD} bao phủ đủ cột\\[2pt]
+        \textcolor{black}{\textbf{Reads: 3 trang | CPU: 0 ms}}
+    };
+    \draw[eparr] (a3.west) -- node[above, font=\tiny\bfseries] {50 dòng} (a2.east);
+    \draw[eparr] (a2.west) -- node[above, font=\tiny\bfseries] {50 dòng} (a1.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.10: Kế hoạch thực thi truy vấn Top 50 lịch sử kho (KB06) trước và sau tối ưu}
 \end{minipage}
 \end{center}
 
 \begin{center}
 \noindent\begin{minipage}{\textwidth}
 \centering
-    \includegraphics[width=0.95\textwidth]{images/tv4_kb09_after.png}
-    \\[4pt]
-    \textit{Hình 5.8: Actual Execution Plan truy vấn lịch sử kho (KB06) sau tối ưu}
+\begin{tikzpicture}[scale=0.84, transform shape]
+    % Top row: Before
+    \node[epred, text width=4.2cm] (b1) at (-1.55, 1.65) {
+        \textbf{Sort $\rightarrow$ SELECT -- TRƯỚC TỐI ƯU}\\[2pt]
+        Trả 4.800 HV ưu tiên theo hạng\\
+        (Platinum $\rightarrow$ Gold $\rightarrow$ Silver)\\[2pt]
+        \textcolor{black}{\textbf{Tổng SP: 459 ms | Đọc DKG: 741}}
+    };
+    \node[epamber, text width=4.3cm] (b2) at (4.65, 1.65) {
+        \textbf{Hash Match + Merge Join}\\[2pt]
+        Nối \texttt{GOI\_DV} (16), \texttt{HOI\_VIEN} (67K)\\
+        \& Right Outer Join \texttt{CHECK\_IN} (142K)\\[2pt]
+        \textcolor{black}{\textbf{Quét trọn \texttt{PK\_DANG\_KY\_GOI}}}
+    };
+    \node[epred, text width=4.7cm] (b3) at (11.25, 1.65) {
+        \textbf{CI Scan [\texttt{DANG\_KY\_GOI}]}\\[2pt]
+        Quét toàn bộ 75.000 gói đăng ký\\
+        (lẫn cả gói đã hết hạn \& đã hủy)\\[2pt]
+        \textcolor{black}{\textbf{Reads DANG\_KY\_GOI: 741 trang}}
+    };
+    \draw[eparr] (b3.west) -- node[above, font=\tiny\bfseries] {5.000 dòng} (b2.east);
+    \draw[eparr] (b2.west) -- node[above, font=\tiny\bfseries] {4.800 dòng} (b1.east);
+
+    % Bottom row: After
+    \node[epblue, text width=4.2cm] (a1) at (-1.55, -1.65) {
+        \textbf{Sort $\rightarrow$ SELECT -- SAU TỐI ƯU}\\[2pt]
+        Khớp 100\% 4.800 HV cần CSKH\\
+        (\texttt{Worktable = 0})\\[2pt]
+        \textcolor{black}{\textbf{Tổng SP: 347 ms | Đọc DKG: 46}}
+    };
+    \node[epblue, text width=4.3cm] (a2) at (4.65, -1.65) {
+        \textbf{Hash Match + Merge Join}\\[2pt]
+        Giữ nguyên không thêm Index \texttt{CHECK\_IN}\\
+        (đánh đổi bảo vệ ghi \texttt{KB01} 10K/ngày)\\[2pt]
+        \textcolor{black}{\textbf{Chi phí nhánh \texttt{DKG} giảm mạnh}}
+    };
+    \node[epgreen, text width=4.7cm] (a3) at (11.25, -1.65) {
+        \textbf{Filtered Seek [\texttt{IX\_HoiVienSapHetHan}]}\\[2pt]
+        \texttt{WHERE TrangThai = N'Đang hiệu lực'}\\
+        Chỉ quét đúng gói sắp hết hạn\\[2pt]
+        \textcolor{black}{\textbf{Reads DKG: 46 (-93,79\%) | 3 ms}}
+    };
+    \draw[eparr] (a3.west) -- node[above, font=\tiny\bfseries] {5.000 dòng} (a2.east);
+    \draw[eparr] (a2.west) -- node[above, font=\tiny\bfseries] {4.800 dòng} (a1.east);
+\end{tikzpicture}
+\par\vspace{4pt}
+\textit{Hình 5.11: Kế hoạch thực thi thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} (KB06) trước và sau tối ưu}
 \end{minipage}
 \end{center}
 
-\begin{center}
-\noindent\begin{minipage}{\textwidth}
-\centering
-    \includegraphics[width=0.95\textwidth]{images/tv4_kb10_before.png}
-    \\[4pt]
-    \textit{Hình 5.9: Actual Execution Plan thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} trước tối ưu}
-\end{minipage}
-\end{center}
+\noindent\textit{Ghi chú đánh đổi (Trade-off) trên Hình~5.11:} Dù SSMS gợi ý thêm một \textit{Missing Index} trên bảng \texttt{CHECK\_IN} cho nhánh tính ngày check-in gần nhất (\textit{Impact 14,8\%}), nhóm chủ động không cài thêm chỉ mục này vì truy vấn CSKH có tần suất thấp (10--50 lượt/ngày), tránh làm tăng chi phí ghi cho hơn 10.000 lượt check-in/ngày ở \texttt{KB01}.
 
-\begin{center}
-\noindent\begin{minipage}{\textwidth}
-\centering
-    \includegraphics[width=0.86\textwidth]{images/tv4_kb10_after.png}
-    \\[4pt]
-    \textit{Hình 5.10: Actual Execution Plan thủ tục \texttt{sp\_ThongKeHoiVienSapHetHan} sau tối ưu}
-\end{minipage}
-\end{center}
-
-\noindent\textit{Ghi chú đánh đổi (Trade-off) trên Hình~5.10:} Dù SSMS vẫn gợi ý thêm một \textit{Missing Index} trên bảng \texttt{CHECK\_IN} cho nhánh tính ngày check-in gần nhất, nhóm chủ động không cài thêm chỉ mục này vì truy vấn CSKH có tần suất thấp (10--50 lượt/ngày), tránh làm tăng chi phí ghi cho hơn 10.000 lượt check-in/ngày ở \texttt{KB01}.
-
+\newpage
 \subsubsection{Thực nghiệm so sánh định lượng trực tiếp giữa hai giải pháp (A vs B)}
 
 Bảng đối chứng dưới đây tổng hợp ba tình huống thực nghiệm trực tiếp giữa phương án thay thế (\textbf{A}) và phương án được chọn (\textbf{B}) trên cùng tập dữ liệu \textbf{FitLifeHub}:

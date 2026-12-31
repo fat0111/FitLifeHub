@@ -66,72 +66,100 @@ Hướng dẫn cài đặt & \texttt{App\_Demo/README.md} và \texttt{Docs\_Phan
     \item \textbf{Xử lý lỗi nghiệp vụ:} Hàm \texttt{clean\_sql\_error()} trong \texttt{db.py} trích xuất thông báo tiếng Việt từ \texttt{RAISERROR} của SQL Server và hiển thị thành cảnh báo dễ đọc trên giao diện thay vì hiện lỗi kỹ thuật.
 \end{itemize}
 
+\newpage
 \subsection{Minh họa giao diện và Kịch bản kiểm chứng trên ứng dụng}
 
 \subsubsection{Phân hệ Check-in / Check-out và Báo cáo lấp đầy -- Tab 1 \& Tab 2}
 
-\begin{itemize}
+\begin{itemize}[itemsep=1pt, topsep=2pt]
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_XuLyCheckIn}, \texttt{sp\_XuLyCheckOut}, \texttt{sp\_TraCuuCheckInTrongNgay}, \texttt{sp\_ThongKeTyLeLapDay}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
-    \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 1 -- Kiosk Check-in/Out:} Chọn hội viên \texttt{MaHV = 30004} tại \texttt{CN001} rồi bấm \textbf{Thực hiện Check-in}, giao diện hiện thẻ xanh hợp lệ với độ trễ dưới 50\,ms. Thử quét lặp khi chưa check-out để kiểm tra RBTV99, hoặc chọn hội viên đã ngưng \texttt{MaHV = 25} theo RBTV100 và hội viên hết hạn gói \texttt{MaHV = 1} theo RBTV69, giao diện đổi thẻ đỏ từ chối kèm lý do cụ thể.
-        \item \textit{Tab 2 -- Báo cáo tỷ lệ lấp đầy:} Chọn \texttt{CN001}, khoảng ngày \texttt{02/10/2026}--\texttt{31/10/2026} và sức chứa 200 lượt/ca để xem biểu đồ cột 4 khung giờ, bảng 3 chỉ số lấp đầy, số trang đọc trên \texttt{CHECK\_IN} và danh sách 24 lượt check-in ngày 02/10/2026.
+    \begin{enumerate}[itemsep=1pt, topsep=1pt]
+        \item \textit{Tab 1 -- Kiosk Check-in/Out:} Chọn hội viên đang hoạt động (\texttt{MaHV = 30002} hoặc \texttt{30004}) tại \texttt{CN001} rồi bấm \textbf{Thực hiện Check-in}, giao diện hiện trạng thái xanh \textbf{Hợp lệ $\bullet$ COMMIT} với thời gian phản hồi 17,3\,ms ($< 50$\,ms) và ghi nhận phiên mới vào bảng phiên đang mở. Khi quét lặp chưa check-out (RBTV99), hội viên ngưng \texttt{MaHV = 25} (RBTV100) hoặc hết hạn gói \texttt{MaHV = 1} (RBTV69), hệ thống tự động từ chối và ghi log lý do cụ thể.
+        \item \textit{Tab 2 -- Báo cáo tỷ lệ lấp đầy:} Chọn \texttt{CN001}, khoảng tháng \texttt{06/2026} (hoặc \texttt{10/2026}) với sức chứa 200 lượt/ca để xem hai biểu đồ cột số lượt check-in và tỷ lệ lấp đầy theo 4 khung giờ (cao điểm 17h--20h chiếm 39,9\% lưu lượng), cùng bảng chỉ số hiện diện đồng thời trung bình và tra cứu lượt check-in từng ngày.
     \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 1 và Tab 2 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
-\par\vspace{6pt}
-\textit{Hình 6.2: Giao diện phân hệ Check-in/Out và Báo cáo tỷ lệ lấp đầy}
+\vspace{-4pt}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.72\textwidth]{images/app_tab1_checkin.png}\\[2pt]
+    {\footnotesize\textit{(a) Tab 1 -- Kiosk Check-in/Out (\texttt{sp\_XuLyCheckIn}: 17,3\,ms $<$ 50\,ms, Hợp lệ $\bullet$ COMMIT)}}\\[4pt]
+    \includegraphics[width=0.72\textwidth]{images/app_tab2_occupancy.png}\\[2pt]
+    {\footnotesize\textit{(b) Tab 2 -- Thống kê Tỷ lệ lấp đầy 4 khung giờ (\texttt{sp\_ThongKeTyLeLapDay}, CN001 tháng 06/2026)}}\\[3pt]
+    \textit{Hình 6.2: Giao diện phân hệ Check-in/Out và Báo cáo tỷ lệ lấp đầy (Tab 1 \& Tab 2)}
+\end{minipage}
 \end{center}
 
+\newpage
 \subsubsection{Phân hệ Đặt lịch PT, Điều chuyển nhân sự và Hoa hồng -- Tab 3 \& Tab 4}
 
-\begin{itemize}
+\begin{itemize}[itemsep=1pt, topsep=2pt]
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_DatLichPT}, \texttt{sp\_HoanThanhBuoiPT}, \texttt{sp\_DieuChuyenNhanSu}, \texttt{sp\_TinhLuongHoaHongPT}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
-    \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 3 -- Đặt lịch PT đồng thời:} Chọn 2 hội viên cùng đặt HLV \texttt{MaNV = 13} tại \texttt{CN001} trong cùng khung giờ và bấm \textbf{Chạy mô phỏng 2 luồng đồng thời}. Hai luồng gọi song song \texttt{sp\_DatLichPT} qua \texttt{threading.Barrier(2)} cho kết quả Luồng 1 thành công, Luồng 2 bị chặn và \texttt{ROLLBACK} theo RBTV07. Khi bấm \textbf{Xác nhận hoàn thành buổi PT}, \texttt{SoBuoiConLai} tự giảm đúng 1 buổi nhờ \texttt{trg\_SauKhiSuDungPT}.
-        \item \textit{Tab 4 -- Điều chuyển nhân sự \& Hoa hồng lịch sử:} Điều chuyển một nhân viên sang chi nhánh mới rồi đối chiếu bảng \texttt{NHAN\_VIEN} được đồng bộ qua \texttt{trg\_DongBoCongTac} và bảng \texttt{LICH\_SU\_CONG\_TAC}. Tra cứu hoa hồng tháng \texttt{07/2023} của \texttt{MaNV = 13} trả về đúng chi nhánh lịch sử \texttt{CN002} với 155 buổi thay vì \texttt{CN001}.
+    \begin{enumerate}[itemsep=1pt, topsep=1pt]
+        \item \textit{Tab 3 -- Đặt lịch PT đồng thời:} Bấm \textbf{Chạy mô phỏng Overbooking 2 luồng đồng thời}; ứng dụng tự chọn 1 HLV PT đang làm việc (\texttt{HLV \#13} tại \texttt{CN001}) cùng 2 hội viên có gói PT hợp lệ (\texttt{HV \#1}, \texttt{HV \#2}) vào cùng khung giờ và gọi song song \texttt{sp\_DatLichPT} qua \texttt{threading.Barrier(2)} (Luồng 1 giữ khóa 2 giây rồi \texttt{COMMIT}, Luồng 2 chờ khóa phạm vi rồi \texttt{ROLLBACK} theo RBTV07). Khi bấm \textbf{Xác nhận hoàn thành (Trừ buổi)}, \texttt{SoBuoiConLai} tự giảm đúng 1 buổi nhờ \texttt{trg\_SauKhiSuDungPT}.
+        \item \textit{Tab 4 -- Điều chuyển nhân sự \& Hoa hồng lịch sử:} Điều chuyển một nhân viên sang chi nhánh mới rồi đối chiếu bảng \texttt{NHAN\_VIEN} được đồng bộ qua \texttt{trg\_DongBoCongTac} và bảng \texttt{LICH\_SU\_CONG\_TAC}. Tra cứu hoa hồng tháng \texttt{07/2023} trên toàn hệ thống trả về 120 HLV với 18.600 buổi PT hoàn thành, trong đó \texttt{MaNV = 13} được gán chính xác về chi nhánh lịch sử \texttt{CN002} thay vì \texttt{CN001}.
     \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 3 và Tab 4 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
-\par\vspace{6pt}
-\textit{Hình 6.3: Giao diện phân hệ Đặt lịch PT và Điều chuyển nhân sự}
+\vspace{-4pt}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.76\textwidth]{images/app_tab3_pt_booking.png}\\[2pt]
+    {\footnotesize\textit{(a) Tab 3 -- Mô phỏng Overbooking 2 luồng (\texttt{sp\_DatLichPT}: Luồng 1 COMMIT, Luồng 2 ROLLBACK RBTV07)}}\\[4pt]
+    \includegraphics[width=0.76\textwidth]{images/app_tab4_hr_commission.png}\\[2pt]
+    {\footnotesize\textit{(b) Tab 4 -- Tính lương \& Hoa hồng PT theo lịch sử SCD2 (\texttt{sp\_TinhLuongHoaHongPT}, Tháng 07/2023)}}\\[3pt]
+    \textit{Hình 6.3: Giao diện phân hệ Đặt lịch PT và Điều chuyển nhân sự -- Hoa hồng (Tab 3 \& Tab 4)}
+\end{minipage}
 \end{center}
 
+\newpage
 \subsubsection{Phân hệ Hóa đơn, Thanh toán Loyalty và Báo cáo doanh thu -- Tab 5 \& Tab 6}
 
-\begin{itemize}
+\begin{itemize}[itemsep=1pt, topsep=2pt]
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_TaoHoaDon}, \texttt{sp\_ThemChiTietHoaDon}, \texttt{sp\_ThanhToanHoaDon}, \texttt{sp\_DoiDiemThuong}, \texttt{sp\_BaoCaoDoanhThu}, \texttt{sp\_TopGoiDichVuBanChay}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
-    \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 5 -- POS Thu ngân \& Nhảy hạng $O(1)$:} Chọn một hội viên hạng \textit{Silver}, thêm gói dịch vụ và sản phẩm vào giỏ hàng, lập hóa đơn rồi thanh toán. Thẻ đối chiếu trước -- sau lập tức cập nhật điểm tích lũy, tổng chi tiêu năm và nâng hạng. Thử gửi trùng \texttt{MaGiaoDichNgoai} để kiểm chứng chặn lỗi theo RBTV05 và kiểm tra đổi điểm qua \texttt{sp\_DoiDiemThuong}.
-        \item \textit{Tab 6 -- Doanh thu \& Top dịch vụ:} Lọc báo cáo doanh thu \texttt{CN001} Quý 3/2025 để xem biểu đồ doanh thu kèm chỉ số Logical Reads thấp nhờ phân vùng \texttt{ps\_HoaDon\_TheoQuy}, cùng bảng Top 10 gói và sản phẩm bán chạy trong 6 tháng.
+    \begin{enumerate}[itemsep=1pt, topsep=1pt]
+        \item \textit{Tab 5 -- POS Thu ngân \& Nhảy hạng $O(1)$:} Chọn một hội viên hạng \textit{Silver} (\texttt{MaHV = 2}), thêm gói dịch vụ trị giá 16.000.000\,đ vào giỏ hàng, lập hóa đơn (\texttt{MaHD = 80001}) rồi thanh toán. Thẻ đối chiếu Trước $\rightarrow$ Sau lập tức cập nhật trạng thái hóa đơn, cộng +160 điểm tích lũy (lên 195 điểm), tăng tổng chi tiêu năm lên 19.500.000\,đ và nhảy hạng từ \textbf{SILVER} lên \textbf{GOLD} tức thời qua Trigger \texttt{trg\_CapNhatThanhToan\_Va\_Loyalty}. Thử gửi trùng \texttt{MaGiaoDichNgoai} sẽ bị chặn theo RBTV05 và có thể đổi điểm qua \texttt{sp\_DoiDiemThuong}.
+        \item \textit{Tab 6 -- Doanh thu \& Top dịch vụ:} Lọc báo cáo doanh thu theo quý trên toàn hệ thống (23.024 hóa đơn, tổng doanh thu thực tế 38,01 tỷ đồng năm 2026) hoặc riêng \texttt{CN001} Quý 3/2025 để xem hai biểu đồ doanh thu theo kỳ và xếp hạng 12 chi nhánh nhờ phân vùng \texttt{ps\_HoaDon\_TheoQuy}, kèm bảng Top 10 gói và sản phẩm bán chạy.
     \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 5 và Tab 6 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
-\par\vspace{6pt}
-\textit{Hình 6.4: Giao diện phân hệ Hóa đơn, Loyalty và Báo cáo doanh thu}
+\vspace{-4pt}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.76\textwidth]{images/app_tab5_pos_loyalty.png}\\[2pt]
+    {\footnotesize\textit{(a) Tab 5 -- Quầy POS lập hóa đơn, thanh toán và nhảy hạng trực tiếp \texttt{SILVER} $\rightarrow$ \texttt{GOLD} ($O(1)$)}}\\[4pt]
+    \includegraphics[width=0.76\textwidth]{images/app_tab6_revenue.png}\\[2pt]
+    {\footnotesize\textit{(b) Tab 6 -- Báo cáo Doanh thu theo quý và xếp hạng 12 chi nhánh (\texttt{sp\_BaoCaoDoanhThu}, phân vùng \texttt{HOA\_DON})}}\\[3pt]
+    \textit{Hình 6.4: Giao diện phân hệ Hóa đơn, Loyalty và Báo cáo doanh thu (Tab 5 \& Tab 6)}
+\end{minipage}
 \end{center}
 
+\newpage
 \subsubsection{Phân hệ Quản lý kho và Thống kê CSKH -- Tab 7 \& Tab 8}
 
-\begin{itemize}
+\begin{itemize}[itemsep=1pt, topsep=2pt]
     \item \textbf{Thủ tục gọi từ ứng dụng:} \texttt{sp\_GiaoDichKho}, \texttt{sp\_BaoCaoTonKho}, \texttt{sp\_ThongKeHoiVienSapHetHan}, \texttt{sp\_ThongKePhanBoHangHoiVien}.
     \item \textbf{Kịch bản kiểm chứng trên giao diện:}
-    \begin{enumerate}[itemsep=1pt]
-        \item \textit{Tab 7 -- Quản lý Tồn kho \& Cảnh báo:} Lọc tồn kho tại \texttt{CN001}, các sản phẩm có \texttt{SoLuongTon <= MucTonToiThieu} được tô đỏ cảnh báo. Thực hiện một giao dịch nhập hàng hợp lệ thấy tồn kho tự động cộng dồn qua \texttt{trg\_CapNhatTonKho}; thử điều chỉnh âm vượt tồn theo RBTV38 hoặc dùng nhân viên khác chi nhánh theo RBTV92 thì ứng dụng báo lỗi và giữ nguyên tồn kho.
-        \item \textit{Tab 8 -- Dashboard Giám đốc \& CSKH:} Hiển thị biểu đồ phân bổ 3 hạng hội viên trên 70.000 hồ sơ và danh sách hội viên sắp hết hạn trong 15 ngày hoặc không check-in 30 ngày kèm nút xuất tệp CSV.
+    \begin{enumerate}[itemsep=1pt, topsep=1pt]
+        \item \textit{Tab 7 -- Quản lý Tồn kho \& Cảnh báo:} Tra cứu tồn kho toàn hệ thống (360 dòng, 75.170 sản phẩm tồn) hoặc lọc riêng \texttt{CN001}; 59 mặt hàng có \texttt{SoLuongTon <= MucTonToiThieu} được tô nền đỏ cảnh báo (\texttt{CanhBao = 1}). Thực hiện giao dịch nhập hàng hợp lệ thấy tồn kho cộng dồn qua \texttt{trg\_CapNhatTonKho} (danh sách nhân viên trên giao diện tự lọc đúng chi nhánh theo RBTV92); thử xuất hoặc điều chỉnh âm vượt tồn theo RBTV38 thì SQL Server báo lỗi và giữ nguyên tồn kho.
+        \item \textit{Tab 8 -- Dashboard Giám đốc \& CSKH:} Hiển thị biểu đồ Donut và biểu đồ cột phân bổ 3 hạng trên 70.000 hội viên (\textit{Silver} 48.999 HV -- 70\%, \textit{Gold} 14.001 HV -- 20\%, \textit{Platinum} 7.000 HV -- 10\% cùng tổng chi tiêu năm từng hạng), kết hợp danh sách hội viên sắp hết hạn gói hoặc lâu không check-in kèm bộ lọc tức thì và nút xuất tệp CSV.
     \end{enumerate}
 \end{itemize}
 
 \begin{center}
-\fbox{\parbox{0.88\textwidth}{\centering\vspace{0.9cm}\textit{[Chèn ảnh chụp màn hình Tab 7 và Tab 8 từ ứng dụng Streamlit]}\vspace{0.9cm}}}
-\par\vspace{6pt}
-\textit{Hình 6.5: Giao diện phân hệ Quản lý tồn kho và Thống kê CSKH}
+\vspace{-4pt}
+\noindent\begin{minipage}{\textwidth}
+\centering
+    \includegraphics[width=0.76\textwidth]{images/app_tab7_inventory.png}\\[2pt]
+    {\footnotesize\textit{(a) Tab 7 -- Tra cứu Tồn kho (59 dòng dưới định mức tô đỏ cảnh báo) và Giao dịch kho (\texttt{sp\_BaoCaoTonKho})}}\\[4pt]
+    \includegraphics[width=0.76\textwidth]{images/app_tab8_dashboard_cskh.png}\\[2pt]
+    {\footnotesize\textit{(b) Tab 8 -- Dashboard Giám đốc phân bổ 3 hạng trên 70.000 hội viên (\texttt{sp\_ThongKePhanBoHangHoiVien})}}\\[3pt]
+    \textit{Hình 6.5: Giao diện phân hệ Quản lý tồn kho và Thống kê CSKH (Tab 7 \& Tab 8)}
+\end{minipage}
 \end{center}
